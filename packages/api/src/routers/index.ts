@@ -2,6 +2,7 @@ import { protectedProcedure, publicProcedure, router } from "../index";
 import { characterSheetRouter } from "./character-sheet";
 import { childRouter } from "./child";
 import { editionRouter } from "./edition";
+import { libraryRouter } from "./library";
 import { platformRouter } from "./platform";
 import { scenarioRouter } from "./scenario";
 import { storyRouter } from "./story";
@@ -22,5 +23,6 @@ export const appRouter = router({
     story: storyRouter,
     characterSheet: characterSheetRouter,
     edition: editionRouter,
+    library: libraryRouter,
 });
 export type AppRouter = typeof appRouter;

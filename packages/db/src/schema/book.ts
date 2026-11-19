@@ -38,3 +38,20 @@ export const book = pgTable("book", {
     content: jsonb("content").$type<BookContent>().notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+/**
+ * One row per recorded (re-)read of a Book — the retention proxy (S13).
+ * A `book` row is never updated (ADR 0002), so the tally lives in its own
+ * table rather than as a counter column on `book`: the frozen row stays
+ * literally untouched, and each read keeps its timestamp for later
+ * instrumentation. The re-read count is simply the number of rows.
+ */
+export const bookRead = pgTable("book_read", {
+    id: text("id")
+        .primaryKey()
+        .$defaultFn(() => crypto.randomUUID()),
+    bookId: text("book_id")
+        .notNull()
+        .references(() => book.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at").defaultNow().notNull(),
+});
