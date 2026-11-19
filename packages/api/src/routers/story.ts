@@ -12,6 +12,7 @@ import {
     EngineError,
     intakeQuestionsSchema,
     parseSkeleton,
+    parentLetterSchema,
     skeletonKindSchema,
     validateIntakeAnswers,
     type EngineProfile,
@@ -247,6 +248,87 @@ export const storyRouter = router({
             );
 
             return { jobId: existing.id, published: result.published };
+        }),
+
+    /**
+     * Edits the generated title and/or dedication (S6). Stored on the Story
+     * row, so regenerating a Page (S10) can never undo the edit. Blocked
+     * while generating: the job would race the edit and overwrite it.
+     */
+    updateTitleDedication: childProcedure
+        .input(
+            z.object({
+                storyId: z.string().min(1),
+                title: z.string().min(1).max(200).optional(),
+                dedication: z.string().min(1).max(500).optional(),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            if (input.title === undefined && input.dedication === undefined) {
+                throw new TRPCError({
+                    code: "BAD_REQUEST",
+                    message: "Nothing to update",
+                });
+            }
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            if (existing.status === "generating") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message: "The Story is still generating",
+                });
+            }
+            const [row] = await ctx.db
+                .update(story)
+                .set({
+                    ...(input.title !== undefined && { title: input.title }),
+                    ...(input.dedication !== undefined && {
+                        dedication: input.dedication,
+                    }),
+                })
+                .where(eq(story.id, existing.id))
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return row;
+        }),
+
+    /**
+     * Edits the Parent Letter (S6). The shape is `parentLetterSchema`: the
+     * exactly-three conversation prompts invariant holds for edits too.
+     */
+    updateParentLetter: childProcedure
+        .input(
+            z.object({
+                storyId: z.string().min(1),
+                parentLetter: parentLetterSchema,
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            if (existing.status === "generating") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message: "The Story is still generating",
+                });
+            }
+            const [row] = await ctx.db
+                .update(story)
+                .set({ parentLetter: input.parentLetter })
+                .where(eq(story.id, existing.id))
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return row;
         }),
 
     /** One Story with its Pages in order. */

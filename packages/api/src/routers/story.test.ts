@@ -157,14 +157,36 @@ describe("story router (S4 skeleton engine)", () => {
 
     const ALLOW = { allowed: true, reason: null };
 
+    // S6 back matter: controlled outputs so the gate stubs can key on them.
+    const TITLE = "Ayla and the Brand-New School";
+    const DEDICATION = "For Ayla, who is braver than she knows.";
+    const TITLE_DEDICATION_KEY = "the title and the dedication";
+    const PARENT_LETTER_KEY = "Parent Letter";
+    const PARENT_LETTER = {
+        whatItDoes:
+            'This Story helps Ayla (pronounced "AY-lah") rehearse a big change in a safe place.',
+        howToUse: "Read it together at bedtime and pause where she pauses.",
+        promptOne: "What do you think Ayla was most worried about?",
+        promptTwo: "What helped Ayla feel braver?",
+        promptThree: "What would you pack for your own first day?",
+    };
+
     /**
      * The fake's `text.guard` verdicts are arbitrary unless stubbed (S14), so
      * every test that generates stubs one allow per moderation call: the
      * Intake text for the pre-gate, then a controlled narration per Page and
-     * an allow for the moderation of each rendered Page text.
+     * an allow for the moderation of each rendered Page text, and (S6) the
+     * title/dedication and Parent Letter calls with their moderations.
      */
     function stubSafeGeneration(worry = "the first day at a new school") {
         h.ai.stubText(worry, ALLOW);
+        h.ai.stubText(TITLE_DEDICATION_KEY, {
+            title: TITLE,
+            dedication: DEDICATION,
+        });
+        h.ai.stubText(TITLE, ALLOW);
+        h.ai.stubText(PARENT_LETTER_KEY, PARENT_LETTER);
+        h.ai.stubText("This Story helps", ALLOW);
         const narrations: Array<[string, string]> = [
             ["wakes up. {{slot:", "SAFE-PAGE-OPENING"],
             [`worries about ${worry}. {{slot:`, "SAFE-PAGE-WORRY"],
@@ -445,5 +467,129 @@ describe("story router (S4 skeleton engine)", () => {
         expect(after.failureReason).toMatch(/early_reader/);
         // The violating Page never ships.
         expect(after.pages.find((p) => p.beatId === "opening")).toBeUndefined();
+    });
+
+    // S6: title, dedication and Parent Letter.
+
+    async function generateStoryForChild(childId: string) {
+        const story = await startStory(childId);
+        stubSafeGeneration();
+        await h.caller.story.generate({ childId, storyId: story.id });
+        return h.caller.story.get({ childId, storyId: story.id });
+    }
+
+    it("generates a title and a dedication without the Guardian writing them (S6)", async () => {
+        const child = await createChild();
+        const after = await generateStoryForChild(child.id);
+        expect(after.status).toBe("ready_for_review");
+        expect(after.title).toBe(TITLE);
+        expect(after.dedication).toBe(DEDICATION);
+    });
+
+    it("title, dedication and Parent Letter are editable and the edits survive other Pages changing (S6)", async () => {
+        const child = await createChild();
+        const after = await generateStoryForChild(child.id);
+
+        const edited = await h.caller.story.updateTitleDedication({
+            childId: child.id,
+            storyId: after.id,
+            title: "A Title the Guardian Chose",
+            dedication: "For the bravest kid we know",
+        });
+        expect(edited.title).toBe("A Title the Guardian Chose");
+
+        const letter = {
+            whatItDoes: "An edited explanation.",
+            howToUse: "Read it twice.",
+            conversationPrompts: [
+                "Edited prompt one?",
+                "Edited prompt two?",
+                "Edited prompt three?",
+            ],
+        };
+        await h.caller.story.updateParentLetter({
+            childId: child.id,
+            storyId: after.id,
+            parentLetter: letter,
+        });
+
+        const refetched = await h.caller.story.get({
+            childId: child.id,
+            storyId: after.id,
+        });
+        expect(refetched.title).toBe("A Title the Guardian Chose");
+        expect(refetched.dedication).toBe("For the bravest kid we know");
+        expect(refetched.parentLetter).toEqual(letter);
+        // Pages were not touched by the edits: regenerating a different Page
+        // (S10) rewrites `page` rows, never these Story columns.
+        expect(refetched.pages).toHaveLength(after.pages.length);
+        expect(refetched.pages.map((p) => p.text)).toEqual(
+            after.pages.map((p) => p.text),
+        );
+    });
+
+    it("the Parent Letter is present and carries exactly three conversation prompts (S6)", async () => {
+        const child = await createChild();
+        const after = await generateStoryForChild(child.id);
+        expect(after.parentLetter).toMatchObject({
+            whatItDoes: expect.any(String),
+            howToUse: expect.any(String),
+        });
+        expect(after.parentLetter?.conversationPrompts).toHaveLength(3);
+
+        // The invariant holds for edits too: not-three prompts is rejected.
+        await expect(
+            h.caller.story.updateParentLetter({
+                childId: child.id,
+                storyId: after.id,
+                parentLetter: {
+                    whatItDoes: "x",
+                    howToUse: "y",
+                    conversationPrompts: ["only", "two"],
+                },
+            }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("the Parent Letter uses the Child's name pronunciation where it names them (S6)", async () => {
+        const child = await h.caller.child.create({
+            ...PROFILE,
+            namePronunciation: "AY-lah",
+            worldDetails: {},
+        });
+        const after = await generateStoryForChild(child.id);
+        const letterCall = h.ai.textCalls.find((call) =>
+            call.prompt.includes(PARENT_LETTER_KEY),
+        );
+        expect(letterCall?.prompt).toContain('pronounced "AY-lah"');
+        expect(JSON.stringify(after.parentLetter)).toContain("AY-lah");
+    });
+
+    it("runs the post-generation gate on the title, dedication and Parent Letter (S6)", async () => {
+        const guarded = await h.caller.child.create({
+            ...PROFILE,
+            worldDetails: {},
+            sensitivities: {
+                topicsToAvoid: [],
+                wordsToAvoid: ["brand-new"],
+                knownTriggers: [],
+            },
+        });
+        const story = await startStory(guarded.id);
+        stubSafeGeneration();
+        await h.caller.story.generate({
+            childId: guarded.id,
+            storyId: story.id,
+        });
+        const after = await h.caller.story.get({
+            childId: guarded.id,
+            storyId: story.id,
+        });
+        // The stubbed title contains "Brand-New": the gate discards it and the
+        // generation is a recorded failure, never a surfaced title.
+        expect(after.status).toBe("failed");
+        expect(after.failureReason).toContain("sensitivity_blocklist");
+        expect(after.title).toBeNull();
+        expect(after.parentLetter).toBeNull();
     });
 });

@@ -6,11 +6,13 @@ import { fanOut, type EventPayload, type StepRunner } from "@cartoon/jobs";
 import {
     buildPagePlan,
     checkReadingLevel,
+    childDisplayName,
     parseSkeleton,
     renderPageText,
     type EngineProfile,
     type IntakeAnswers,
     type PagePlan,
+    type ParentLetter,
     type Sensitivities,
 } from "@cartoon/story";
 import { eq } from "drizzle-orm";
@@ -65,7 +67,10 @@ export async function runGenerateStory(
         childId: string;
         skeletonVersionId: string;
         scenarioSensitive: boolean;
+        scenarioTitle: string;
         sensitivities: Sensitivities;
+        /** The Child's name with its pronunciation, for the Parent Letter. */
+        displayName: string;
     };
     let loaded: Loaded | undefined;
 
@@ -93,7 +98,10 @@ export async function runGenerateStory(
                 throw new Error(`Story ${storyId} not found`);
             }
             const [scenarioRow] = await db
-                .select({ sensitive: scenario.sensitive })
+                .select({
+                    sensitive: scenario.sensitive,
+                    title: scenario.title,
+                })
                 .from(scenario)
                 .where(eq(scenario.id, row.scenarioId))
                 .limit(1);
@@ -116,7 +124,12 @@ export async function runGenerateStory(
                 childId: row.childId,
                 skeletonVersionId: row.skeletonVersionId,
                 scenarioSensitive: scenarioRow?.sensitive ?? false,
+                scenarioTitle: scenarioRow?.title ?? "",
                 sensitivities: row.profileVersion.sensitivities,
+                displayName: childDisplayName(
+                    row.profileVersion.name,
+                    row.profileVersion.namePronunciation,
+                ),
             };
         })) as Loaded;
 
@@ -211,6 +224,96 @@ export async function runGenerateStory(
                 return planned.pageNumber;
             },
         );
+
+        // S6: title, dedication and the Parent Letter, generated after the
+        // Pages without the Guardian being asked. They are stored on the
+        // Story row, not on a Page, so a later Page regeneration (S10) can
+        // never touch them or a Guardian's edits to them.
+        await step.run("title-dedication", async () => {
+            const { value } = await ai.text.generate(
+                {
+                    role: "text.bulk",
+                    schema: z.object({
+                        title: z.string().min(1),
+                        dedication: z.string().min(1),
+                    }),
+                    prompt:
+                        `Write the title and the dedication for a storybook ` +
+                        `for ${loaded!.displayName} about "${loaded!.scenarioTitle}". ` +
+                        `The title is short and child-facing; the dedication ` +
+                        `is one warm sentence to the child.`,
+                },
+                { requestId },
+            );
+            // S14 gate 2, exactly as for a Page: not-ok is never persisted.
+            const verdict = await postGenerationGate(
+                ai,
+                {
+                    text: `${value.title}\n${value.dedication}`,
+                    sensitivities: loaded!.sensitivities,
+                },
+                { requestId },
+            );
+            if (!verdict.ok) {
+                throw new GateRejectedError(verdict.reason);
+            }
+            await db
+                .update(story)
+                .set({ title: value.title, dedication: value.dedication })
+                .where(eq(story.id, storyId));
+        });
+
+        await step.run("parent-letter", async () => {
+            const { value } = await ai.text.generate(
+                {
+                    role: "text.bulk",
+                    schema: z.object({
+                        whatItDoes: z.string().min(1),
+                        howToUse: z.string().min(1),
+                        promptOne: z.string().min(1),
+                        promptTwo: z.string().min(1),
+                        promptThree: z.string().min(1),
+                    }),
+                    prompt:
+                        `Write the Parent Letter for the back of a storybook ` +
+                        `about "${loaded!.scenarioTitle}": explain to the ` +
+                        `Guardian what the story does for the child, how to ` +
+                        `read and use it together, and give exactly three ` +
+                        `conversation prompts for after the last page. ` +
+                        `Where the letter names the child, write ` +
+                        `${loaded!.displayName}.`,
+                },
+                { requestId },
+            );
+            const letter: ParentLetter = {
+                whatItDoes: value.whatItDoes,
+                howToUse: value.howToUse,
+                conversationPrompts: [
+                    value.promptOne,
+                    value.promptTwo,
+                    value.promptThree,
+                ],
+            };
+            const verdict = await postGenerationGate(
+                ai,
+                {
+                    text: [
+                        letter.whatItDoes,
+                        letter.howToUse,
+                        ...letter.conversationPrompts,
+                    ].join("\n"),
+                    sensitivities: loaded!.sensitivities,
+                },
+                { requestId },
+            );
+            if (!verdict.ok) {
+                throw new GateRejectedError(verdict.reason);
+            }
+            await db
+                .update(story)
+                .set({ parentLetter: letter })
+                .where(eq(story.id, storyId));
+        });
 
         await step.run("finish", async () => {
             await db
