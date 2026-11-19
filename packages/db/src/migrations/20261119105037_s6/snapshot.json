@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ee9a7ace-3c2f-480b-957c-8c5b9823f991",
+  "prevIds": [
+    "a5a8eedf-f603-4532-9157-3b883f9cd965"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "title"
+      ],
+      "writes": [
+        "s|col|public.story.title",
+        "n|col|public.story.title",
+        "e|col|public.story.title"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "dedication"
+      ],
+      "writes": [
+        "s|col|public.story.dedication",
+        "n|col|public.story.dedication",
+        "e|col|public.story.dedication"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "parent_letter"
+      ],
+      "writes": [
+        "s|col|public.story.parent_letter",
+        "n|col|public.story.parent_letter",
+        "e|col|public.story.parent_letter"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story",
+        "name": "dedication",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story",
+        "name": "parent_letter",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
