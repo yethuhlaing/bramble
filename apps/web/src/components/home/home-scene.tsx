@@ -1,9 +1,5 @@
 "use client";
 
-import {
-    CharacterPortrait,
-    portraitTone,
-} from "@cartoon/ui/components/brand/character-portrait";
 import { EmptyChildrenScene } from "@cartoon/ui/components/brand/empty-states";
 import {
     HomeBackdrop,
@@ -11,10 +7,16 @@ import {
     HomeOpenBook,
     HomeShelf,
 } from "@cartoon/ui/components/brand/home-scene";
+import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
-import type { HomeBook, HomeChild, HomeData } from "@/fixtures/home";
+import {
+    bookCountLabel,
+    CharacterCard,
+    HOTSPOT,
+} from "@/components/character-card";
+import type { HomeBook, HomeData } from "@/fixtures/home";
 
 /**
  * The Home (W3): one illustrated room that *is* the navigation. There is no
@@ -30,14 +32,6 @@ import type { HomeBook, HomeChild, HomeData } from "@/fixtures/home";
  * On a phone the same links reflow to a stack: cards in a column, the book as
  * a full-width button, the shelf as a horizontal strip. Nothing is dropped.
  */
-
-/**
- * How far each card is lifted off the row, so two Children read as placed in
- * the scene rather than listed. Applied as a margin, not a transform, so the
- * hover and press transforms compose with it instead of cancelling it.
- */
-const LIFTS = ["-2.5rem", "1.5rem", "-1rem", "2rem"] as const;
-const TILTS = ["-3deg", "2.5deg", "1.5deg", "-2deg"] as const;
 
 export default function HomeScene({ children, books, isFixture }: HomeData) {
     const sceneRef = useParallax();
@@ -74,21 +68,24 @@ export default function HomeScene({ children, books, isFixture }: HomeData) {
                             className="md:absolute md:inset-x-10 md:top-[52%]"
                         >
                             <ul className="flex flex-col gap-4 md:flex-row md:items-start md:justify-center md:gap-10">
-                                {children.map((child, index) => (
-                                    <li key={child.id}>
-                                        <CharacterCard
-                                            child={child}
-                                            bookCount={
-                                                books.filter(
-                                                    (book) =>
-                                                        book.childId ===
-                                                        child.id,
-                                                ).length
-                                            }
-                                            index={index}
-                                        />
-                                    </li>
-                                ))}
+                                {children.map((child, index) => {
+                                    const count = books.filter(
+                                        (book) => book.childId === child.id,
+                                    ).length;
+                                    return (
+                                        <li key={child.id}>
+                                            <CharacterCard
+                                                child={child}
+                                                href={
+                                                    `/children/${child.id}` as Route
+                                                }
+                                                caption={bookCountLabel(count)}
+                                                ariaLabel={`Open ${child.name}'s profile — ${bookCountLabel(count).toLowerCase()}`}
+                                                index={index}
+                                            />
+                                        </li>
+                                    );
+                                })}
                             </ul>
                         </ParallaxLayer>
 
@@ -118,55 +115,6 @@ export default function HomeScene({ children, books, isFixture }: HomeData) {
 }
 
 /* ------------------------------------------------------------------ hotspots */
-
-const HOTSPOT =
-    "group block rounded-3xl outline-hidden transition duration-base ease-gentle " +
-    "focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-4 " +
-    "focus-visible:ring-offset-background";
-
-function CharacterCard({
-    child,
-    bookCount,
-    index,
-}: {
-    child: HomeChild;
-    bookCount: number;
-    index: number;
-}) {
-    return (
-        <Link
-            href={`/children/${child.id}`}
-            aria-label={`Open ${child.name}'s profile — ${bookCount} ${bookCount === 1 ? "book" : "books"}`}
-            className={`${HOTSPOT} md:mt-[var(--lift)] md:rotate-[var(--tilt)] hover:-translate-y-1 hover:scale-[1.03] active:scale-[0.98] active:translate-y-0`}
-            style={
-                {
-                    "--lift": LIFTS[index % LIFTS.length],
-                    "--tilt": TILTS[index % TILTS.length],
-                } as React.CSSProperties
-            }
-        >
-            <div className="flex items-center gap-4 rounded-3xl border-2 border-ink bg-paper px-5 py-4 shadow-[0_6px_0_0_var(--ink)] md:w-48 md:flex-col md:gap-2 md:px-4 md:py-5">
-                <CharacterPortrait
-                    tone={portraitTone(child.id)}
-                    aria-hidden
-                    role={undefined}
-                    aria-label={undefined}
-                    className="size-16 shrink-0 md:size-28"
-                />
-                <div className="md:text-center">
-                    <p className="font-display text-xl leading-tight">
-                        {child.name}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                        {bookCount === 0
-                            ? "No books yet"
-                            : `${bookCount} ${bookCount === 1 ? "book" : "books"}`}
-                    </p>
-                </div>
-            </div>
-        </Link>
-    );
-}
 
 function MakeAStoryBook() {
     return (
