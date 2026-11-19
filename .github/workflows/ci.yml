@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Type check and test
+    runs-on: ubuntu-latest
+
+    services:
+      # Tests run against a real Postgres, not a mock, so scoping and cascade
+      # deletes are testable for real.
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: cartoon
+          POSTGRES_PASSWORD: cartoon
+          POSTGRES_DB: cartoon_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U cartoon -d cartoon_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+      # Bridges Neon's HTTP protocol to that Postgres, so tests use the same
+      # driver production uses.
+      neon-http-proxy:
+        image: ghcr.io/timowilhelm/local-neon-http-proxy:main
+        env:
+          PG_CONNECTION_STRING: postgres://cartoon:cartoon@postgres:5432/cartoon_test
+        ports:
+          - 54444:4444
+
+    env:
+      TEST_DATABASE_URL: postgres://cartoon:cartoon@localhost:55432/cartoon_test
+      NEON_HTTP_PROXY_URL: http://localhost:54444
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # CI fails on a type error or a failing test. The schema is applied by
+      # vitest's global setup, so there is no separate migration step.
+      - name: Type check
+        run: pnpm run check-types
+
+      - name: Test
+        run: pnpm run test

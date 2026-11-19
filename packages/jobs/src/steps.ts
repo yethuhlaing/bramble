@@ -1,0 +1,68 @@
+/**
+ * Step helpers.
+ *
+ * Inngest executes each step as a separate invocation of our own function, so
+ * **a step is bounded by the function timeout**. The rule this enforces is in
+ * the package README; `fanOut` is the shape that follows it.
+ */
+
+/**
+ * The slice of Inngest's step tooling these helpers need.
+ *
+ * `run` returns `unknown` because step output crosses an invocation boundary
+ * and is JSON-serialised on the way: a `Date` in, a string out. Helpers below
+ * narrow it back to the worker's return type, which is accurate for the
+ * JSON-safe values a step should be returning anyway.
+ */
+export type StepRunner = {
+  run<T>(id: string, handler: () => Promise<T>): Promise<unknown>;
+};
+
+export type FanOutOptions<Item> = {
+  /**
+   * Maximum steps in flight at once. **Configuration, not a constant**: it
+   * must sit below both the provider rate limit and the Inngest plan's
+   * concurrent-step allowance, and both change without any code changing.
+   */
+  concurrency: number;
+  /** Stable, unique step id per item. Inngest memoises on it. */
+  stepId: (item: Item, index: number) => string;
+};
+
+/**
+ * Runs one expensive unit of work per step, never more, with an explicit
+ * ceiling on how many are in flight.
+ *
+ * Each item becomes its own step, so each retries alone. That per-step retry
+ * granularity is what later makes single-item regeneration a free capability
+ * rather than a feature.
+ */
+export async function fanOut<Item, Result>(
+  step: StepRunner,
+  items: readonly Item[],
+  options: FanOutOptions<Item>,
+  worker: (item: Item, index: number) => Promise<Result>,
+): Promise<Result[]> {
+  const limit = Math.floor(options.concurrency);
+  if (!Number.isFinite(limit) || limit < 1) {
+    throw new Error(
+      `fanOut needs a concurrency ceiling of at least 1; received ${String(options.concurrency)}`,
+    );
+  }
+
+  const results: Result[] = new Array(items.length);
+
+  for (let offset = 0; offset < items.length; offset += limit) {
+    const wave = items.slice(offset, offset + limit);
+    await Promise.all(
+      wave.map(async (item, waveIndex) => {
+        const index = offset + waveIndex;
+        results[index] = (await step.run(options.stepId(item, index), () =>
+          worker(item, index),
+        )) as Result;
+      }),
+    );
+  }
+
+  return results;
+}

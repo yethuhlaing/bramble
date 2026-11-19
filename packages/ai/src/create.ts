@@ -1,0 +1,43 @@
+import type { Storage } from "@cartoon/storage";
+
+import type { AiConfig, CreateAiOptions } from "./config";
+import { DEFAULT_RATES } from "./cost";
+import { createImageAi } from "./image";
+import { DEFAULT_RETRY_POLICY } from "./retry";
+import { resolveRegistry, type ModelRole } from "./roles";
+import { createTextAi } from "./text";
+import type { Ai } from "./types";
+
+/** Per-attempt ceiling. Image generation is slow; text is not. */
+const DEFAULT_TIMEOUT_MS = 120_000;
+
+/**
+ * Builds the `Ai` facade.
+ *
+ * Takes an already-constructed `Storage`: image generation writes its output
+ * there before returning, so the dependency is structural rather than
+ * incidental.
+ */
+export function createAi(
+  config: AiConfig,
+  storage: Storage,
+  options: CreateAiOptions = {},
+): Ai {
+  const registry = resolveRegistry(options.modelOverrides);
+  const rates = options.rates ?? DEFAULT_RATES;
+  const retry = { ...DEFAULT_RETRY_POLICY, ...options.retry };
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const onCall = options.onCall ?? (() => {});
+
+  const shared = { config, registry, rates, retry, timeoutMs, onCall };
+
+  return {
+    text: createTextAi(shared),
+    image: createImageAi({ ...shared, storage }),
+    resolve(role: ModelRole): string {
+      return role.startsWith("text.")
+        ? registry.text[role as keyof typeof registry.text].model
+        : registry.image[role as keyof typeof registry.image].model;
+    },
+  };
+}

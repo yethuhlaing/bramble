@@ -84,13 +84,36 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 ```
 cartoon/
 ├── apps/
-│   └── web/         # Fullstack application (Next.js)
+│   └── web/         # Fullstack application (Next.js) — the composition point
 ├── packages/
 │   ├── ui/          # Shared shadcn/ui components and styles
-│   ├── api/         # API layer / business logic
+│   ├── api/         # tRPC router, the Context type, the test harness
 │   ├── auth/        # Authentication configuration & logic
-│   └── db/          # Database schema & queries
+│   ├── db/          # Database schema & queries
+│   ├── cache/       # Upstash Redis: KV, rate limit, job progress
+│   ├── storage/     # Cloudflare R2 behind an object storage interface
+│   ├── ai/          # Text and image behind a model-role registry
+│   └── jobs/        # Inngest, typed events, step granularity
 ```
+
+### The platform layer
+
+`cache`, `storage`, `ai` and `jobs` are deliberately thin. Every vendor behind
+them is expected to change at least once, and each package exists so that when
+one does, the change stops at its boundary.
+
+Each exports an **interface** alongside a factory, takes an **explicit typed
+config object**, and never reads `process.env`. Each ships an in-memory
+**fake** implementing the same interface, which is what makes the rest of the
+codebase testable without a single vendor account.
+
+If one of them grows product knowledge, the boundary has been violated and the
+swap cost has quietly returned.
+
+Services reach application code through the tRPC `Context`, constructed at
+`apps/web/src/services.ts` — the one module that reads the generated `ENV`.
+**A procedure that imports a service module directly is a defect**; see
+[`packages/api/README.md`](packages/api/README.md).
 
 ## Available Scripts
 
@@ -102,6 +125,30 @@ cartoon/
 - `pnpm run db:generate`: Generate database client/types
 - `pnpm run db:migrate`: Run database migrations
 - `pnpm run db:studio`: Open database studio UI
+- `pnpm run test`: Run the test suite (needs the test database, below)
+- `pnpm run test:watch`: Run it in watch mode
+- `pnpm run test:db:up` / `test:db:down`: Start and stop the test database
+
+## Testing
+
+Tests run against a **real Postgres**, not a mock, so scoping, constraints and
+cascade deletes are testable for real — and through the **same Neon HTTP
+driver production uses**, so a query that works in a test works in a deploy.
+Reaching a plain Postgres with that driver takes a small HTTP proxy, which the
+compose file provides.
+
+```bash
+pnpm run test:db:up   # Postgres + the Neon HTTP proxy, on local ports
+pnpm run test         # schema is applied automatically, per run
+```
+
+Every other vendor is faked. There is exactly **one test seam**: the tRPC
+caller. Tests build a context through the harness in
+`@cartoon/api/testing` — never by hand — and assert on what a user would
+observe.
+
+[`packages/api/src/testing/reference.test.ts`](packages/api/src/testing/reference.test.ts)
+is the worked example. Copy it.
 
 ## Better Auth Schema Generation
 

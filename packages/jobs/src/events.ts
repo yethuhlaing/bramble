@@ -1,0 +1,64 @@
+import { eventType } from "inngest";
+import { z } from "zod";
+
+/**
+ * The event registry. **One typed registry, defined here.**
+ *
+ * The publish interface accepts only a registered name with its declared
+ * payload type, so an unregistered or misshapen event is a compile error.
+ */
+
+/**
+ * Every event carries the request identifier that caused it. One identifier
+ * links a user action to its background work and its provider calls.
+ *
+ * The field is declared per schema, and `assertEveryEventCarriesRequestId`
+ * below makes omitting it a compile error rather than a convention.
+ */
+const requestId = z.string().min(1);
+
+export const EVENTS = {
+  /**
+   * A trivial job used to demonstrate the progress channel end to end. Not a
+   * product event: product events arrive with the features that publish them.
+   */
+  "platform/progress.demo": eventType("platform/progress.demo", {
+    schema: z.object({
+      requestId,
+      jobId: z.string().min(1),
+      steps: z.number().int().min(1).max(20),
+    }),
+  }),
+} as const;
+
+export type EventRegistry = typeof EVENTS;
+export type EventName = keyof EventRegistry;
+
+/** The full payload, including the request identifier. */
+export type EventPayload<Name extends EventName> = z.infer<
+  EventRegistry[Name]["schema"]
+>;
+
+/** What a caller supplies: the payload minus the envelope the package adds. */
+export type EventInput<Name extends EventName> = Omit<
+  EventPayload<Name>,
+  "requestId"
+>;
+
+/**
+ * Compile-time guard. An event schema without a `requestId: string` fails to
+ * satisfy this mapped type, and the registry stops type checking.
+ */
+type RequestIdCarrier = { requestId: string };
+const assertEveryEventCarriesRequestId: {
+  [Name in EventName]: EventPayload<Name> extends RequestIdCarrier
+    ? true
+    : never;
+} = { "platform/progress.demo": true };
+void assertEveryEventCarriesRequestId;
+
+export const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
+
+export function isEventName(value: string): value is EventName {
+  return Object.hasOwn(EVENTS, value);
+}
