@@ -91,11 +91,12 @@ export const skeletonVersion = pgTable(
     ],
 );
 
-/** ADR 0002: draft → generating → ready_for_review, ↘ failed. */
+/** ADR 0002: draft → generating → ready_for_review → finalised, ↘ failed. */
 export const STORY_STATUSES = [
     "draft",
     "generating",
     "ready_for_review",
+    "finalised",
     "failed",
 ] as const;
 export type StoryStatus = (typeof STORY_STATUSES)[number];
@@ -156,6 +157,12 @@ export const story = pgTable(
          * old object is never overwritten.
          */
         coverKey: text("cover_key"),
+        /**
+         * How many Page TEXT regenerations this Story has used (S10), checked
+         * against the tier's retry budget so the under-15% regeneration
+         * target is measurable. Art retries (S9) keep their own counter.
+         */
+        textRetryCount: integer("text_retry_count").default(0).notNull(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
             .defaultNow()

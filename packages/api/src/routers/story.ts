@@ -1,4 +1,5 @@
 import type { Database } from "@cartoon/db";
+import { book, type BookContent } from "@cartoon/db/schema/book";
 import { profileVersion } from "@cartoon/db/schema/child";
 import type { StorageKey } from "@cartoon/storage";
 import {
@@ -7,21 +8,27 @@ import {
     skeletonVersion,
     story,
     type StoryIntakeAnswers,
+    type StoryStatus,
 } from "@cartoon/db/schema/story";
 import {
     buildPagePlan,
+    checkReadingLevel,
     EngineError,
     intakeQuestionsSchema,
     parseSkeleton,
     parentLetterSchema,
+    renderPageText,
     skeletonKindSchema,
     validateIntakeAnswers,
     type EngineProfile,
+    type IntakeAnswers,
 } from "@cartoon/story";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { recordGenerationEvent } from "../generation-events";
+import { postGenerationGate } from "../safety";
 import { childProcedure } from "../procedures/child";
 import { router } from "../index";
 
@@ -34,6 +41,33 @@ import { router } from "../index";
 
 /** How long a Guardian's read of a Page's art or the Cover stays valid. */
 const ART_URL_TTL_SECONDS = 3600;
+
+/**
+ * Page TEXT regenerations allowed per Story, per tier (S10): limited free,
+ * generous paid. Everyone is on "free" until S12 wires the real tier onto the
+ * account; the map and the per-Story counter are what S12 plugs into.
+ */
+export const TEXT_RETRY_BUDGETS = { free: 3, paid: 25 } as const;
+export type RetryTier = keyof typeof TEXT_RETRY_BUDGETS;
+
+/**
+ * Guards every edit or regeneration (S10, ADR 0002): a Story mid-generation
+ * would race the job, and a finalised Story is a Book, which never changes.
+ */
+function assertEditable(status: StoryStatus): void {
+    if (status === "generating") {
+        throw new TRPCError({
+            code: "CONFLICT",
+            message: "The Story is still generating",
+        });
+    }
+    if (status === "finalised") {
+        throw new TRPCError({
+            code: "CONFLICT",
+            message: "This Story is finalised: a Book never changes",
+        });
+    }
+}
 
 async function getStoryOrThrow(db: Database, storyId: string, childId: string) {
     const [row] = await db
@@ -279,12 +313,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
-            if (existing.status === "generating") {
-                throw new TRPCError({
-                    code: "CONFLICT",
-                    message: "The Story is still generating",
-                });
-            }
+            assertEditable(existing.status);
             const [row] = await ctx.db
                 .update(story)
                 .set({
@@ -318,12 +347,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
-            if (existing.status === "generating") {
-                throw new TRPCError({
-                    code: "CONFLICT",
-                    message: "The Story is still generating",
-                });
-            }
+            assertEditable(existing.status);
             const [row] = await ctx.db
                 .update(story)
                 .set({ parentLetter: input.parentLetter })
@@ -372,6 +396,288 @@ export const storyRouter = router({
                 coverUrl: await signed(existing.coverKey),
                 pages,
             };
+        }),
+
+    /**
+     * Inline text edit (S10): the Guardian's own words on one Page. Stored on
+     * the Page row, so regenerating a DIFFERENT Page can never undo it. The
+     * Guardian is the author here: no model call, no reading-level check.
+     */
+    updatePageText: childProcedure
+        .input(
+            z.object({
+                storyId: z.string().min(1),
+                pageNumber: z.number().int().min(1),
+                text: z.string().min(1).max(2000),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            assertEditable(existing.status);
+            const [row] = await ctx.db
+                .update(page)
+                .set({ text: input.text })
+                .where(
+                    and(
+                        eq(page.storyId, existing.id),
+                        eq(page.pageNumber, input.pageNumber),
+                    ),
+                )
+                .returning();
+            if (!row) {
+                throw new TRPCError({
+                    code: "NOT_FOUND",
+                    message: "Page not found",
+                });
+            }
+            return row;
+        }),
+
+    /**
+     * Regenerates one Page's TEXT (S10): the same single model call the job
+     * made for this Page — same plan from the pinned Skeleton and Profile
+     * Version, same Reading Level check (S5), same post-generation gate
+     * (S14) — bounded by the tier's retry budget. Every attempt counts
+     * against `text_retry_count`, so the under-15% regeneration target is
+     * measurable. Art regeneration is S9's, with its own counter.
+     */
+    regeneratePageText: childProcedure
+        .input(
+            z.object({
+                storyId: z.string().min(1),
+                pageNumber: z.number().int().min(1),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            assertEditable(existing.status);
+            if (existing.status !== "ready_for_review") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message: "Only a Story in review can regenerate a Page",
+                });
+            }
+
+            // S12 wires the real tier; until then every Story is on free.
+            const tier: RetryTier = "free";
+            if (existing.textRetryCount >= TEXT_RETRY_BUDGETS[tier]) {
+                throw new TRPCError({
+                    code: "TOO_MANY_REQUESTS",
+                    message:
+                        "This Story has used its text regeneration budget",
+                });
+            }
+
+            const [pageRow] = await ctx.db
+                .select()
+                .from(page)
+                .where(
+                    and(
+                        eq(page.storyId, existing.id),
+                        eq(page.pageNumber, input.pageNumber),
+                    ),
+                )
+                .limit(1);
+            if (!pageRow) {
+                throw new TRPCError({
+                    code: "NOT_FOUND",
+                    message: "Page not found",
+                });
+            }
+
+            // Counted before the model call: the budget bounds spend, so a
+            // rejected or failed attempt consumes a retry too.
+            await ctx.db
+                .update(story)
+                .set({ textRetryCount: existing.textRetryCount + 1 })
+                .where(eq(story.id, existing.id));
+
+            const [version] = await ctx.db
+                .select()
+                .from(skeletonVersion)
+                .where(eq(skeletonVersion.id, existing.skeletonVersionId))
+                .limit(1);
+            const [profile] = await ctx.db
+                .select()
+                .from(profileVersion)
+                .where(eq(profileVersion.id, existing.profileVersionId))
+                .limit(1);
+            if (!version || !profile) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+
+            // The identical deterministic plan the job built (S4): the pinned
+            // Skeleton and Profile Version guarantee the same planned Page.
+            const engineProfile = {
+                name: profile.name,
+                pronouns: profile.pronouns,
+                ageBand: profile.ageBand,
+                readingLevel: profile.readingLevel,
+                familyStructure: profile.familyStructure,
+                worldDetails: profile.worldDetails,
+            } as EngineProfile;
+            const plan = buildPagePlan(
+                parseSkeleton(version.content),
+                engineProfile,
+                existing.intakeAnswers as IntakeAnswers,
+            );
+            const planned = plan.pages.find(
+                (p) => p.pageNumber === input.pageNumber,
+            );
+            if (!planned) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+
+            const audit = (
+                outcome: "succeeded" | "refused" | "failed",
+                outputs?: unknown,
+            ) =>
+                recordGenerationEvent(ctx.db, {
+                    requestId: ctx.requestId,
+                    childId: ctx.child.id,
+                    kind: "page_text",
+                    skeletonVersionId: existing.skeletonVersionId,
+                    inputs: {
+                        storyId: existing.id,
+                        pageNumber: input.pageNumber,
+                    },
+                    outputs,
+                    outcome,
+                });
+
+            try {
+                const schema = z.object(
+                    Object.fromEntries(
+                        planned.slots.map((slot) => [
+                            slot.name,
+                            z.string().min(1),
+                        ]),
+                    ),
+                );
+                const { value } = await ctx.ai.text.generate(
+                    {
+                        role: "text.bulk",
+                        schema,
+                        prompt: planned.prompt,
+                    },
+                    { requestId: ctx.requestId },
+                );
+                const text = renderPageText(planned, value);
+
+                // S5: measured on the output, exactly as in the job.
+                const report = checkReadingLevel(
+                    text,
+                    engineProfile.readingLevel,
+                );
+                if (!report.ok) {
+                    await audit("failed");
+                    throw new TRPCError({
+                        code: "BAD_REQUEST",
+                        message: `Regenerated text violates the ${engineProfile.readingLevel} Reading Level: ${report.violations.join("; ")}`,
+                    });
+                }
+                // S14 gate 2: a not-ok output is discarded, never persisted.
+                const verdict = await postGenerationGate(
+                    ctx.ai,
+                    { text, sensitivities: profile.sensitivities },
+                    { requestId: ctx.requestId },
+                );
+                if (!verdict.ok) {
+                    await audit("refused");
+                    throw new TRPCError({
+                        code: "BAD_REQUEST",
+                        message: `Blocked by a safety gate: ${verdict.reason}`,
+                    });
+                }
+
+                const [row] = await ctx.db
+                    .update(page)
+                    .set({ text })
+                    .where(eq(page.id, pageRow.id))
+                    .returning();
+                if (!row) {
+                    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+                }
+                await audit("succeeded", { pageNumber: input.pageNumber });
+                return row;
+            } catch (error) {
+                if (!(error instanceof TRPCError)) {
+                    await audit("failed");
+                }
+                throw error;
+            }
+        }),
+
+    /**
+     * Finalise (S10, ADR 0002): freezes the previewed Story into a `book`
+     * row — Page texts, art keys, Cover, title, dedication, Parent Letter and
+     * the pinned Skeleton and Profile Versions — and moves the Story to
+     * `finalised`. A Book never changes: nothing ever updates a `book` row,
+     * and `assertEditable` blocks every later edit or regeneration. Only a
+     * Story the Guardian can preview (`ready_for_review`) can be finalised,
+     * so nothing reaches a Child unreviewed.
+     */
+    finalise: childProcedure
+        .input(z.object({ storyId: z.string().min(1) }))
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            if (existing.status !== "ready_for_review") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        existing.status === "finalised"
+                            ? "This Story is already a Book"
+                            : "Only a previewed Story (ready for review) can be finalised",
+                });
+            }
+
+            const rows = await ctx.db
+                .select()
+                .from(page)
+                .where(eq(page.storyId, existing.id))
+                .orderBy(asc(page.pageNumber));
+            const content: BookContent = {
+                title: existing.title,
+                dedication: existing.dedication,
+                parentLetter: existing.parentLetter,
+                pages: rows.map((row) => ({
+                    pageNumber: row.pageNumber,
+                    text: row.text,
+                    artKey: row.artKey,
+                })),
+                coverKey: existing.coverKey,
+                skeletonVersionId: existing.skeletonVersionId,
+                profileVersionId: existing.profileVersionId,
+            };
+
+            const [row] = await ctx.db
+                .insert(book)
+                .values({
+                    childId: ctx.child.id,
+                    storyId: existing.id,
+                    content,
+                })
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            await ctx.db
+                .update(story)
+                .set({ status: "finalised" })
+                .where(eq(story.id, existing.id));
+            return row;
         }),
 
     /** Every Story for this Child, newest first. */
