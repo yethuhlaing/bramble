@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import ProfileBuilder from "@/components/children/profile-builder";
-import { createCaller, requireSession } from "@/server/session";
+import { loadChild } from "@/server/child";
 
 export const metadata = {
     title: "A character",
@@ -12,7 +12,8 @@ export const metadata = {
  * builder, opened on the review step: a Guardian coming back usually wants to
  * change one thing, not answer ten questions again.
  *
- * `child.get` is read server-side through the Guardian's own caller, so a
+ * The read goes through `server/child.ts`, which follows W3's and W6's
+ * contract: the real router, through the Guardian's own caller, so a
  * stranger's childId is a NOT_FOUND here rather than a blank screen.
  */
 export default async function ChildProfilePage({
@@ -21,15 +22,13 @@ export default async function ChildProfilePage({
     params: Promise<{ childId: string }>;
 }) {
     const { childId } = await params;
-    const session = await requireSession();
+    const child = await loadChild(childId);
 
-    try {
-        const caller = await createCaller(session);
-        const child = await caller.child.get({ childId });
-        return <ProfileBuilder child={child} />;
-    } catch {
+    if (!child) {
         return <ChildNotFound />;
     }
+
+    return <ProfileBuilder child={child} />;
 }
 
 function ChildNotFound() {
