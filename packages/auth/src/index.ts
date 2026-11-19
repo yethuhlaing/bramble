@@ -5,7 +5,7 @@ import { polar, checkout, portal } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 
-import { createPolarClient } from "./lib/payments";
+import { createPolarClient, PRO_PRODUCT_ID } from "./lib/payments";
 
 export type AuthConfig = {
     BETTER_AUTH_URL: string;
@@ -30,9 +30,8 @@ export function createAuth(env: AuthConfig, database: Database) {
                 createCustomerOnSignUp: true,
                 use: [
                     checkout({
-                        products: [
-                            { productId: "your-product-id", slug: "pro" },
-                        ],
+                        // The same product the tier reader checks for (S12).
+                        products: [{ productId: PRO_PRODUCT_ID, slug: "pro" }],
                         successUrl: env.POLAR_SUCCESS_URL,
                         authenticatedUsersOnly: true,
                     }),
@@ -45,3 +44,11 @@ export function createAuth(env: AuthConfig, database: Database) {
 }
 
 export type Session = ReturnType<typeof createAuth>["$Infer"]["Session"];
+
+export {
+    createFakePayments,
+    createPayments,
+    PRO_PRODUCT_ID,
+    type FakePayments,
+    type Payments,
+} from "./lib/payments";
