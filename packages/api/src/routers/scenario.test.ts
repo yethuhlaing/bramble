@@ -245,4 +245,49 @@ describe("scenario router", () => {
             createScenario(anonymous, uniqueSlug("anon")),
         ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     });
+
+    // S3: Intake questions are authored as part of a Scenario (3–6 typed
+    // questions) and read back with it; S4 validates answers against them.
+    test("Intake questions are authored on a Scenario and returned with it", async () => {
+        const slug = uniqueSlug("intake");
+        const scenario = await createScenario(h, slug);
+        const questions = [
+            {
+                key: "babyName",
+                label: "What is the baby's name?",
+                type: "text",
+                required: true,
+            },
+            {
+                key: "dueDate",
+                label: "When is the baby due?",
+                type: "date",
+                required: true,
+            },
+            {
+                key: "reaction",
+                label: "How is your child reacting so far?",
+                type: "select",
+                required: true,
+                options: ["excited", "worried", "hasn't noticed"],
+            },
+        ];
+        await h.caller.scenario.setIntakeQuestions({
+            scenarioId: scenario.id,
+            questions,
+        });
+        const fetched = await h.caller.scenario.get({ slug });
+        expect(fetched.intakeQuestions).toEqual(questions);
+
+        // Fewer than three questions cannot make the Story about this week.
+        await expect(
+            h.caller.scenario.setIntakeQuestions({
+                scenarioId: scenario.id,
+                questions: questions.slice(0, 2),
+            }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        // The rejected set did not overwrite the authored one.
+        const unchanged = await h.caller.scenario.get({ slug });
+        expect(unchanged.intakeQuestions).toEqual(questions);
+    });
 });

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "67d0ebc2-61f3-4467-857e-eaba5c23a72d",
+  "prevIds": [
+    "b664c75a-1918-414b-a2fb-fcf19dd7cee3"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "scenario",
+        "intake_questions"
+      ],
+      "writes": [
+        "s|col|public.scenario.intake_questions",
+        "n|col|public.scenario.intake_questions",
+        "e|col|public.scenario.intake_questions"
+      ],
+      "reads": [
+        "n|tbl|public.scenario",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "scenario",
+        "name": "intake_questions",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
