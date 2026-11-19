@@ -29,6 +29,17 @@ export const EVENTS = {
             steps: z.number().int().min(1).max(20),
         }),
     }),
+    /**
+     * Generate a Story's Pages from its pinned Skeleton version, Profile
+     * Version and Intake answers (S4). Progress is published under the
+     * Story id, so `storyId` is also the progress channel's job id.
+     */
+    "story/generate": eventType("story/generate", {
+        schema: z.object({
+            requestId,
+            storyId: z.string().min(1),
+        }),
+    }),
 } as const;
 
 export type EventRegistry = typeof EVENTS;
@@ -54,7 +65,7 @@ const assertEveryEventCarriesRequestId: {
     [Name in EventName]: EventPayload<Name> extends RequestIdCarrier
         ? true
         : never;
-} = { "platform/progress.demo": true };
+} = { "platform/progress.demo": true, "story/generate": true };
 void assertEveryEventCarriesRequestId;
 
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[];

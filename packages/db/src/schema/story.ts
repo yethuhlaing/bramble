@@ -10,6 +10,8 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 
+import { child, profileVersion } from "./child";
+
 /**
  * The Scenario catalogue and its versioned, clinically signed-off Skeletons.
  *
@@ -89,8 +91,86 @@ export const skeletonVersion = pgTable(
     ],
 );
 
+/** ADR 0002: draft → generating → ready_for_review, ↘ failed. */
+export const STORY_STATUSES = [
+    "draft",
+    "generating",
+    "ready_for_review",
+    "failed",
+] as const;
+export type StoryStatus = (typeof STORY_STATUSES)[number];
+
+/** Typed IntakeAnswers (S3): engine variables keyed by question key. */
+export type StoryIntakeAnswers = Record<string, string | boolean>;
+
+/**
+ * A Story is mutable (ADR 0002) and pins its Skeleton version and Profile
+ * Version at creation: a later Profile edit never alters it. The Child is the
+ * root (ADR 0001), so deletion cascades from `child`, never from an owner.
+ */
+export const story = pgTable(
+    "story",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        childId: text("child_id")
+            .notNull()
+            .references(() => child.id, { onDelete: "cascade" }),
+        scenarioId: text("scenario_id")
+            .notNull()
+            .references(() => scenario.id),
+        skeletonVersionId: text("skeleton_version_id")
+            .notNull()
+            .references(() => skeletonVersion.id),
+        profileVersionId: text("profile_version_id")
+            .notNull()
+            .references(() => profileVersion.id),
+        status: text("status").$type<StoryStatus>().default("draft").notNull(),
+        /** Validated with `validateIntakeAnswers` before the Story starts. */
+        intakeAnswers: jsonb("intake_answers")
+            .$type<StoryIntakeAnswers>()
+            .notNull(),
+        /** Guardian-facing reason, set exactly when status is "failed". */
+        failureReason: text("failure_reason"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .$onUpdate(() => /* @__PURE__ */ new Date())
+            .notNull(),
+    },
+    (table) => [index("story_childId_idx").on(table.childId)],
+);
+
+export const page = pgTable(
+    "page",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        storyId: text("story_id")
+            .notNull()
+            .references(() => story.id, { onDelete: "cascade" }),
+        pageNumber: integer("page_number").notNull(),
+        beatId: text("beat_id").notNull(),
+        variantId: text("variant_id").notNull(),
+        text: text("text").notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .$onUpdate(() => /* @__PURE__ */ new Date())
+            .notNull(),
+    },
+    (table) => [
+        uniqueIndex("page_storyId_pageNumber_idx").on(
+            table.storyId,
+            table.pageNumber,
+        ),
+    ],
+);
+
 export const storyRelations = defineRelationsPart(
-    { scenario, skeletonVersion },
+    { scenario, skeletonVersion, story, page, child, profileVersion },
     (r) => ({
         scenario: {
             skeletonVersions: r.many.skeletonVersion({
@@ -102,6 +182,34 @@ export const storyRelations = defineRelationsPart(
             scenario: r.one.scenario({
                 from: r.skeletonVersion.scenarioId,
                 to: r.scenario.id,
+            }),
+        },
+        story: {
+            child: r.one.child({
+                from: r.story.childId,
+                to: r.child.id,
+            }),
+            scenario: r.one.scenario({
+                from: r.story.scenarioId,
+                to: r.scenario.id,
+            }),
+            skeletonVersion: r.one.skeletonVersion({
+                from: r.story.skeletonVersionId,
+                to: r.skeletonVersion.id,
+            }),
+            profileVersion: r.one.profileVersion({
+                from: r.story.profileVersionId,
+                to: r.profileVersion.id,
+            }),
+            pages: r.many.page({
+                from: r.story.id,
+                to: r.page.storyId,
+            }),
+        },
+        page: {
+            story: r.one.story({
+                from: r.page.storyId,
+                to: r.story.id,
             }),
         },
     }),

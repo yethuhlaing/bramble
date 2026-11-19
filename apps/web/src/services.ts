@@ -1,4 +1,5 @@
 import { createAi, overridesFromEnv } from "@cartoon/ai";
+import { runGenerateStory } from "@cartoon/api/jobs/generateStory";
 import { createAuth } from "@cartoon/auth";
 import { createCache } from "@cartoon/cache";
 import { createDb } from "@cartoon/db";
@@ -6,6 +7,7 @@ import {
     createInngestClient,
     createJobFunctions,
     createJobs,
+    EVENTS,
 } from "@cartoon/jobs";
 import { createStorage } from "@cartoon/storage";
 
@@ -61,8 +63,35 @@ export const inngest = createInngestClient(jobsConfig, {
 
 export const jobs = createJobs(inngest, cache, { isDev: isDevelopment });
 
-export const jobFunctions = createJobFunctions(inngest, cache, jobsConfig, {
-    // The request identifier arrives on the event payload, so a failure in a
-    // job is attributable to the user action that caused it.
-    onRun: tagRequest,
-});
+/**
+ * Story generation (S4). Defined here rather than in @cartoon/jobs because
+ * the body needs the database and the model, which `createJobFunctions`
+ * does not carry; the body itself lives in @cartoon/api so the test fake
+ * runs the same code inline.
+ */
+const generateStory = inngest.createFunction(
+    {
+        id: "story-generate",
+        name: "Generate a Story's Pages",
+        concurrency: { limit: jobsConfig.INNGEST_CONCURRENCY_LIMIT },
+        triggers: [EVENTS["story/generate"]],
+    },
+    ({ event, step }) => {
+        tagRequest(event.data.requestId);
+        return runGenerateStory(
+            { db, ai, cache },
+            event.data,
+            step,
+            jobsConfig.INNGEST_CONCURRENCY_LIMIT,
+        );
+    },
+);
+
+export const jobFunctions = [
+    ...createJobFunctions(inngest, cache, jobsConfig, {
+        // The request identifier arrives on the event payload, so a failure in
+        // a job is attributable to the user action that caused it.
+        onRun: tagRequest,
+    }),
+    generateStory,
+];
