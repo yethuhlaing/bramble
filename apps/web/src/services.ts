@@ -79,7 +79,7 @@ const generateStory = inngest.createFunction(
     ({ event, step }) => {
         tagRequest(event.data.requestId);
         return runGenerateStory(
-            { db, ai, cache },
+            { db, ai, cache, storage },
             event.data,
             step,
             jobsConfig.INNGEST_CONCURRENCY_LIMIT,

@@ -133,6 +133,12 @@ export const story = pgTable(
             .notNull(),
         /** Guardian-facing reason, set exactly when status is "failed". */
         failureReason: text("failure_reason"),
+        /**
+         * Content-addressed `@cartoon/storage` key of the Cover art (S8),
+         * in the private bucket. Regeneration points this at a NEW key; the
+         * old object is never overwritten.
+         */
+        coverKey: text("cover_key"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
             .defaultNow()
@@ -155,6 +161,12 @@ export const page = pgTable(
         beatId: text("beat_id").notNull(),
         variantId: text("variant_id").notNull(),
         text: text("text").notNull(),
+        /**
+         * Content-addressed `@cartoon/storage` key of this Page's scene art
+         * (S8), in the private bucket. Null until illustrated; regeneration
+         * points at a NEW key, never overwrites.
+         */
+        artKey: text("art_key"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
             .defaultNow()
