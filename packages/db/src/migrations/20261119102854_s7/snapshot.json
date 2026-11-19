@@ -1,0 +1,324 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "fd26face-0766-4523-8835-394d936d98f9",
+  "prevIds": [
+    "b664c75a-1918-414b-a2fb-fcf19dd7cee3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "character_sheet"
+      ],
+      "writes": [
+        "s|tbl|public.character_sheet",
+        "n|tbl|public.character_sheet",
+        "e|tbl|public.character_sheet",
+        "n|rel|public.character_sheet",
+        "n|type|public.character_sheet",
+        "n|rel|public.character_sheet_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "character_sheet",
+        "character_sheet_profileVersionId_idx"
+      ],
+      "writes": [
+        "s|idx|public.character_sheet_profileVersionId_idx",
+        "n|idx|public.character_sheet_profileVersionId_idx",
+        "e|idx|public.character_sheet_profileVersionId_idx",
+        "n|rel|public.character_sheet_profileVersionId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.character_sheet",
+        "n|sch|public",
+        "n|col|public.character_sheet.profile_version_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "character_sheet",
+        "character_sheet_childId_idx"
+      ],
+      "writes": [
+        "s|idx|public.character_sheet_childId_idx",
+        "n|idx|public.character_sheet_childId_idx",
+        "e|idx|public.character_sheet_childId_idx",
+        "n|rel|public.character_sheet_childId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.character_sheet",
+        "n|sch|public",
+        "n|col|public.character_sheet.child_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "character_sheet"
+      ],
+      "writes": [
+        "s|fk|public.character_sheet.character_sheet_child_id_child_id_fkey",
+        "n|fk|public.character_sheet.character_sheet_child_id_child_id_fkey",
+        "e|fk|public.character_sheet.character_sheet_child_id_child_id_fkey",
+        "n|con|public.character_sheet.character_sheet_child_id_child_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.character_sheet",
+        "n|sch|public",
+        "n|tbl|public.child",
+        "n|sch|public",
+        "n|col|public.character_sheet.child_id",
+        "n|col|public.child.id",
+        "e|uniqueness|public.child.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "character_sheet"
+      ],
+      "writes": [
+        "s|fk|public.character_sheet.character_sheet_profile_version_id_profile_version_id_fkey",
+        "n|fk|public.character_sheet.character_sheet_profile_version_id_profile_version_id_fkey",
+        "e|fk|public.character_sheet.character_sheet_profile_version_id_profile_version_id_fkey",
+        "n|con|public.character_sheet.character_sheet_profile_version_id_profile_version_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.character_sheet",
+        "n|sch|public",
+        "n|tbl|public.profile_version",
+        "n|sch|public",
+        "n|col|public.character_sheet.profile_version_id",
+        "n|col|public.profile_version.id",
+        "e|uniqueness|public.profile_version.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "character_sheet",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "child_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "profile_version_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "image_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "style_lora_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "character_sheet_profileVersionId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "profile_version_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "character_sheet_childId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "child_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "character_sheet_child_id_child_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "child_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "child",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "character_sheet_profile_version_id_profile_version_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "profile_version_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "profile_version",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "character_sheet_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
