@@ -11,6 +11,7 @@ export type FailureKind =
     | "timeout"
     | "rate_limit"
     | "server_error"
+    | "quota_exhausted"
     | "content_refusal"
     | "invalid_request"
     | "auth"
@@ -70,6 +71,9 @@ function statusOf(error: unknown): number | undefined {
     return undefined;
 }
 
+const BILLING_PATTERN =
+    /(prepayment credits|credits? (?:are|is|have been) depleted|billing (?:account|details|is)|insufficient (?:funds|credit|credits|balance)|payment required|quota.{0,20}exceeded.{0,40}billing)/i;
+
 const REFUSAL_PATTERN =
     /(content[_ ]?(policy|filter|refus)|safety|blocked|prohibited|moderation)/i;
 const TIMEOUT_PATTERN = /(timeout|timed out|etimedout|aborted)/i;
@@ -86,6 +90,12 @@ export function classify(error: unknown): AiError {
 
     if (status === 401 || status === 403) {
         return new AiError("auth", message, { cause: error, status });
+    }
+    if (status === 402 || BILLING_PATTERN.test(message)) {
+        return new AiError("quota_exhausted", message, {
+            cause: error,
+            status,
+        });
     }
     if (status === 429) {
         return new AiError("rate_limit", message, { cause: error, status });

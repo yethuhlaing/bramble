@@ -19,6 +19,7 @@ import {
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { describeFailure, GuardianFacingError, logFailure } from "../failure";
 import {
     recordGenerationEvent,
     type GenerationOutcome,
@@ -340,7 +341,8 @@ export async function runGenerateStory(
                     storyId,
                     {
                         state: "working",
-                        ratio: (plan.pageCount + planned.pageNumber) / totalUnits,
+                        ratio:
+                            (plan.pageCount + planned.pageNumber) / totalUnits,
                         message: `illustration ${planned.pageNumber} of ${plan.pageCount}`,
                         terminal: false,
                     },
@@ -386,20 +388,26 @@ export async function runGenerateStory(
         return { storyId, status: "ready_for_review" };
     } catch (error) {
         const refused = error instanceof GateRejectedError;
-        const reason =
-            error instanceof Error ? error.message : "Story generation failed";
+        // The Guardian gets `reason`; the provider's own words stay in the
+        // log and the audit row, where they are the operator's problem.
+        const failure = describeFailure(error);
+        logFailure("story/generate", { requestId, storyId }, failure);
+
         await step.run("mark-failed", async () => {
             await db
                 .update(story)
-                .set({ status: "failed", failureReason: reason })
+                .set({ status: "failed", failureReason: failure.reason })
                 .where(eq(story.id, storyId));
-            await audit(refused ? "refused" : "failed");
+            await audit(refused ? "refused" : "failed", {
+                code: failure.code,
+                detail: failure.detail,
+            });
             await cache.publishProgress(
                 storyId,
                 {
                     state: "failed",
                     ratio: null,
-                    message: reason,
+                    message: failure.reason,
                     terminal: true,
                 },
                 PROGRESS_TTL_SECONDS,
@@ -410,7 +418,7 @@ export async function runGenerateStory(
 }
 
 /** A safety gate said no: the outcome is "refused", not an error. */
-class GateRejectedError extends Error {
+class GateRejectedError extends GuardianFacingError {
     constructor(reason: string) {
         super(`Blocked by a safety gate: ${reason}`);
         this.name = "GateRejectedError";
@@ -421,7 +429,7 @@ class GateRejectedError extends Error {
  * Generated text broke the Reading Level's rules (S5). The message is the
  * Guardian-facing failure reason, so it names the level and each violation.
  */
-class ReadingLevelViolationError extends Error {
+class ReadingLevelViolationError extends GuardianFacingError {
     constructor(level: string, violations: string[]) {
         super(
             `Generated text violates the ${level} Reading Level: ${violations.join("; ")}`,
