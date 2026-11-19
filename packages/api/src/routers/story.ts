@@ -22,6 +22,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { illustratePage } from "../jobs/illustrateStory";
 import { childProcedure } from "../procedures/child";
 import { router } from "../index";
 
@@ -333,6 +334,82 @@ export const storyRouter = router({
                 throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
             }
             return row;
+        }),
+
+    /**
+     * Regenerates exactly one Page's illustration (S9). A direct call to the
+     * same `illustratePage` the generation job fans out — one image call,
+     * written under a NEW content-addressed key and repointed, so the old
+     * object survives and no other Page (or a Guardian's text edit) is
+     * touched. Allowed only while the Story is in `ready_for_review`: any
+     * other state — generating, failed, or a post-review state such as being
+     * finalised into a Book (S10) — is refused, unknown states included.
+     */
+    retryPageIllustration: childProcedure
+        .input(
+            z.object({
+                storyId: z.string().min(1),
+                pageNumber: z.number().int().min(1),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            if (existing.status !== "ready_for_review") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "A Page's illustration can only be regenerated while the Story is in review",
+                });
+            }
+            const [pageRow] = await ctx.db
+                .select({ id: page.id })
+                .from(page)
+                .where(
+                    and(
+                        eq(page.storyId, existing.id),
+                        eq(page.pageNumber, input.pageNumber),
+                    ),
+                )
+                .limit(1);
+            if (!pageRow) {
+                throw new TRPCError({
+                    code: "NOT_FOUND",
+                    message: "Page not found",
+                });
+            }
+
+            // Count the retry first: the regeneration-rate metric measures
+            // Guardian dissatisfaction, so an attempt counts even if the
+            // image call then fails.
+            const attempt = existing.illustrationRetryCount + 1;
+            await ctx.db
+                .update(story)
+                .set({ illustrationRetryCount: attempt })
+                .where(eq(story.id, existing.id));
+
+            const { artKey } = await illustratePage(
+                { db: ctx.db, ai: ctx.ai, storage: ctx.storage },
+                {
+                    storyId: existing.id,
+                    pageNumber: input.pageNumber,
+                    attempt,
+                },
+                { requestId: ctx.requestId },
+            );
+
+            return {
+                artKey,
+                artUrl: await ctx.storage.signedUrl(
+                    "private",
+                    artKey,
+                    ART_URL_TTL_SECONDS,
+                ),
+                illustrationRetryCount: attempt,
+            };
         }),
 
     /**

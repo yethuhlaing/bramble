@@ -156,6 +156,13 @@ export const story = pgTable(
          * old object is never overwritten.
          */
         coverKey: text("cover_key"),
+        /**
+         * How many times a Guardian has regenerated a single Page's
+         * illustration (S9). The regeneration-rate metric reads this.
+         */
+        illustrationRetryCount: integer("illustration_retry_count")
+            .default(0)
+            .notNull(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
             .defaultNow()
