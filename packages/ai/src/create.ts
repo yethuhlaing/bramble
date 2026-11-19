@@ -1,4 +1,4 @@
-import type { Storage } from "@cartoon/storage";
+import type { Storage } from "@bramble/storage";
 
 import type { AiConfig, CreateAiOptions } from "./config";
 import { DEFAULT_RATES } from "./cost";

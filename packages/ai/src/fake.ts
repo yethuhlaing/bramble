@@ -1,4 +1,4 @@
-import type { Storage } from "@cartoon/storage";
+import type { Storage } from "@bramble/storage";
 import type { z } from "zod";
 
 import { estimateImageCost, estimateTextCost, DEFAULT_RATES } from "./cost";

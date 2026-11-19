@@ -1,5 +1,5 @@
 {
-    "name": "@cartoon/jobs",
+    "name": "@bramble/jobs",
     "type": "module",
     "exports": {
         ".": "./src/index.ts",
@@ -9,12 +9,12 @@
         "check-types": "tsc --noEmit"
     },
     "dependencies": {
-        "@cartoon/cache": "workspace:*",
+        "@bramble/cache": "workspace:*",
         "inngest": "^4.26.2",
         "zod": "catalog:"
     },
     "devDependencies": {
-        "@cartoon/config": "workspace:*",
+        "@bramble/config": "workspace:*",
         "typescript": "catalog:"
     }
 }

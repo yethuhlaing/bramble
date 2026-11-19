@@ -1,0 +1,431 @@
+import type { Ai } from "@bramble/ai";
+import type { Cache } from "@bramble/cache";
+import type { Database } from "@bramble/db";
+import type { Storage } from "@bramble/storage";
+import { page, scenario, story } from "@bramble/db/schema/story";
+import { fanOut, type EventPayload, type StepRunner } from "@bramble/jobs";
+import {
+    buildPagePlan,
+    checkReadingLevel,
+    childDisplayName,
+    parseSkeleton,
+    renderPageText,
+    type EngineProfile,
+    type IntakeAnswers,
+    type PagePlan,
+    type ParentLetter,
+    type Sensitivities,
+} from "@bramble/story";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+    recordGenerationEvent,
+    type GenerationOutcome,
+} from "../generation-events";
+import {
+    postGenerationGate,
+    preGenerationGate,
+    type PreGenerationResult,
+} from "../safety";
+import { generateCover, illustratePage } from "./illustrateStory";
+
+/** Job progress outlives the run by enough margin for a client to reconnect. */
+const PROGRESS_TTL_SECONDS = 60 * 60;
+
+/** What the job needs. Injected, so the fake runner exercises this code. */
+export type GenerateStoryServices = {
+    db: Database;
+    ai: Ai;
+    cache: Cache;
+    storage: Storage;
+};
+
+/**
+ * The Story generation job (S4).
+ *
+ * The engine (pure, @bramble/story) owns the plan: Beat order, Variant
+ * choice, variable interpolation. One Page's text is one model call and one
+ * step, per F4's granularity rule; progress is published per step under the
+ * Story id, so the Guardian's SSE stream never appears stalled.
+ *
+ * A failure marks the Story `failed` with a Guardian-facing reason and a
+ * terminal progress event, and the job returns normally: the failure is a
+ * recorded outcome, not an unhandled crash. Nothing is charged — no charge
+ * logic exists yet.
+ */
+export async function runGenerateStory(
+    services: GenerateStoryServices,
+    payload: EventPayload<"story/generate">,
+    step: StepRunner,
+    concurrency: number,
+): Promise<{ storyId: string; status: "ready_for_review" | "failed" }> {
+    const { db, ai, cache } = services;
+    const { storyId, requestId } = payload;
+
+    type Loaded = {
+        skeleton: unknown;
+        profile: EngineProfile;
+        intake: IntakeAnswers;
+        childId: string;
+        skeletonVersionId: string;
+        scenarioSensitive: boolean;
+        scenarioTitle: string;
+        sensitivities: Sensitivities;
+        /** The Child's name with its pronunciation, for the Parent Letter. */
+        displayName: string;
+    };
+    let loaded: Loaded | undefined;
+
+    /** One audit row per generation, success or failure (S15). */
+    const audit = (outcome: GenerationOutcome, outputs?: unknown) =>
+        loaded
+            ? recordGenerationEvent(db, {
+                  requestId,
+                  childId: loaded.childId,
+                  kind: "story",
+                  skeletonVersionId: loaded.skeletonVersionId,
+                  inputs: { storyId, intakeAnswers: loaded.intake },
+                  outputs,
+                  outcome,
+              })
+            : Promise.resolve(null);
+
+    try {
+        loaded = (await step.run("load", async () => {
+            const row = await db.query.story.findFirst({
+                where: { id: storyId },
+                with: { skeletonVersion: true, profileVersion: true },
+            });
+            if (!row || !row.skeletonVersion || !row.profileVersion) {
+                throw new Error(`Story ${storyId} not found`);
+            }
+            const [scenarioRow] = await db
+                .select({
+                    sensitive: scenario.sensitive,
+                    title: scenario.title,
+                })
+                .from(scenario)
+                .where(eq(scenario.id, row.scenarioId))
+                .limit(1);
+            await cache.publishProgress(
+                storyId,
+                { state: "started", ratio: 0, terminal: false },
+                PROGRESS_TTL_SECONDS,
+            );
+            return {
+                skeleton: row.skeletonVersion.content,
+                profile: {
+                    name: row.profileVersion.name,
+                    pronouns: row.profileVersion.pronouns,
+                    ageBand: row.profileVersion.ageBand,
+                    readingLevel: row.profileVersion.readingLevel,
+                    familyStructure: row.profileVersion.familyStructure,
+                    worldDetails: row.profileVersion.worldDetails,
+                } as EngineProfile,
+                intake: row.intakeAnswers as IntakeAnswers,
+                childId: row.childId,
+                skeletonVersionId: row.skeletonVersionId,
+                scenarioSensitive: scenarioRow?.sensitive ?? false,
+                scenarioTitle: scenarioRow?.title ?? "",
+                sensitivities: row.profileVersion.sensitivities,
+                displayName: childDisplayName(
+                    row.profileVersion.name,
+                    row.profileVersion.namePronunciation,
+                ),
+            };
+        })) as Loaded;
+
+        // S14 gate 1: before the first generation model call. A crisis halts
+        // here with zero model calls; the reason is the surfaced failure.
+        const intakeText = Object.entries(loaded.intake)
+            .map(([key, value]) => `${key}: ${String(value)}`)
+            .join("\n");
+        const gate = (await step.run("pre-gate", () =>
+            preGenerationGate(
+                ai,
+                {
+                    intakeText,
+                    scenario: { sensitive: loaded!.scenarioSensitive },
+                    improvised: false,
+                },
+                { requestId },
+            ),
+        )) as PreGenerationResult;
+        if (!gate.ok) {
+            throw new GateRejectedError(gate.reason);
+        }
+
+        // Pure and deterministic, so safe outside a step: every invocation
+        // recomputes the identical plan from the pinned inputs.
+        const plan: PagePlan = buildPagePlan(
+            parseSkeleton(loaded.skeleton),
+            loaded.profile,
+            loaded.intake,
+        );
+
+        // Progress counts every expensive unit: a text and an illustration
+        // per Page, plus the Cover.
+        const totalUnits = plan.pageCount * 2 + 1;
+
+        // One Page's text = one model call = one step.
+        await fanOut(
+            step,
+            plan.pages,
+            { concurrency, stepId: (p) => `page-${p.pageNumber}` },
+            async (planned) => {
+                const schema = z.object(
+                    Object.fromEntries(
+                        planned.slots.map((slot) => [
+                            slot.name,
+                            z.string().min(1),
+                        ]),
+                    ),
+                );
+                const { value } = await ai.text.generate(
+                    {
+                        role: "text.bulk",
+                        schema,
+                        prompt: planned.prompt,
+                    },
+                    { requestId },
+                );
+                const text = renderPageText(planned, value);
+                // S5: Reading Level is measured on the output, never assumed
+                // from the template (ADR 0003). A violation discards the Page
+                // and fails the Story with the concrete rule it broke.
+                const level = loaded!.profile.readingLevel;
+                const readingReport = checkReadingLevel(text, level);
+                if (!readingReport.ok) {
+                    throw new ReadingLevelViolationError(
+                        level,
+                        readingReport.violations,
+                    );
+                }
+                // S14 gate 2: a not-ok output is discarded, never persisted.
+                const verdict = await postGenerationGate(
+                    ai,
+                    { text, sensitivities: loaded!.sensitivities },
+                    { requestId },
+                );
+                if (!verdict.ok) {
+                    throw new GateRejectedError(verdict.reason);
+                }
+                await db.insert(page).values({
+                    storyId,
+                    pageNumber: planned.pageNumber,
+                    beatId: planned.beatId,
+                    variantId: planned.variantId,
+                    text,
+                });
+                await cache.publishProgress(
+                    storyId,
+                    {
+                        state: "working",
+                        ratio: planned.pageNumber / totalUnits,
+                        message: `page ${planned.pageNumber} of ${plan.pageCount}`,
+                        terminal: false,
+                    },
+                    PROGRESS_TTL_SECONDS,
+                );
+                return planned.pageNumber;
+            },
+        );
+
+        // S6: title, dedication and the Parent Letter, generated after the
+        // Pages without the Guardian being asked. They are stored on the
+        // Story row, not on a Page, so a later Page regeneration (S10) can
+        // never touch them or a Guardian's edits to them.
+        await step.run("title-dedication", async () => {
+            const { value } = await ai.text.generate(
+                {
+                    role: "text.bulk",
+                    schema: z.object({
+                        title: z.string().min(1),
+                        dedication: z.string().min(1),
+                    }),
+                    prompt:
+                        `Write the title and the dedication for a storybook ` +
+                        `for ${loaded!.displayName} about "${loaded!.scenarioTitle}". ` +
+                        `The title is short and child-facing; the dedication ` +
+                        `is one warm sentence to the child.`,
+                },
+                { requestId },
+            );
+            // S14 gate 2, exactly as for a Page: not-ok is never persisted.
+            const verdict = await postGenerationGate(
+                ai,
+                {
+                    text: `${value.title}\n${value.dedication}`,
+                    sensitivities: loaded!.sensitivities,
+                },
+                { requestId },
+            );
+            if (!verdict.ok) {
+                throw new GateRejectedError(verdict.reason);
+            }
+            await db
+                .update(story)
+                .set({ title: value.title, dedication: value.dedication })
+                .where(eq(story.id, storyId));
+        });
+
+        await step.run("parent-letter", async () => {
+            const { value } = await ai.text.generate(
+                {
+                    role: "text.bulk",
+                    schema: z.object({
+                        whatItDoes: z.string().min(1),
+                        howToUse: z.string().min(1),
+                        promptOne: z.string().min(1),
+                        promptTwo: z.string().min(1),
+                        promptThree: z.string().min(1),
+                    }),
+                    prompt:
+                        `Write the Parent Letter for the back of a storybook ` +
+                        `about "${loaded!.scenarioTitle}": explain to the ` +
+                        `Guardian what the story does for the child, how to ` +
+                        `read and use it together, and give exactly three ` +
+                        `conversation prompts for after the last page. ` +
+                        `Where the letter names the child, write ` +
+                        `${loaded!.displayName}.`,
+                },
+                { requestId },
+            );
+            const letter: ParentLetter = {
+                whatItDoes: value.whatItDoes,
+                howToUse: value.howToUse,
+                conversationPrompts: [
+                    value.promptOne,
+                    value.promptTwo,
+                    value.promptThree,
+                ],
+            };
+            const verdict = await postGenerationGate(
+                ai,
+                {
+                    text: [
+                        letter.whatItDoes,
+                        letter.howToUse,
+                        ...letter.conversationPrompts,
+                    ].join("\n"),
+                    sensitivities: loaded!.sensitivities,
+                },
+                { requestId },
+            );
+            if (!verdict.ok) {
+                throw new GateRejectedError(verdict.reason);
+            }
+            await db
+                .update(story)
+                .set({ parentLetter: letter })
+                .where(eq(story.id, storyId));
+        });
+
+        // S8: one Page's illustration = one image call = one step, so a
+        // single Page's art retries alone and S9's single-Page redo is just
+        // `illustratePage` again. Likeness anchors (Character Sheet of the
+        // pinned Profile Version + House Style) live inside `illustratePage`.
+        await fanOut(
+            step,
+            plan.pages,
+            { concurrency, stepId: (p) => `illustration-${p.pageNumber}` },
+            async (planned) => {
+                const { artKey } = await illustratePage(
+                    services,
+                    { storyId, pageNumber: planned.pageNumber },
+                    { requestId },
+                );
+                await cache.publishProgress(
+                    storyId,
+                    {
+                        state: "working",
+                        ratio: (plan.pageCount + planned.pageNumber) / totalUnits,
+                        message: `illustration ${planned.pageNumber} of ${plan.pageCount}`,
+                        terminal: false,
+                    },
+                    PROGRESS_TTL_SECONDS,
+                );
+                return artKey;
+            },
+        );
+
+        // The Cover (title + Hero art) is its own step for the same reason.
+        await step.run("cover", async () => {
+            const { coverKey } = await generateCover(
+                services,
+                { storyId },
+                { requestId },
+            );
+            await cache.publishProgress(
+                storyId,
+                {
+                    state: "working",
+                    ratio: (plan.pageCount * 2 + 1) / totalUnits,
+                    message: "cover",
+                    terminal: false,
+                },
+                PROGRESS_TTL_SECONDS,
+            );
+            return coverKey;
+        });
+
+        await step.run("finish", async () => {
+            await db
+                .update(story)
+                .set({ status: "ready_for_review" })
+                .where(eq(story.id, storyId));
+            await audit("succeeded", { pageCount: plan.pageCount });
+            await cache.publishProgress(
+                storyId,
+                { state: "completed", ratio: 1, terminal: true },
+                PROGRESS_TTL_SECONDS,
+            );
+        });
+
+        return { storyId, status: "ready_for_review" };
+    } catch (error) {
+        const refused = error instanceof GateRejectedError;
+        const reason =
+            error instanceof Error ? error.message : "Story generation failed";
+        await step.run("mark-failed", async () => {
+            await db
+                .update(story)
+                .set({ status: "failed", failureReason: reason })
+                .where(eq(story.id, storyId));
+            await audit(refused ? "refused" : "failed");
+            await cache.publishProgress(
+                storyId,
+                {
+                    state: "failed",
+                    ratio: null,
+                    message: reason,
+                    terminal: true,
+                },
+                PROGRESS_TTL_SECONDS,
+            );
+        });
+        return { storyId, status: "failed" };
+    }
+}
+
+/** A safety gate said no: the outcome is "refused", not an error. */
+class GateRejectedError extends Error {
+    constructor(reason: string) {
+        super(`Blocked by a safety gate: ${reason}`);
+        this.name = "GateRejectedError";
+    }
+}
+
+/**
+ * Generated text broke the Reading Level's rules (S5). The message is the
+ * Guardian-facing failure reason, so it names the level and each violation.
+ */
+class ReadingLevelViolationError extends Error {
+    constructor(level: string, violations: string[]) {
+        super(
+            `Generated text violates the ${level} Reading Level: ${violations.join("; ")}`,
+        );
+        this.name = "ReadingLevelViolationError";
+    }
+}

@@ -1,4 +1,4 @@
-import { cn } from "@cartoon/ui/lib/utils";
+import { cn } from "@bramble/ui/lib/utils";
 import * as React from "react";
 
 function MessageGroup({ className, ...props }: React.ComponentProps<"div">) {

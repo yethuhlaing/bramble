@@ -1,5 +1,5 @@
 {
-    "name": "cartoon",
+    "name": "bramble",
     "private": true,
     "workspaces": [
         "apps/*",
@@ -11,10 +11,10 @@
         "build": "turbo run build",
         "check-types": "tsc --noEmit && turbo run check-types",
         "dev:web": "turbo run dev -F web --",
-        "db:push": "turbo run db:push -F @cartoon/db --",
-        "db:studio": "turbo run db:studio -F @cartoon/db --",
-        "db:generate": "turbo run db:generate -F @cartoon/db --",
-        "db:migrate": "turbo run db:migrate -F @cartoon/db --",
+        "db:push": "turbo run db:push -F @bramble/db --",
+        "db:studio": "turbo run db:studio -F @bramble/db --",
+        "db:generate": "turbo run db:generate -F @bramble/db --",
+        "db:migrate": "turbo run db:migrate -F @bramble/db --",
         "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./packages/db/",
         "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./packages/db/",
         "auth:generate": "cd apps/web && pnpm run auth:generate",
@@ -27,7 +27,7 @@
         "zod": "catalog:"
     },
     "devDependencies": {
-        "@cartoon/config": "workspace:*",
+        "@bramble/config": "workspace:*",
         "@types/node": "catalog:",
         "dotenv": "^18.0.10",
         "prettier": "^3.10.1",

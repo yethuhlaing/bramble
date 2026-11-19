@@ -1,0 +1,1 @@
+ALTER TABLE "story" ADD COLUMN "illustration_retry_count" integer DEFAULT 0 NOT NULL;

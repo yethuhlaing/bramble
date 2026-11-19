@@ -8,8 +8,8 @@ const result = await harness.caller.platform.selfTest({ subject: "a kite" });
 ```
 
 `createHarness()` assembles a `Context` from a real test Postgres plus the
-fakes exported by `@cartoon/cache`, `@cartoon/storage`, `@cartoon/ai` and
-`@cartoon/jobs`, and returns a caller bound to it.
+fakes exported by `@bramble/cache`, `@bramble/storage`, `@bramble/ai` and
+`@bramble/jobs`, and returns a caller bound to it.
 
 ## Rules
 

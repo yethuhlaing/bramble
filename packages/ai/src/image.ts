@@ -1,5 +1,5 @@
 import { createFalClient, type FalClient } from "@fal-ai/client";
-import type { Storage } from "@cartoon/storage";
+import type { Storage } from "@bramble/storage";
 
 import type { AiConfig } from "./config";
 import { estimateImageCost, type RateTable } from "./cost";

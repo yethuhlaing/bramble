@@ -21,7 +21,7 @@
         ],
         "paths": {
             "@/*": ["./src/*"],
-            "@cartoon/ui/*": ["../../packages/ui/src/*"]
+            "@bramble/ui/*": ["../../packages/ui/src/*"]
         }
     },
     "include": [

@@ -1,4 +1,4 @@
-import type { Cache, ProgressEvent } from "@cartoon/cache";
+import type { Cache, ProgressEvent } from "@bramble/cache";
 
 /**
  * Server-side fan-out for job progress.

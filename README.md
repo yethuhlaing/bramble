@@ -1,4 +1,4 @@
-# cartoon
+# Bramble
 
 This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines Next.js, Self, TRPC, and more.
 
@@ -62,7 +62,7 @@ npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
 Import shared components like this:
 
 ```tsx
-import { Button } from "@cartoon/ui/components/button";
+import { Button } from "@bramble/ui/components/button";
 ```
 
 ### Add app-specific blocks
@@ -82,7 +82,7 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 ## Project Structure
 
 ```
-cartoon/
+bramble/
 ├── apps/
 │   └── web/         # Fullstack application (Next.js) — the composition point
 ├── packages/
@@ -144,7 +144,7 @@ pnpm run test         # schema is applied automatically, per run
 
 Every other vendor is faked. There is exactly **one test seam**: the tRPC
 caller. Tests build a context through the harness in
-`@cartoon/api/testing` — never by hand — and assert on what a user would
+`@bramble/api/testing` — never by hand — and assert on what a user would
 observe.
 
 [`packages/api/src/testing/reference.test.ts`](packages/api/src/testing/reference.test.ts)

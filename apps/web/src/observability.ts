@@ -1,5 +1,5 @@
-import type { ModelCallRecord } from "@cartoon/ai";
-import type { CacheWarning } from "@cartoon/cache";
+import type { ModelCallRecord } from "@bramble/ai";
+import type { CacheWarning } from "@bramble/cache";
 import * as Sentry from "@sentry/nextjs";
 import { PostHog } from "posthog-node";
 

@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Baloo_2, Nunito } from "next/font/google";
 
 import "../index.css";
-import Header from "@/components/header";
 import Providers from "@/components/providers";
 
-const geistSans = Geist({
-    variable: "--font-geist-sans",
+// Design language (W1): Baloo 2 is the rounded display face (headings),
+// Nunito the readable body face. globals.css maps them to --font-display
+// and --font-sans via these CSS variables.
+const baloo = Baloo_2({
+    variable: "--font-baloo",
     subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-    variable: "--font-geist-mono",
+const nunito = Nunito({
+    variable: "--font-nunito",
     subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-    title: "cartoon",
-    description: "cartoon",
+    title: "Bramble",
+    description: "Bramble",
 };
 
 export default function RootLayout({
@@ -26,16 +28,16 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en" suppressHydrationWarning>
+        <html lang="en">
             <body
-                className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+                className={`${baloo.variable} ${nunito.variable} antialiased`}
             >
-                <Providers>
-                    <div className="grid grid-rows-[auto_1fr] h-svh">
-                        <Header />
-                        {children}
-                    </div>
-                </Providers>
+                {/*
+                 * No app chrome here. The Home scene is the navigation (W3),
+                 * and the landing page (W2) deliberately links to nothing —
+                 * a shared header would contradict both.
+                 */}
+                <Providers>{children}</Providers>
             </body>
         </html>
     );

@@ -4,3 +4,9 @@ export {
     type Harness,
     type HarnessOptions,
 } from "./harness";
+export {
+    createAuthedHarness,
+    createUserFixture,
+    type AuthedHarness,
+    type UserFixture,
+} from "./fixtures";

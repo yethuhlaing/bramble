@@ -1,13 +1,15 @@
-import { createAi, overridesFromEnv } from "@cartoon/ai";
-import { createAuth } from "@cartoon/auth";
-import { createCache } from "@cartoon/cache";
-import { createDb } from "@cartoon/db";
+import { createAi, overridesFromEnv } from "@bramble/ai";
+import { runGenerateStory } from "@bramble/api/jobs/generateStory";
+import { createAuth, createPayments } from "@bramble/auth";
+import { createCache } from "@bramble/cache";
+import { createDb } from "@bramble/db";
 import {
     createInngestClient,
     createJobFunctions,
     createJobs,
-} from "@cartoon/jobs";
-import { createStorage } from "@cartoon/storage";
+    EVENTS,
+} from "@bramble/jobs";
+import { createStorage } from "@bramble/storage";
 
 import { ENV } from "./env.server";
 import { recordModelCall, tagRequest, warnDegraded } from "./observability";
@@ -28,6 +30,9 @@ const isDevelopment = ENV.NODE_ENV === "development";
 
 export const db = createDb(ENV);
 export const auth = createAuth(ENV, db);
+
+/** Payment state is read from Polar per request, never stored here (S12). */
+export const payments = createPayments(ENV);
 
 export const cache = createCache(ENV, { onWarning: warnDegraded });
 
@@ -61,8 +66,35 @@ export const inngest = createInngestClient(jobsConfig, {
 
 export const jobs = createJobs(inngest, cache, { isDev: isDevelopment });
 
-export const jobFunctions = createJobFunctions(inngest, cache, jobsConfig, {
-    // The request identifier arrives on the event payload, so a failure in a
-    // job is attributable to the user action that caused it.
-    onRun: tagRequest,
-});
+/**
+ * Story generation (S4). Defined here rather than in @bramble/jobs because
+ * the body needs the database and the model, which `createJobFunctions`
+ * does not carry; the body itself lives in @bramble/api so the test fake
+ * runs the same code inline.
+ */
+const generateStory = inngest.createFunction(
+    {
+        id: "story-generate",
+        name: "Generate a Story's Pages",
+        concurrency: { limit: jobsConfig.INNGEST_CONCURRENCY_LIMIT },
+        triggers: [EVENTS["story/generate"]],
+    },
+    ({ event, step }) => {
+        tagRequest(event.data.requestId);
+        return runGenerateStory(
+            { db, ai, cache, storage },
+            event.data,
+            step,
+            jobsConfig.INNGEST_CONCURRENCY_LIMIT,
+        );
+    },
+);
+
+export const jobFunctions = [
+    ...createJobFunctions(inngest, cache, jobsConfig, {
+        // The request identifier arrives on the event payload, so a failure in
+        // a job is attributable to the user action that caused it.
+        onRun: tagRequest,
+    }),
+    generateStory,
+];

@@ -12,11 +12,11 @@
     },
     "iconLibrary": "lucide",
     "aliases": {
-        "components": "@cartoon/ui/components",
-        "utils": "@cartoon/ui/lib/utils",
-        "hooks": "@cartoon/ui/hooks",
-        "lib": "@cartoon/ui/lib",
-        "ui": "@cartoon/ui/components"
+        "components": "@bramble/ui/components",
+        "utils": "@bramble/ui/lib/utils",
+        "hooks": "@bramble/ui/hooks",
+        "lib": "@bramble/ui/lib",
+        "ui": "@bramble/ui/components"
     },
     "menuColor": "default",
     "menuAccent": "subtle",

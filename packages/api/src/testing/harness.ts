@@ -1,14 +1,18 @@
-import { createFakeAi, type FakeAi } from "@cartoon/ai";
-import type { Session } from "@cartoon/auth";
-import { createFakeCache, type FakeCache } from "@cartoon/cache";
-import type { Database } from "@cartoon/db";
-import { createTestDb } from "@cartoon/db/testing";
+import { createFakeAi, type FakeAi } from "@bramble/ai";
+import {
+    createFakePayments,
+    type FakePayments,
+    type Session,
+} from "@bramble/auth";
+import { createFakeCache, type FakeCache } from "@bramble/cache";
+import type { Database } from "@bramble/db";
+import { createTestDb } from "@bramble/db/testing";
 import {
     createFakeJobs,
     type FakeJobs,
     type FakeJobsOptions,
-} from "@cartoon/jobs";
-import { createFakeStorage, type FakeStorage } from "@cartoon/storage";
+} from "@bramble/jobs";
+import { createFakeStorage, type FakeStorage } from "@bramble/storage";
 
 import type { Context } from "../context";
 import { appRouter, type AppRouter } from "../routers/index";
@@ -51,6 +55,8 @@ export type Harness = {
     storage: FakeStorage;
     ai: FakeAi;
     jobs: FakeJobs;
+    /** Polar's answer about who has paid, under the test's control (S12). */
+    payments: FakePayments;
     /** Clears fake state between tests. The database is not touched. */
     reset(): void;
 };
@@ -67,6 +73,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     const storage = createFakeStorage();
     const ai = createFakeAi({ storage });
     const jobs = createFakeJobs({ cache, handlers: options.jobHandlers });
+    const payments = createFakePayments();
 
     const context: Context = {
         session: options.session ?? null,
@@ -75,6 +82,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
         ai,
         storage,
         cache,
+        payments,
         requestId: options.requestId ?? TEST_REQUEST_ID,
     };
 
@@ -86,11 +94,13 @@ export function createHarness(options: HarnessOptions = {}): Harness {
         storage,
         ai,
         jobs,
+        payments,
         reset() {
             cache.reset();
             storage.reset();
             ai.reset();
             jobs.reset();
+            payments.reset();
         },
     };
 }

@@ -1,0 +1,260 @@
+import { defineRelationsPart } from "drizzle-orm";
+import {
+    boolean,
+    index,
+    integer,
+    jsonb,
+    pgTable,
+    text,
+    timestamp,
+    uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+import { child, profileVersion } from "./child";
+
+/**
+ * The Scenario catalogue and its versioned, clinically signed-off Skeletons.
+ *
+ * A Skeleton version is immutable once live: edits create a new version. The
+ * sign-off (reviewed_by/reviewed_at) and the sample-output review are both
+ * recorded here so going live is auditable. The Skeleton content itself is
+ * jsonb validated by `skeletonSchema` from @bramble/story at authoring time.
+ */
+
+export const scenario = pgTable(
+    "scenario",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        slug: text("slug").notNull().unique(),
+        category: text("category").notNull(),
+        title: text("title").notNull(),
+        /** What this Scenario is for, shown in the catalogue. */
+        blurb: text("blurb").notNull(),
+        /** Age Bands this Scenario suits (validated in the router). */
+        ageBands: jsonb("age_bands").$type<string[]>().notNull(),
+        sensitive: boolean("sensitive").default(false).notNull(),
+        /**
+         * Intake questions (S3): 3–6 typed questions, shaped by
+         * `intakeQuestionsSchema` from @bramble/story and validated in the
+         * router at authoring time. Null until authored. Answers are given
+         * per Story (S4) and validated with `validateIntakeAnswers`.
+         */
+        intakeQuestions: jsonb("intake_questions").$type<unknown>(),
+        /** Set when both Skeleton kinds are live; null = not in catalogue. */
+        liveAt: timestamp("live_at"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .$onUpdate(() => /* @__PURE__ */ new Date())
+            .notNull(),
+    },
+    (table) => [index("scenario_category_idx").on(table.category)],
+);
+
+export const skeletonVersion = pgTable(
+    "skeleton_version",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        scenarioId: text("scenario_id")
+            .notNull()
+            .references(() => scenario.id, { onDelete: "cascade" }),
+        /** "full" or "short" (ADR 0004: every Scenario needs both). */
+        kind: text("kind").notNull(),
+        version: integer("version").notNull(),
+        /** The authored Skeleton, shaped by @bramble/story skeletonSchema. */
+        content: jsonb("content").$type<unknown>().notNull(),
+        /** "draft" | "live". Live versions are immutable. */
+        status: text("status").default("draft").notNull(),
+        /** Clinical sign-off: which clinician approved it. */
+        reviewedBy: text("reviewed_by"),
+        reviewedAt: timestamp("reviewed_at"),
+        /** Sample-output review, required before going live. */
+        sampleApprovedAt: timestamp("sample_approved_at"),
+        sampleNotes: text("sample_notes"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .$onUpdate(() => /* @__PURE__ */ new Date())
+            .notNull(),
+    },
+    (table) => [
+        index("skeleton_version_scenarioId_idx").on(table.scenarioId),
+        uniqueIndex("skeleton_version_scenarioId_kind_version_idx").on(
+            table.scenarioId,
+            table.kind,
+            table.version,
+        ),
+    ],
+);
+
+/** ADR 0002: draft → generating → ready_for_review → finalised, ↘ failed. */
+export const STORY_STATUSES = [
+    "draft",
+    "generating",
+    "ready_for_review",
+    "finalised",
+    "failed",
+] as const;
+export type StoryStatus = (typeof STORY_STATUSES)[number];
+
+/** Typed IntakeAnswers (S3): engine variables keyed by question key. */
+export type StoryIntakeAnswers = Record<string, string | boolean>;
+
+/** The Parent Letter (S6), shaped by `parentLetterSchema` in @bramble/story. */
+export type StoryParentLetter = {
+    whatItDoes: string;
+    howToUse: string;
+    conversationPrompts: string[];
+};
+
+/**
+ * A Story is mutable (ADR 0002) and pins its Skeleton version and Profile
+ * Version at creation: a later Profile edit never alters it. The Child is the
+ * root (ADR 0001), so deletion cascades from `child`, never from an owner.
+ */
+export const story = pgTable(
+    "story",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        childId: text("child_id")
+            .notNull()
+            .references(() => child.id, { onDelete: "cascade" }),
+        scenarioId: text("scenario_id")
+            .notNull()
+            .references(() => scenario.id),
+        skeletonVersionId: text("skeleton_version_id")
+            .notNull()
+            .references(() => skeletonVersion.id),
+        profileVersionId: text("profile_version_id")
+            .notNull()
+            .references(() => profileVersion.id),
+        status: text("status").$type<StoryStatus>().default("draft").notNull(),
+        /**
+         * Title, dedication and Parent Letter (S6): generated by the Story
+         * job after the Pages, then editable by the Guardian. They live on
+         * the Story row, not on a Page, so regenerating a Page (S10) can
+         * never touch an edit. Null until generation reaches them.
+         */
+        title: text("title"),
+        dedication: text("dedication"),
+        /** Shaped by `parentLetterSchema` from @bramble/story. */
+        parentLetter: jsonb("parent_letter").$type<StoryParentLetter>(),
+        /** Validated with `validateIntakeAnswers` before the Story starts. */
+        intakeAnswers: jsonb("intake_answers")
+            .$type<StoryIntakeAnswers>()
+            .notNull(),
+        /** Guardian-facing reason, set exactly when status is "failed". */
+        failureReason: text("failure_reason"),
+        /**
+         * Content-addressed `@bramble/storage` key of the Cover art (S8),
+         * in the private bucket. Regeneration points this at a NEW key; the
+         * old object is never overwritten.
+         */
+        coverKey: text("cover_key"),
+        /**
+         * How many Page TEXT regenerations this Story has used (S10), checked
+         * against the tier's retry budget so the under-15% regeneration
+         * target is measurable. Art retries (S9) keep their own counter.
+         */
+        textRetryCount: integer("text_retry_count").default(0).notNull(),
+        /**
+         * How many times a Guardian has regenerated a single Page's
+         * illustration (S9). The regeneration-rate metric reads this, and
+         * the retry budget (S10) bounds it alongside the text counter.
+         */
+        illustrationRetryCount: integer("illustration_retry_count")
+            .default(0)
+            .notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .$onUpdate(() => /* @__PURE__ */ new Date())
+            .notNull(),
+    },
+    (table) => [index("story_childId_idx").on(table.childId)],
+);
+
+export const page = pgTable(
+    "page",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        storyId: text("story_id")
+            .notNull()
+            .references(() => story.id, { onDelete: "cascade" }),
+        pageNumber: integer("page_number").notNull(),
+        beatId: text("beat_id").notNull(),
+        variantId: text("variant_id").notNull(),
+        text: text("text").notNull(),
+        /**
+         * Content-addressed `@bramble/storage` key of this Page's scene art
+         * (S8), in the private bucket. Null until illustrated; regeneration
+         * points at a NEW key, never overwrites.
+         */
+        artKey: text("art_key"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .$onUpdate(() => /* @__PURE__ */ new Date())
+            .notNull(),
+    },
+    (table) => [
+        uniqueIndex("page_storyId_pageNumber_idx").on(
+            table.storyId,
+            table.pageNumber,
+        ),
+    ],
+);
+
+export const storyRelations = defineRelationsPart(
+    { scenario, skeletonVersion, story, page, child, profileVersion },
+    (r) => ({
+        scenario: {
+            skeletonVersions: r.many.skeletonVersion({
+                from: r.scenario.id,
+                to: r.skeletonVersion.scenarioId,
+            }),
+        },
+        skeletonVersion: {
+            scenario: r.one.scenario({
+                from: r.skeletonVersion.scenarioId,
+                to: r.scenario.id,
+            }),
+        },
+        story: {
+            child: r.one.child({
+                from: r.story.childId,
+                to: r.child.id,
+            }),
+            scenario: r.one.scenario({
+                from: r.story.scenarioId,
+                to: r.scenario.id,
+            }),
+            skeletonVersion: r.one.skeletonVersion({
+                from: r.story.skeletonVersionId,
+                to: r.skeletonVersion.id,
+            }),
+            profileVersion: r.one.profileVersion({
+                from: r.story.profileVersionId,
+                to: r.profileVersion.id,
+            }),
+            pages: r.many.page({
+                from: r.story.id,
+                to: r.page.storyId,
+            }),
+        },
+        page: {
+            story: r.one.story({
+                from: r.page.storyId,
+                to: r.story.id,
+            }),
+        },
+    }),
+);

@@ -1,4 +1,4 @@
-import { type Cache, jobIdempotencyKey } from "@cartoon/cache";
+import { type Cache, jobIdempotencyKey } from "@bramble/cache";
 
 import {
     EVENTS,

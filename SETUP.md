@@ -1,0 +1,99 @@
+# Manual setup
+
+Accounts and keys needed before `pnpm dev` works for real (not faked in tests).
+Order matters — later steps depend on earlier ones.
+
+## 0. Prereqs
+
+- Node 22+, pnpm 10.33+, Docker (for local test Postgres)
+- `pnpm install` at repo root
+
+## 1. Database — Neon Postgres
+
+1. [neon.tech](https://neon.tech) → new project
+2. Copy the pooled connection string
+3. `apps/web/.env` → `DATABASE_URL=`
+4. `pnpm db:push`
+
+## 2. Auth — Better-Auth + Polar
+
+1. `apps/web/.env`:
+   - `BETTER_AUTH_SECRET` — 32+ char random string: `openssl rand -base64 32`
+   - `BETTER_AUTH_URL` — `http://localhost:3001` locally
+2. [polar.sh](https://polar.sh) → org → create sandbox or live account
+   - `POLAR_ACCESS_TOKEN` — org settings → access tokens
+   - `POLAR_SUCCESS_URL` — e.g. `http://localhost:3001/success`
+3. Edit `packages/auth/src/index.ts` — replace placeholder `productId`/`slug` with your real Polar product
+
+## 3. Cache — Upstash Redis
+
+1. [console.upstash.com](https://console.upstash.com) → create Redis database (regional, not global — lower latency to Vercel region)
+2. Database → REST API tab:
+   - `UPSTASH_REDIS_REST_URL`
+   - `UPSTASH_REDIS_REST_TOKEN`
+3. Free tier: 500k commands/month. Re-check before relying on it — [pricing page](https://upstash.com/pricing/redis).
+
+## 4. Storage — Cloudflare R2
+
+1. Cloudflare dashboard → R2 → create **two** buckets: one public, one private
+2. R2 → Manage API tokens → create token (Object Read & Write, scoped to both buckets)
+   - `R2_ACCOUNT_ID`
+   - `R2_ACCESS_KEY_ID`
+   - `R2_SECRET_ACCESS_KEY`
+3. `R2_PUBLIC_BUCKET` / `R2_PRIVATE_BUCKET` — the bucket names you created
+4. Public bucket → Settings → connect a custom domain or enable the `r2.dev` dev URL
+   - `R2_PUBLIC_BASE_URL` — that hostname, `https://`, no trailing slash
+5. Zero egress fees — this is why R2 over S3.
+
+## 5. AI — Google Gemini + fal.ai
+
+1. [aistudio.google.com](https://aistudio.google.com) → get API key
+   - `GOOGLE_GENERATIVE_AI_API_KEY`
+2. [fal.ai](https://fal.ai) → dashboard → keys
+   - `FAL_KEY`
+3. Optional overrides (`AI_MODEL_TEXT_QUALITY` etc.) — leave blank unless swapping a model role; see `packages/ai/README.md`.
+
+## 6. Jobs — Inngest
+
+1. [app.inngest.com](https://app.inngest.com) → create app
+   - `INNGEST_EVENT_KEY` — Manage → Event Keys
+   - `INNGEST_SIGNING_KEY` — Manage → Signing Key
+2. `INNGEST_CONCURRENCY_LIMIT` — default `4`. Check your plan's concurrent-step allowance (Hobby ~5, Pro ~100 as of Nov 2026 — verify on their pricing page) and the fal rate limit; set below both.
+3. Local dev: run the Inngest dev server so jobs execute without deploying:
+   ```bash
+   pnpm dlx inngest-cli@latest dev
+   ```
+   It auto-discovers `http://localhost:3001/api/inngest`.
+4. Signature verification is skipped locally only (`NODE_ENV=development`). Never in prod — missing signing key fails boot.
+
+## 7. Observability (optional — blank disables each)
+
+- **Sentry**: [sentry.io](https://sentry.io) → new Next.js project → DSN → `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` (same value)
+- **PostHog**: [posthog.com](https://posthog.com) → project → `NEXT_PUBLIC_POSTHOG_KEY`. `NEXT_PUBLIC_POSTHOG_HOST` defaults to US cloud.
+
+## 8. Test database (for `pnpm test`)
+
+No cloud accounts — runs local Postgres + Neon HTTP proxy in Docker:
+
+```bash
+pnpm test:db:up    # starts containers, applies schema
+pnpm test          # fakes every vendor except Postgres
+pnpm test:db:down  # stop + remove
+```
+
+`.env.test` already points at the compose file's ports — nothing to edit.
+
+## Verify
+
+```bash
+pnpm env:generate   # regen types after any schema edit
+pnpm check-types    # must pass
+pnpm test           # needs step 8
+pnpm dev:web        # needs steps 1–6 filled; 7 optional
+```
+
+Then hit `http://localhost:3001/api/health` — should report `database`, `cache`, `storage` all `true`.
+
+## Reference
+
+Full var list + inline docs: `apps/web/.env.schema`. Package-level rationale: `packages/{cache,storage,ai,jobs}/README.md`.

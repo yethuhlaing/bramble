@@ -5,4 +5,8 @@ import * as schema from "./schema";
 export const relations = {
     ...defineRelations(schema),
     ...schema.authRelations,
+    ...schema.storyRelations,
+    ...schema.childRelations,
+    ...schema.characterSheetRelations,
+    ...schema.generationRelations,
 };

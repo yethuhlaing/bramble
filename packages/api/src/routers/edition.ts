@@ -1,0 +1,222 @@
+import type { Database } from "@bramble/db";
+import { book, type BookContent } from "@bramble/db/schema/book";
+import { edition, EDITION_MEDIA } from "@bramble/db/schema/edition";
+import type { Storage, StorageKey } from "@bramble/storage";
+import { TRPCError } from "@trpc/server";
+import { and, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+    renderPdfEdition,
+    renderWebEdition,
+    type WebEditionPayload,
+} from "../editions/render";
+import { router } from "../index";
+import { childProcedure } from "../procedures/child";
+import { resolveTier } from "../tier";
+
+/**
+ * Editions (S11, ADR 0002): rendering a Book for a medium produces an
+ * Edition; several Editions, one Book. Rendering reads `book.content` only,
+ * so a failed render is retried by calling `render` again — a NEW row and
+ * key every time, and the Book (and its finalised Story) stay untouched.
+ *
+ * Rendered output is Child content: PRIVATE bucket, short-lived signed URL.
+ * S12 turns `watermark` on for free-tier Books (ADR 0004).
+ */
+
+const EDITION_URL_TTL_SECONDS = 15 * 60;
+
+/** Signs a private-bucket key for a short-lived read, null passing through. */
+async function signArt(
+    storage: Storage,
+    key: string | null,
+): Promise<string | null> {
+    return key
+        ? storage.signedUrl(
+              "private",
+              key as StorageKey,
+              EDITION_URL_TTL_SECONDS,
+          )
+        : null;
+}
+
+async function getBookOrThrow(db: Database, bookId: string, childId: string) {
+    const rows = await db
+        .select()
+        .from(book)
+        .where(and(eq(book.id, bookId), eq(book.childId, childId)))
+        .limit(1);
+    const found = rows[0];
+    if (!found) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Book not found" });
+    }
+    return found;
+}
+
+export const editionRouter = router({
+    /**
+     * Renders one Edition of a Book. Idempotent from `book.content`: call it
+     * again after a failure or to re-render; each call writes a new row.
+     */
+    render: childProcedure
+        .input(
+            z.object({
+                bookId: z.string().min(1),
+                medium: z.enum(EDITION_MEDIA),
+                watermark: z.boolean().default(false),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const found = await getBookOrThrow(
+                ctx.db,
+                input.bookId,
+                ctx.child.id,
+            );
+            const content = found.content as BookContent;
+            // A free-tier Book is ALWAYS watermarked (S12, ADR 0004); a paid
+            // Guardian renders clean unless a watermark was asked for.
+            const tier = await resolveTier(ctx);
+            const watermark = tier === "free" ? true : input.watermark;
+            const options = { watermark };
+
+            const rendered =
+                input.medium === "web"
+                    ? {
+                          body: new TextEncoder().encode(
+                              JSON.stringify(
+                                  renderWebEdition(content, options),
+                              ),
+                          ),
+                          extension: "json",
+                          contentType: "application/json",
+                      }
+                    : {
+                          body: await renderPdfEdition(ctx.storage, content, {
+                              ...options,
+                              medium: input.medium,
+                          }),
+                          extension: "pdf",
+                          contentType: "application/pdf",
+                      };
+
+            const stored = await ctx.storage.put(
+                "private",
+                {
+                    entityType: "edition",
+                    tenantId: ctx.child.id,
+                    entityId: found.id,
+                    purpose: input.medium,
+                },
+                rendered.extension,
+                rendered.body,
+                { contentType: rendered.contentType },
+            );
+
+            const [row] = await ctx.db
+                .insert(edition)
+                .values({
+                    bookId: found.id,
+                    medium: input.medium,
+                    storageKey: stored.key,
+                })
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return {
+                ...row,
+                watermark,
+                url: await signArt(ctx.storage, row.storageKey),
+            };
+        }),
+
+    /** One Edition with a short-lived signed URL to its rendered output. */
+    get: childProcedure
+        .input(z.object({ editionId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            const rows = await ctx.db
+                .select({ edition })
+                .from(edition)
+                .innerJoin(book, eq(edition.bookId, book.id))
+                .where(
+                    and(
+                        eq(edition.id, input.editionId),
+                        eq(book.childId, ctx.child.id),
+                    ),
+                )
+                .limit(1);
+            const found = rows[0]?.edition;
+            if (!found) {
+                throw new TRPCError({
+                    code: "NOT_FOUND",
+                    message: "Edition not found",
+                });
+            }
+            return {
+                ...found,
+                url: await signArt(ctx.storage, found.storageKey),
+            };
+        }),
+
+    /**
+     * The latest web Edition of a Book, as the payload the browser reader
+     * consumes (W5/W6): pages in reading order with SHORT-LIVED signed art
+     * URLs. The stored keys never leave the server as fetchable locations.
+     */
+    web: childProcedure
+        .input(z.object({ bookId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            await getBookOrThrow(ctx.db, input.bookId, ctx.child.id);
+            const rows = await ctx.db
+                .select()
+                .from(edition)
+                .where(
+                    and(
+                        eq(edition.bookId, input.bookId),
+                        eq(edition.medium, "web"),
+                    ),
+                )
+                .orderBy(desc(edition.createdAt))
+                .limit(1);
+            const found = rows[0];
+            if (!found) {
+                throw new TRPCError({
+                    code: "NOT_FOUND",
+                    message: "This Book has no web Edition yet",
+                });
+            }
+            const stored = await ctx.storage.get(
+                "private",
+                found.storageKey as StorageKey,
+            );
+            if (!stored) {
+                throw new TRPCError({
+                    code: "INTERNAL_SERVER_ERROR",
+                    message:
+                        "The web Edition's payload is missing: render it again",
+                });
+            }
+            const payload = JSON.parse(
+                new TextDecoder().decode(stored.body),
+            ) as WebEditionPayload;
+            return {
+                editionId: found.id,
+                bookId: found.bookId,
+                createdAt: found.createdAt,
+                version: payload.version,
+                watermark: payload.watermark,
+                title: payload.title,
+                dedication: payload.dedication,
+                parentLetter: payload.parentLetter,
+                coverUrl: await signArt(ctx.storage, payload.coverKey),
+                pages: await Promise.all(
+                    payload.pages.map(async (p) => ({
+                        pageNumber: p.pageNumber,
+                        text: p.text,
+                        artUrl: await signArt(ctx.storage, p.artKey),
+                    })),
+                ),
+            };
+        }),
+});
