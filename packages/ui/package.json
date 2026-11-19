@@ -7,6 +7,7 @@
         "./globals.css": "./src/styles/globals.css",
         "./lib/*": "./src/lib/*.ts",
         "./components/*": "./src/components/*.tsx",
+        "./components/brand/*": "./src/components/brand/*.tsx",
         "./hooks/*": "./src/hooks/*.ts",
         "./postcss.config": "./postcss.config.mjs"
     },
@@ -19,7 +20,6 @@
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",
         "lucide-react": "catalog:",
-        "next-themes": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
         "shadcn": "^4.23.0",

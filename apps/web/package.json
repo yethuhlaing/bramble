@@ -34,7 +34,6 @@
         "inngest": "^4.26.2",
         "lucide-react": "catalog:",
         "next": "^16.4.6",
-        "next-themes": "catalog:",
         "posthog-js": "^1.451.2",
         "posthog-node": "^6.0.4",
         "react": "catalog:",
