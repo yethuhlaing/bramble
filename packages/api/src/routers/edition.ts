@@ -13,6 +13,7 @@ import {
 } from "../editions/render";
 import { router } from "../index";
 import { childProcedure } from "../procedures/child";
+import { resolveTier } from "../tier";
 
 /**
  * Editions (S11, ADR 0002): rendering a Book for a medium produces an
@@ -73,7 +74,11 @@ export const editionRouter = router({
                 ctx.child.id,
             );
             const content = found.content as BookContent;
-            const options = { watermark: input.watermark };
+            // A free-tier Book is ALWAYS watermarked (S12, ADR 0004); a paid
+            // Guardian renders clean unless a watermark was asked for.
+            const tier = await resolveTier(ctx);
+            const watermark = tier === "free" ? true : input.watermark;
+            const options = { watermark };
 
             const rendered =
                 input.medium === "web"
@@ -121,7 +126,7 @@ export const editionRouter = router({
             }
             return {
                 ...row,
-                watermark: input.watermark,
+                watermark,
                 url: await signArt(ctx.storage, row.storageKey),
             };
         }),
