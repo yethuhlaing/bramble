@@ -272,6 +272,9 @@ importers:
       '@cartoon/storage':
         specifier: workspace:*
         version: link:../storage
+      '@cartoon/story':
+        specifier: workspace:*
+        version: link:../story
       '@trpc/client':
         specifier: 'catalog:'
         version: 11.29.5(@trpc/server@11.29.5(@types/aws-lambda@8.10.164)(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(varlock@1.25.0))(typescript@6.0.3))(typescript@6.0.3)
@@ -393,6 +396,19 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1172.0
         version: 3.1172.0
+    devDependencies:
+      '@cartoon/config':
+        specifier: workspace:*
+        version: link:../config
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/story:
+    dependencies:
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@cartoon/config':
         specifier: workspace:*

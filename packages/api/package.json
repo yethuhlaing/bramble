@@ -15,6 +15,7 @@
         "@cartoon/db": "workspace:*",
         "@cartoon/jobs": "workspace:*",
         "@cartoon/storage": "workspace:*",
+        "@cartoon/story": "workspace:*",
         "@trpc/client": "catalog:",
         "@trpc/server": "catalog:",
         "drizzle-orm": "catalog:",

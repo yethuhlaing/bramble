@@ -1,0 +1,328 @@
+import type { Database } from "@cartoon/db";
+import { scenario, skeletonVersion } from "@cartoon/db/schema/story";
+import {
+    scenarioCategorySchema,
+    scenarioInputSchema,
+    skeletonSchema,
+} from "@cartoon/story";
+import { TRPCError } from "@trpc/server";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { z } from "zod";
+
+import { protectedProcedure, publicProcedure, router } from "../index";
+
+/**
+ * The Scenario catalogue and the Skeleton authoring surface.
+ *
+ * These procedures ARE how content ops authors: a new Scenario or Skeleton
+ * version is created by calling them — no deploy. The lifecycle of a Skeleton
+ * version is draft → clinical sign-off → sample-output review → live, and a
+ * live version is immutable: changes create a new version.
+ */
+
+async function getVersionOrThrow(db: Database, id: string) {
+    const [row] = await db
+        .select()
+        .from(skeletonVersion)
+        .where(eq(skeletonVersion.id, id));
+    if (!row) {
+        throw new TRPCError({ code: "NOT_FOUND" });
+    }
+    return row;
+}
+
+export const scenarioRouter = router({
+    /** The catalogue: live Scenarios, optionally one category. */
+    list: publicProcedure
+        .input(
+            z
+                .object({ category: scenarioCategorySchema.optional() })
+                .default({}),
+        )
+        .query(async ({ ctx, input }) => {
+            const rows = await ctx.db
+                .select({
+                    id: scenario.id,
+                    slug: scenario.slug,
+                    category: scenario.category,
+                    title: scenario.title,
+                    blurb: scenario.blurb,
+                    ageBands: scenario.ageBands,
+                    sensitive: scenario.sensitive,
+                })
+                .from(scenario)
+                .where(
+                    input.category
+                        ? and(
+                              isNotNull(scenario.liveAt),
+                              eq(scenario.category, input.category),
+                          )
+                        : isNotNull(scenario.liveAt),
+                );
+            return rows;
+        }),
+
+    /** One Scenario with its Skeleton version history (content included). */
+    get: publicProcedure
+        .input(z.object({ slug: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            const [row] = await ctx.db
+                .select()
+                .from(scenario)
+                .where(eq(scenario.slug, input.slug));
+            if (!row) {
+                throw new TRPCError({ code: "NOT_FOUND" });
+            }
+            const versions = await ctx.db
+                .select()
+                .from(skeletonVersion)
+                .where(eq(skeletonVersion.scenarioId, row.id))
+                .orderBy(skeletonVersion.kind, desc(skeletonVersion.version));
+            return { ...row, skeletonVersions: versions };
+        }),
+
+    /** Adds a catalogue entry. Authoring needs no deploy. */
+    create: protectedProcedure
+        .input(scenarioInputSchema)
+        .mutation(async ({ ctx, input }) => {
+            const [row] = await ctx.db
+                .insert(scenario)
+                .values(input)
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return row;
+        }),
+
+    /**
+     * Authors the next Skeleton version of its kind, as a draft. The Skeleton
+     * is validated here, at authoring time — never at generation time.
+     */
+    authorSkeleton: protectedProcedure
+        .input(
+            z.object({
+                scenarioId: z.string().min(1),
+                skeleton: z.unknown(),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const parsed = skeletonSchema.safeParse(input.skeleton);
+            if (!parsed.success) {
+                throw new TRPCError({
+                    code: "BAD_REQUEST",
+                    message: `Invalid Skeleton: ${parsed.error.message}`,
+                });
+            }
+            const [owner] = await ctx.db
+                .select({ id: scenario.id })
+                .from(scenario)
+                .where(eq(scenario.id, input.scenarioId));
+            if (!owner) {
+                throw new TRPCError({ code: "NOT_FOUND" });
+            }
+            const [latest] = await ctx.db
+                .select({ version: skeletonVersion.version })
+                .from(skeletonVersion)
+                .where(
+                    and(
+                        eq(skeletonVersion.scenarioId, input.scenarioId),
+                        eq(skeletonVersion.kind, parsed.data.kind),
+                    ),
+                )
+                .orderBy(desc(skeletonVersion.version))
+                .limit(1);
+            const [row] = await ctx.db
+                .insert(skeletonVersion)
+                .values({
+                    scenarioId: input.scenarioId,
+                    kind: parsed.data.kind,
+                    version: (latest?.version ?? 0) + 1,
+                    content: parsed.data,
+                })
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return row;
+        }),
+
+    /** Edits a draft in place. A live version is immutable. */
+    updateSkeleton: protectedProcedure
+        .input(
+            z.object({
+                skeletonVersionId: z.string().min(1),
+                skeleton: z.unknown(),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getVersionOrThrow(
+                ctx.db,
+                input.skeletonVersionId,
+            );
+            if (existing.status === "live") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "A live Skeleton version is immutable; author a new version instead",
+                });
+            }
+            const parsed = skeletonSchema.safeParse(input.skeleton);
+            if (!parsed.success) {
+                throw new TRPCError({
+                    code: "BAD_REQUEST",
+                    message: `Invalid Skeleton: ${parsed.error.message}`,
+                });
+            }
+            if (parsed.data.kind !== existing.kind) {
+                throw new TRPCError({
+                    code: "BAD_REQUEST",
+                    message: "A version cannot change kind",
+                });
+            }
+            const [row] = await ctx.db
+                .update(skeletonVersion)
+                .set({
+                    content: parsed.data,
+                    // Edits invalidate prior reviews.
+                    reviewedBy: null,
+                    reviewedAt: null,
+                    sampleApprovedAt: null,
+                    sampleNotes: null,
+                })
+                .where(eq(skeletonVersion.id, input.skeletonVersionId))
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return row;
+        }),
+
+    /** Records the clinical sign-off: which clinician reviewed it and when. */
+    signOffSkeleton: protectedProcedure
+        .input(
+            z.object({
+                skeletonVersionId: z.string().min(1),
+                reviewedBy: z.string().min(1),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getVersionOrThrow(
+                ctx.db,
+                input.skeletonVersionId,
+            );
+            if (existing.status === "live") {
+                throw new TRPCError({ code: "CONFLICT" });
+            }
+            const [row] = await ctx.db
+                .update(skeletonVersion)
+                .set({ reviewedBy: input.reviewedBy, reviewedAt: new Date() })
+                .where(eq(skeletonVersion.id, input.skeletonVersionId))
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return row;
+        }),
+
+    /** Records the sample-output review, required before going live. */
+    approveSample: protectedProcedure
+        .input(
+            z.object({
+                skeletonVersionId: z.string().min(1),
+                sampleNotes: z.string().min(1),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getVersionOrThrow(
+                ctx.db,
+                input.skeletonVersionId,
+            );
+            if (existing.status === "live") {
+                throw new TRPCError({ code: "CONFLICT" });
+            }
+            const [row] = await ctx.db
+                .update(skeletonVersion)
+                .set({
+                    sampleApprovedAt: new Date(),
+                    sampleNotes: input.sampleNotes,
+                })
+                .where(eq(skeletonVersion.id, input.skeletonVersionId))
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return row;
+        }),
+
+    /**
+     * Takes one Skeleton version live. Requires the clinical sign-off and the
+     * sample-output review; from here the version is immutable.
+     */
+    setSkeletonLive: protectedProcedure
+        .input(z.object({ skeletonVersionId: z.string().min(1) }))
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getVersionOrThrow(
+                ctx.db,
+                input.skeletonVersionId,
+            );
+            if (!existing.reviewedBy || !existing.reviewedAt) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "A Skeleton version cannot go live without clinical sign-off",
+                });
+            }
+            if (!existing.sampleApprovedAt) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "A Skeleton version cannot go live before its sample output is reviewed",
+                });
+            }
+            const [row] = await ctx.db
+                .update(skeletonVersion)
+                .set({ status: "live" })
+                .where(eq(skeletonVersion.id, input.skeletonVersionId))
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return row;
+        }),
+
+    /**
+     * Puts the Scenario in the catalogue. Both a full and a Short Skeleton
+     * must be live (each live version carries its sign-off) — ADR 0004.
+     */
+    goLive: protectedProcedure
+        .input(z.object({ scenarioId: z.string().min(1) }))
+        .mutation(async ({ ctx, input }) => {
+            const liveVersions = await ctx.db
+                .select({ kind: skeletonVersion.kind })
+                .from(skeletonVersion)
+                .where(
+                    and(
+                        eq(skeletonVersion.scenarioId, input.scenarioId),
+                        eq(skeletonVersion.status, "live"),
+                    ),
+                );
+            const kinds = new Set(liveVersions.map((v) => v.kind));
+            if (!kinds.has("full") || !kinds.has("short")) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "A Scenario cannot go live without both a full and a Short Skeleton signed off and live",
+                });
+            }
+            const [row] = await ctx.db
+                .update(scenario)
+                .set({ liveAt: new Date() })
+                .where(eq(scenario.id, input.scenarioId))
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "NOT_FOUND" });
+            }
+            return row;
+        }),
+});

@@ -1,5 +1,6 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
 import { platformRouter } from "./platform";
+import { scenarioRouter } from "./scenario";
 
 export const appRouter = router({
     healthCheck: publicProcedure.query(() => {
@@ -12,5 +13,6 @@ export const appRouter = router({
         };
     }),
     platform: platformRouter,
+    scenario: scenarioRouter,
 });
 export type AppRouter = typeof appRouter;
