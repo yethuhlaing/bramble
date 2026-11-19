@@ -19,6 +19,7 @@
         "@trpc/client": "catalog:",
         "@trpc/server": "catalog:",
         "drizzle-orm": "catalog:",
+        "pdf-lib": "catalog:",
         "zod": "catalog:"
     },
     "devDependencies": {
