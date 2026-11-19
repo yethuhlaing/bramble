@@ -11,7 +11,7 @@ import { tenantPrefix, type Storage } from "@cartoon/storage";
  */
 export const CHILD_STORAGE_ENTITY_TYPES = [
     "child",
-    "character-sheet",
+    "character_sheet",
     "story",
     "book",
     "edition",

@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "e381e48c-9d2b-4d0e-bce0-1b05a660ed27",
+  "id": "3d8b68bb-d98e-4f33-93fc-d8302f37755b",
   "prevIds": [
     "67d0ebc2-61f3-4467-857e-eaba5c23a72d"
   ],
@@ -12,15 +12,15 @@
       "statementTarget": [
         "table",
         "public",
-        "generation_event"
+        "character_sheet"
       ],
       "writes": [
-        "s|tbl|public.generation_event",
-        "n|tbl|public.generation_event",
-        "e|tbl|public.generation_event",
-        "n|rel|public.generation_event",
-        "n|type|public.generation_event",
-        "n|rel|public.generation_event_pkey"
+        "s|tbl|public.character_sheet",
+        "n|tbl|public.character_sheet",
+        "e|tbl|public.character_sheet",
+        "n|rel|public.character_sheet",
+        "n|type|public.character_sheet",
+        "n|rel|public.character_sheet_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -31,19 +31,19 @@
       "statementTarget": [
         "index",
         "public",
-        "generation_event",
-        "generation_event_childId_idx"
+        "character_sheet",
+        "character_sheet_profileVersionId_idx"
       ],
       "writes": [
-        "s|idx|public.generation_event_childId_idx",
-        "n|idx|public.generation_event_childId_idx",
-        "e|idx|public.generation_event_childId_idx",
-        "n|rel|public.generation_event_childId_idx"
+        "s|idx|public.character_sheet_profileVersionId_idx",
+        "n|idx|public.character_sheet_profileVersionId_idx",
+        "e|idx|public.character_sheet_profileVersionId_idx",
+        "n|rel|public.character_sheet_profileVersionId_idx"
       ],
       "reads": [
-        "n|tbl|public.generation_event",
+        "n|tbl|public.character_sheet",
         "n|sch|public",
-        "n|col|public.generation_event.child_id"
+        "n|col|public.character_sheet.profile_version_id"
       ]
     },
     {
@@ -51,19 +51,19 @@
       "statementTarget": [
         "index",
         "public",
-        "generation_event",
-        "generation_event_requestId_idx"
+        "character_sheet",
+        "character_sheet_childId_idx"
       ],
       "writes": [
-        "s|idx|public.generation_event_requestId_idx",
-        "n|idx|public.generation_event_requestId_idx",
-        "e|idx|public.generation_event_requestId_idx",
-        "n|rel|public.generation_event_requestId_idx"
+        "s|idx|public.character_sheet_childId_idx",
+        "n|idx|public.character_sheet_childId_idx",
+        "e|idx|public.character_sheet_childId_idx",
+        "n|rel|public.character_sheet_childId_idx"
       ],
       "reads": [
-        "n|tbl|public.generation_event",
+        "n|tbl|public.character_sheet",
         "n|sch|public",
-        "n|col|public.generation_event.request_id"
+        "n|col|public.character_sheet.child_id"
       ]
     },
     {
@@ -71,22 +71,45 @@
       "statementTarget": [
         "table",
         "public",
-        "generation_event"
+        "character_sheet"
       ],
       "writes": [
-        "s|fk|public.generation_event.generation_event_child_id_child_id_fkey",
-        "n|fk|public.generation_event.generation_event_child_id_child_id_fkey",
-        "e|fk|public.generation_event.generation_event_child_id_child_id_fkey",
-        "n|con|public.generation_event.generation_event_child_id_child_id_fkey"
+        "s|fk|public.character_sheet.character_sheet_child_id_child_id_fkey",
+        "n|fk|public.character_sheet.character_sheet_child_id_child_id_fkey",
+        "e|fk|public.character_sheet.character_sheet_child_id_child_id_fkey",
+        "n|con|public.character_sheet.character_sheet_child_id_child_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.generation_event",
+        "n|tbl|public.character_sheet",
         "n|sch|public",
         "n|tbl|public.child",
         "n|sch|public",
-        "n|col|public.generation_event.child_id",
+        "n|col|public.character_sheet.child_id",
         "n|col|public.child.id",
         "e|uniqueness|public.child.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "character_sheet"
+      ],
+      "writes": [
+        "s|fk|public.character_sheet.character_sheet_profile_version_id_profile_version_id_fkey",
+        "n|fk|public.character_sheet.character_sheet_profile_version_id_profile_version_id_fkey",
+        "e|fk|public.character_sheet.character_sheet_profile_version_id_profile_version_id_fkey",
+        "n|con|public.character_sheet.character_sheet_profile_version_id_profile_version_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.character_sheet",
+        "n|sch|public",
+        "n|tbl|public.profile_version",
+        "n|sch|public",
+        "n|col|public.character_sheet.profile_version_id",
+        "n|col|public.profile_version.id",
+        "e|uniqueness|public.profile_version.id"
       ]
     }
   ],
@@ -95,7 +118,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "name": "generation_event",
+        "name": "character_sheet",
         "isRlsEnabled": false,
         "entityType": "tables"
       }
@@ -104,7 +127,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "generation_event",
+        "table": "character_sheet",
         "name": "id",
         "type": "text",
         "typeSchema": null,
@@ -120,23 +143,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "generation_event",
-        "name": "request_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "generation_event",
+        "table": "character_sheet",
         "name": "child_id",
         "type": "text",
         "typeSchema": null,
@@ -152,8 +159,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "generation_event",
-        "name": "kind",
+        "table": "character_sheet",
+        "name": "profile_version_id",
         "type": "text",
         "typeSchema": null,
         "notNull": true,
@@ -168,56 +175,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "generation_event",
-        "name": "skeleton_version_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "generation_event",
-        "name": "inputs",
-        "type": "jsonb",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "generation_event",
-        "name": "outputs",
-        "type": "jsonb",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "generation_event",
-        "name": "outcome",
+        "table": "character_sheet",
+        "name": "image_key",
         "type": "text",
         "typeSchema": null,
         "notNull": true,
@@ -232,7 +191,23 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "generation_event",
+        "table": "character_sheet",
+        "name": "style_lora_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
         "name": "created_at",
         "type": "timestamp",
         "typeSchema": null,
@@ -248,8 +223,32 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "generation_event",
-        "name": "generation_event_childId_idx",
+        "table": "character_sheet",
+        "name": "character_sheet_profileVersionId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "profile_version_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "character_sheet_childId_idx",
         "nameExplicit": true,
         "columns": [
           {
@@ -272,32 +271,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "generation_event",
-        "name": "generation_event_requestId_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "request_id",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "generation_event",
-        "name": "generation_event_child_id_child_id_fkey",
+        "table": "character_sheet",
+        "name": "character_sheet_child_id_child_id_fkey",
         "nameExplicit": false,
         "columns": [
           "child_id"
@@ -316,8 +291,28 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "generation_event",
-        "name": "generation_event_pkey",
+        "table": "character_sheet",
+        "name": "character_sheet_profile_version_id_profile_version_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "profile_version_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "profile_version",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "character_sheet",
+        "name": "character_sheet_pkey",
         "columns": [
           "id"
         ],

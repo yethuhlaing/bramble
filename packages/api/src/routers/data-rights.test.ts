@@ -90,7 +90,7 @@ describe("per-Child purge (ADR 0001)", () => {
                 PNG,
             );
 
-        await seed("public", "character-sheet", created.id);
+        await seed("public", "character_sheet", created.id);
         await seed("public", "story", created.id);
         await seed("private", "edition", created.id);
         // Another Child's objects must survive the purge untouched.
