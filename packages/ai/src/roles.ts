@@ -37,9 +37,9 @@ export type Registry = {
  */
 export const DEFAULT_REGISTRY: Registry = {
     text: {
-        "text.bulk": { provider: "google", model: "gemini-2.5-flash" },
+        "text.bulk": { provider: "google", model: "gemini-3.8-flash" },
         "text.quality": { provider: "google", model: "gemini-2.5-pro" },
-        "text.guard": { provider: "google", model: "gemini-2.5-flash-lite" },
+        "text.guard": { provider: "google", model: "gemini-3.5-flash-lite" },
     },
     image: {
         "image.reference": { provider: "fal", model: "fal-ai/nano-banana-pro" },

@@ -14,6 +14,14 @@ Order matters — later steps depend on earlier ones.
 2. Copy the pooled connection string
 3. `apps/web/.env` → `DATABASE_URL=`
 4. `pnpm db:push`
+5. `pnpm db:seed` — puts one Scenario ("a new baby is coming") in the
+   catalogue, with both its Skeletons live.
+
+   Without it the catalogue is empty, `/stories/new` silently falls back to
+   fixtures, and picking one 404s in `story.start`. The seeded beat text is a
+   placeholder carrying no clinical sign-off — `reviewed_by` records that.
+   Re-running is safe: it never touches a Skeleton version that is already
+   live, because a Story pins the version it was generated from.
 
 ## 2. Auth — Better-Auth + Polar
 

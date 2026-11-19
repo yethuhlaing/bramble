@@ -16,6 +16,7 @@
         "db:studio": "turbo run db:studio -F @bramble/db --",
         "db:generate": "turbo run db:generate -F @bramble/db --",
         "db:migrate": "turbo run db:migrate -F @bramble/db --",
+        "db:seed": "pnpm --filter web run seed",
         "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./packages/db/",
         "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./packages/db/",
         "auth:generate": "cd apps/web && pnpm run auth:generate",
