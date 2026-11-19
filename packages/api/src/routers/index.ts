@@ -6,6 +6,7 @@ import { libraryRouter } from "./library";
 import { platformRouter } from "./platform";
 import { scenarioRouter } from "./scenario";
 import { storyRouter } from "./story";
+import { waitlistRouter } from "./waitlist";
 
 export const appRouter = router({
     healthCheck: publicProcedure.query(() => {
@@ -24,5 +25,6 @@ export const appRouter = router({
     characterSheet: characterSheetRouter,
     edition: editionRouter,
     library: libraryRouter,
+    waitlist: waitlistRouter,
 });
 export type AppRouter = typeof appRouter;
