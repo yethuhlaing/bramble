@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Baloo_2, Nunito } from "next/font/google";
 
 import "../index.css";
-import Header from "@/components/header";
 import Providers from "@/components/providers";
 
 // Design language (W1): Baloo 2 is the rounded display face (headings),
@@ -33,12 +32,12 @@ export default function RootLayout({
             <body
                 className={`${baloo.variable} ${nunito.variable} antialiased`}
             >
-                <Providers>
-                    <div className="grid grid-rows-[auto_1fr] h-svh">
-                        <Header />
-                        {children}
-                    </div>
-                </Providers>
+                {/*
+                 * No app chrome here. The Home scene is the navigation (W3),
+                 * and the landing page (W2) deliberately links to nothing —
+                 * a shared header would contradict both.
+                 */}
+                <Providers>{children}</Providers>
             </body>
         </html>
     );

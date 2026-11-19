@@ -1,31 +1,10 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { authClient } from "@/lib/auth-client";
-
-import { auth } from "../../services";
-import Dashboard from "./dashboard";
-
-export default async function DashboardPage() {
-    const session = await auth.api.getSession({
-        headers: await headers(),
-    });
-
-    if (!session?.user) {
-        redirect("/login");
-    }
-
-    const { data: customerState } = await authClient.customer.state({
-        fetchOptions: {
-            headers: await headers(),
-        },
-    });
-
-    return (
-        <div>
-            <h1>Dashboard</h1>
-            <p>Welcome {session.user.name}</p>
-            <Dashboard session={session} customerState={customerState} />
-        </div>
-    );
+/**
+ * The scaffold's dashboard is gone: the signed-in surface is the Home scene,
+ * not a dashboard (see GLOSSARY.md, "The product surface"). This file stays
+ * only as a forward for links and bookmarks from before the rename.
+ */
+export default function DashboardPage(): never {
+    redirect("/home");
 }

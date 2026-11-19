@@ -1,0 +1,57 @@
+import HomeScene from "@/components/home/home-scene";
+import { FIXTURE_HOME, type HomeBook, type HomeData } from "@/fixtures/home";
+import { createCaller, requireSession } from "@/server/session";
+
+export const metadata = {
+    title: "Home",
+};
+
+/** Books from every Child, newest first — the shelf is one strip, not one per Child. */
+const SHELF_LIMIT = 8;
+
+/**
+ * Reads the real routers (`child.list`, `library.listForChild`), and falls
+ * back to fixtures only when that read *fails* — a Guardian with no Children
+ * is a real state with its own scene, not a hole to paper over. `?demo=1`
+ * forces the fixture scene so W4–W7 can design against a populated Home.
+ */
+async function loadHome(): Promise<HomeData> {
+    const session = await requireSession();
+
+    try {
+        const caller = await createCaller(session);
+        const children = await caller.child.list();
+
+        const books: HomeBook[] = (
+            await Promise.all(
+                children.map(async (child) =>
+                    (
+                        await caller.library.listForChild({
+                            childId: child.id,
+                        })
+                    ).map((book) => ({ ...book, childId: child.id })),
+                ),
+            )
+        )
+            .flat()
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+            .slice(0, SHELF_LIMIT);
+
+        return { children, books, isFixture: false };
+    } catch {
+        // The Home must render even when the domain behind it is unreachable;
+        // a signed-in Guardian staring at a stack trace is the worse failure.
+        return FIXTURE_HOME;
+    }
+}
+
+export default async function HomePage({
+    searchParams,
+}: {
+    searchParams: Promise<{ demo?: string }>;
+}) {
+    const { demo } = await searchParams;
+    const home = demo === "1" ? FIXTURE_HOME : await loadHome();
+
+    return <HomeScene {...home} />;
+}

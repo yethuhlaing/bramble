@@ -94,6 +94,37 @@ export function HomeShelf(props: SvgProps) {
     );
 }
 
+/**
+ * The way out of the scene: a small door in the corner of the room, which is
+ * how a Guardian reaches the account screen (W7). A door rather than a gear,
+ * because nothing on the Home is a settings menu.
+ */
+export function HomeDoor(props: SvgProps) {
+    return (
+        <svg
+            viewBox="0 0 160 240"
+            role="img"
+            aria-label="A small wooden door in the corner of the room"
+            fill="none"
+            stroke="var(--ink)"
+            strokeWidth={4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            {...props}
+        >
+            {/* frame */}
+            <rect x="16" y="16" width="128" height="212" rx="20" fill={WOOD_LIGHT} />
+            {/* door leaf */}
+            <rect x="34" y="34" width="92" height="194" rx="14" fill={WOOD} />
+            {/* panels */}
+            <rect x="50" y="52" width="60" height="62" rx="10" strokeWidth={3} fill="var(--coral-soft)" />
+            <rect x="50" y="130" width="60" height="78" rx="10" strokeWidth={3} fill="var(--coral-soft)" />
+            {/* handle */}
+            <circle cx="112" cy="134" r="7" fill="var(--cream)" strokeWidth={3} />
+        </svg>
+    );
+}
+
 export function HomeOpenBook(props: SvgProps) {
     return (
         <svg

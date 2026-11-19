@@ -7,9 +7,14 @@ import {
 import { HeroScene } from "@cartoon/ui/components/brand/hero-scene";
 import {
     HomeBackdrop,
+    HomeDoor,
     HomeOpenBook,
     HomeShelf,
 } from "@cartoon/ui/components/brand/home-scene";
+import {
+    CharacterPortrait,
+    PORTRAIT_TONES,
+} from "@cartoon/ui/components/brand/character-portrait";
 import { Mascot } from "@cartoon/ui/components/brand/mascot";
 import { Card, CardContent, CardHeader, CardTitle } from "@cartoon/ui/components/card";
 import { Input } from "@cartoon/ui/components/input";
@@ -224,6 +229,23 @@ export default function DesignPage() {
                     <HomeBackdrop className="aspect-video w-full rounded-xl border" />
                     <HomeShelf className="w-full rounded-xl border bg-paper" />
                     <HomeOpenBook className="mx-auto w-full max-w-xl rounded-xl border bg-paper" />
+                    <HomeDoor className="mx-auto h-56 w-auto rounded-xl border bg-paper" />
+                </div>
+            </Section>
+
+            <Section title="Character portraits (Home cards, W3/W4)">
+                <div className="flex flex-wrap gap-4">
+                    {PORTRAIT_TONES.map((tone) => (
+                        <div key={tone} className="space-y-1">
+                            <CharacterPortrait
+                                tone={tone}
+                                className="size-28 rounded-xl border bg-paper"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                {tone}
+                            </p>
+                        </div>
+                    ))}
                 </div>
             </Section>
         </main>
