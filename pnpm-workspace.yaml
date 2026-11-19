@@ -3,6 +3,7 @@ packages:
     - packages/*
 allowBuilds:
     esbuild: true
+    inngest-cli: true
     sharp: true
 overrides:
     "@next/env": npm:@varlock/nextjs-integration@2.0.1

@@ -6,6 +6,7 @@
         "./*": "./src/*.ts"
     },
     "scripts": {
+        "dev": "inngest-cli dev -u http://localhost:3000/api/inngest",
         "check-types": "tsc --noEmit"
     },
     "dependencies": {
@@ -15,6 +16,7 @@
     },
     "devDependencies": {
         "@bramble/config": "workspace:*",
+        "inngest-cli": "^1.53.0",
         "typescript": "catalog:"
     }
 }

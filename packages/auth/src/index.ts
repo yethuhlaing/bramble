@@ -12,7 +12,26 @@ export type AuthConfig = {
     BETTER_AUTH_SECRET: string;
     POLAR_ACCESS_TOKEN: string;
     POLAR_SUCCESS_URL: string;
+    /**
+     * Google OAuth credentials. Both empty means the provider is off and
+     * email/password is the only way in, which is what local development
+     * runs on. One of the two filled is a configuration mistake rather than
+     * a usable half-state, so it is also treated as off.
+     */
+    GOOGLE_CLIENT_ID?: string | undefined;
+    GOOGLE_CLIENT_SECRET?: string | undefined;
 };
+
+/**
+ * Whether Google sign-in is configured.
+ *
+ * The browser needs the same answer to decide whether to draw the button, and
+ * it cannot read the server's secret, so the check lives here and is exported
+ * for the route that reports it.
+ */
+export function hasGoogleOAuth(env: AuthConfig): boolean {
+    return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+}
 
 export function createAuth(env: AuthConfig, database: Database) {
     return betterAuth({
@@ -22,6 +41,16 @@ export function createAuth(env: AuthConfig, database: Database) {
         }),
         trustedOrigins: [env.BETTER_AUTH_URL],
         emailAndPassword: { enabled: true },
+        ...(hasGoogleOAuth(env)
+            ? {
+                  socialProviders: {
+                      google: {
+                          clientId: env.GOOGLE_CLIENT_ID as string,
+                          clientSecret: env.GOOGLE_CLIENT_SECRET as string,
+                      },
+                  },
+              }
+            : {}),
         secret: env.BETTER_AUTH_SECRET,
         baseURL: env.BETTER_AUTH_URL,
         plugins: [

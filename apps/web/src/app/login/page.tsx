@@ -1,4 +1,5 @@
 import SignInForm from "@/components/sign-in-form";
+import { googleEnabled } from "@/services";
 
 export const metadata = { title: "Sign in" };
 
@@ -8,5 +9,5 @@ export const metadata = { title: "Sign in" };
  * a toggle on this one, so each has an address a Guardian can be sent.
  */
 export default function LoginPage() {
-    return <SignInForm />;
+    return <SignInForm googleEnabled={googleEnabled} />;
 }

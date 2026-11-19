@@ -276,16 +276,24 @@ function CharacterPreview({ draft }: { draft: ProfileDraft }) {
             ?.preview ?? "short";
 
     const chips = [
-        draft.ageBand ? `Age ${draft.ageBand}` : null,
-        draft.pronouns || null,
-        draft.familyStructure
-            ? FAMILY_STRUCTURE_OPTIONS.find(
-                  (o) => o.value === draft.familyStructure,
-              )?.label
-            : null,
-        ...draft.pets.map((pet) => pet.name || pet.species),
-        draft.comfortObject || null,
-    ].filter((chip): chip is string => Boolean(chip));
+        { id: "age", label: draft.ageBand ? `Age ${draft.ageBand}` : null },
+        { id: "pronouns", label: draft.pronouns || null },
+        {
+            id: "family",
+            label: draft.familyStructure
+                ? FAMILY_STRUCTURE_OPTIONS.find(
+                      (o) => o.value === draft.familyStructure,
+                  )?.label
+                : null,
+        },
+        ...draft.pets.map((pet, index) => ({
+            id: `pet-${index}`,
+            label: pet.name || pet.species,
+        })),
+        { id: "comfort", label: draft.comfortObject || null },
+    ].filter((chip): chip is { id: string; label: string } =>
+        Boolean(chip.label),
+    );
 
     return (
         <aside className="sticky top-3 z-10 md:top-8">
@@ -330,10 +338,10 @@ function CharacterPreview({ draft }: { draft: ProfileDraft }) {
                         <ul className="mt-2 flex flex-wrap gap-1.5 md:justify-center">
                             {chips.map((chip) => (
                                 <li
-                                    key={chip}
+                                    key={chip.id}
                                     className="rounded-full bg-secondary px-2.5 py-1 text-xs"
                                 >
-                                    {chip}
+                                    {chip.label}
                                 </li>
                             ))}
                         </ul>

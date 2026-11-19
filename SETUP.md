@@ -19,10 +19,10 @@ Order matters — later steps depend on earlier ones.
 
 1. `apps/web/.env`:
    - `BETTER_AUTH_SECRET` — 32+ char random string: `openssl rand -base64 32`
-   - `BETTER_AUTH_URL` — `http://localhost:3001` locally
+   - `BETTER_AUTH_URL` — `http://localhost:3000` locally
 2. [polar.sh](https://polar.sh) → org → create sandbox or live account
    - `POLAR_ACCESS_TOKEN` — org settings → access tokens
-   - `POLAR_SUCCESS_URL` — e.g. `http://localhost:3001/success`
+   - `POLAR_SUCCESS_URL` — e.g. `http://localhost:3000/success`
 3. Edit `packages/auth/src/index.ts` — replace placeholder `productId`/`slug` with your real Polar product
 
 ## 3. Cache — Upstash Redis
@@ -59,11 +59,13 @@ Order matters — later steps depend on earlier ones.
    - `INNGEST_EVENT_KEY` — Manage → Event Keys
    - `INNGEST_SIGNING_KEY` — Manage → Signing Key
 2. `INNGEST_CONCURRENCY_LIMIT` — default `4`. Check your plan's concurrent-step allowance (Hobby ~5, Pro ~100 as of Nov 2026 — verify on their pricing page) and the fal rate limit; set below both.
-3. Local dev: run the Inngest dev server so jobs execute without deploying:
-   ```bash
-   pnpm dlx inngest-cli@latest dev
-   ```
-   It auto-discovers `http://localhost:3001/api/inngest`.
+3. Local dev: `pnpm dev` starts the Inngest dev server alongside the web app
+   (it is `@bramble/jobs`'s own `dev` task), pointed at
+   `http://localhost:3000/api/inngest`. Its UI is on `http://localhost:8288`.
+   Without it, a Story stays in `generating` forever.
+
+   Running only the web app (`pnpm dev:web`) does **not** start it — run
+   `pnpm dev:jobs` in a second terminal.
 4. Signature verification is skipped locally only (`NODE_ENV=development`). Never in prod — missing signing key fails boot.
 
 ## 7. Observability (optional — blank disables each)
@@ -92,7 +94,7 @@ pnpm test           # needs step 8
 pnpm dev:web        # needs steps 1–6 filled; 7 optional
 ```
 
-Then hit `http://localhost:3001/api/health` — should report `database`, `cache`, `storage` all `true`.
+Then hit `http://localhost:3000/api/health` — should report `database`, `cache`, `storage` all `true`.
 
 ## Reference
 

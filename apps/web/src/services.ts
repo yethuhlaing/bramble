@@ -1,6 +1,6 @@
 import { createAi, overridesFromEnv } from "@bramble/ai";
 import { runGenerateStory } from "@bramble/api/jobs/generateStory";
-import { createAuth, createPayments } from "@bramble/auth";
+import { createAuth, createPayments, hasGoogleOAuth } from "@bramble/auth";
 import { createCache } from "@bramble/cache";
 import { createDb } from "@bramble/db";
 import {
@@ -30,6 +30,12 @@ const isDevelopment = ENV.NODE_ENV === "development";
 
 export const db = createDb(ENV);
 export const auth = createAuth(ENV, db);
+
+/**
+ * Whether the Google button should be drawn. Derived here, with every other
+ * env read, so the sign-in pages never touch `ENV` themselves.
+ */
+export const googleEnabled = hasGoogleOAuth(ENV);
 
 /** Payment state is read from Polar per request, never stored here (S12). */
 export const payments = createPayments(ENV);

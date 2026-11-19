@@ -12,9 +12,15 @@ import z from "zod";
 import { authClient } from "@/lib/auth-client";
 
 import AuthShell from "./auth-shell";
+import GoogleButton, { AuthDivider } from "./google-button";
 import Loader from "./loader";
 
-export default function SignInForm() {
+export default function SignInForm({
+    googleEnabled = false,
+}: {
+    /** Set by the page from the server's view of the Google credentials. */
+    googleEnabled?: boolean;
+}) {
     const router = useRouter();
     const { isPending } = authClient.useSession();
 
@@ -72,6 +78,13 @@ export default function SignInForm() {
                 </>
             }
         >
+            {googleEnabled ? (
+                <div className="mb-4 space-y-4">
+                    <GoogleButton label="Continue with Google" />
+                    <AuthDivider />
+                </div>
+            ) : null}
+
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
