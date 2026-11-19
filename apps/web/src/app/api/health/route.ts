@@ -15,25 +15,25 @@ import { ai, cache, db, jobs, storage } from "../../../services";
  * endpoint and its test exercise the same code.
  */
 export async function GET(request: Request): Promise<Response> {
-  const requestId = requestIdFrom(request.headers);
+    const requestId = requestIdFrom(request.headers);
 
-  const caller = appRouter.createCaller({
-    session: null,
-    db,
-    jobs,
-    ai,
-    storage,
-    cache,
-    requestId,
-  });
+    const caller = appRouter.createCaller({
+        session: null,
+        db,
+        jobs,
+        ai,
+        storage,
+        cache,
+        requestId,
+    });
 
-  const health = await caller.platform.health();
+    const health = await caller.platform.health();
 
-  return Response.json(health, {
-    status: health.ok ? 200 : 503,
-    headers: {
-      "cache-control": "no-store",
-      "x-request-id": requestId,
-    },
-  });
+    return Response.json(health, {
+        status: health.ok ? 200 : 503,
+        headers: {
+            "cache-control": "no-store",
+            "x-request-id": requestId,
+        },
+    });
 }

@@ -13,20 +13,20 @@ export type ImageRole = (typeof IMAGE_ROLES)[number];
 export type ModelRole = TextRole | ImageRole;
 
 export type TextBinding = {
-  provider: "google";
-  /** Provider-side model identifier. */
-  model: string;
+    provider: "google";
+    /** Provider-side model identifier. */
+    model: string;
 };
 
 export type ImageBinding = {
-  provider: "fal";
-  /** fal endpoint identifier, e.g. "fal-ai/flux-2/dev". */
-  model: string;
+    provider: "fal";
+    /** fal endpoint identifier, e.g. "fal-ai/flux-2/dev". */
+    model: string;
 };
 
 export type Registry = {
-  text: Record<TextRole, TextBinding>;
-  image: Record<ImageRole, ImageBinding>;
+    text: Record<TextRole, TextBinding>;
+    image: Record<ImageRole, ImageBinding>;
 };
 
 /**
@@ -36,15 +36,15 @@ export type Registry = {
  * nowhere here.
  */
 export const DEFAULT_REGISTRY: Registry = {
-  text: {
-    "text.bulk": { provider: "google", model: "gemini-2.5-flash" },
-    "text.quality": { provider: "google", model: "gemini-2.5-pro" },
-    "text.guard": { provider: "google", model: "gemini-2.5-flash-lite" },
-  },
-  image: {
-    "image.reference": { provider: "fal", model: "fal-ai/nano-banana-pro" },
-    "image.bulk": { provider: "fal", model: "fal-ai/flux-2/dev" },
-  },
+    text: {
+        "text.bulk": { provider: "google", model: "gemini-2.5-flash" },
+        "text.quality": { provider: "google", model: "gemini-2.5-pro" },
+        "text.guard": { provider: "google", model: "gemini-2.5-flash-lite" },
+    },
+    image: {
+        "image.reference": { provider: "fal", model: "fal-ai/nano-banana-pro" },
+        "image.bulk": { provider: "fal", model: "fal-ai/flux-2/dev" },
+    },
 };
 
 /**
@@ -57,21 +57,23 @@ export const DEFAULT_REGISTRY: Registry = {
 export type RegistryOverrides = Partial<Record<ModelRole, string>>;
 
 export function resolveRegistry(overrides: RegistryOverrides = {}): Registry {
-  const resolved: Registry = {
-    text: { ...DEFAULT_REGISTRY.text },
-    image: { ...DEFAULT_REGISTRY.image },
-  };
+    const resolved: Registry = {
+        text: { ...DEFAULT_REGISTRY.text },
+        image: { ...DEFAULT_REGISTRY.image },
+    };
 
-  for (const role of TEXT_ROLES) {
-    const override = overrides[role];
-    if (override) resolved.text[role] = { ...resolved.text[role], model: override };
-  }
-  for (const role of IMAGE_ROLES) {
-    const override = overrides[role];
-    if (override) resolved.image[role] = { ...resolved.image[role], model: override };
-  }
+    for (const role of TEXT_ROLES) {
+        const override = overrides[role];
+        if (override)
+            resolved.text[role] = { ...resolved.text[role], model: override };
+    }
+    for (const role of IMAGE_ROLES) {
+        const override = overrides[role];
+        if (override)
+            resolved.image[role] = { ...resolved.image[role], model: override };
+    }
 
-  return resolved;
+    return resolved;
 }
 
 /**
@@ -79,13 +81,13 @@ export function resolveRegistry(overrides: RegistryOverrides = {}): Registry {
  * like `AI_MODEL_TEXT_QUALITY`; unrecognised keys are ignored.
  */
 export function overridesFromEnv(
-  env: Record<string, string | undefined>,
+    env: Record<string, string | undefined>,
 ): RegistryOverrides {
-  const overrides: RegistryOverrides = {};
-  for (const role of [...TEXT_ROLES, ...IMAGE_ROLES]) {
-    const name = `AI_MODEL_${role.toUpperCase().replace(/\./g, "_")}`;
-    const value = env[name];
-    if (value && value.length > 0) overrides[role] = value;
-  }
-  return overrides;
+    const overrides: RegistryOverrides = {};
+    for (const role of [...TEXT_ROLES, ...IMAGE_ROLES]) {
+        const name = `AI_MODEL_${role.toUpperCase().replace(/\./g, "_")}`;
+        const value = env[name];
+        if (value && value.length > 0) overrides[role] = value;
+    }
+    return overrides;
 }

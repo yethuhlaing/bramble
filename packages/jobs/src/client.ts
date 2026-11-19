@@ -12,25 +12,25 @@ export const INNGEST_APP_ID = "cartoon";
 const DEFAULT_IDEMPOTENCY_WINDOW_SECONDS = 15 * 60;
 
 export type CreateJobsOptions = {
-  /** Points the client at a local Inngest dev server. */
-  isDev?: boolean;
-  idempotencyWindowSeconds?: number;
+    /** Points the client at a local Inngest dev server. */
+    isDev?: boolean;
+    idempotencyWindowSeconds?: number;
 };
 
 export function createInngestClient(
-  config: JobsConfig,
-  options: CreateJobsOptions = {},
+    config: JobsConfig,
+    options: CreateJobsOptions = {},
 ): Inngest {
-  // The guard runs here, at construction, so a deployment missing its signing
-  // key fails at boot rather than on the first inbound job request.
-  const { signingKey } = serveGuard(config);
+    // The guard runs here, at construction, so a deployment missing its signing
+    // key fails at boot rather than on the first inbound job request.
+    const { signingKey } = serveGuard(config);
 
-  return new Inngest({
-    id: INNGEST_APP_ID,
-    eventKey: config.INNGEST_EVENT_KEY,
-    signingKey,
-    isDev: options.isDev,
-  });
+    return new Inngest({
+        id: INNGEST_APP_ID,
+        eventKey: config.INNGEST_EVENT_KEY,
+        signingKey,
+        isDev: options.isDev,
+    });
 }
 
 /**
@@ -40,37 +40,37 @@ export function createInngestClient(
  * dependency is structural rather than incidental.
  */
 export function createJobs(
-  client: Inngest,
-  cache: Cache,
-  options: CreateJobsOptions = {},
+    client: Inngest,
+    cache: Cache,
+    options: CreateJobsOptions = {},
 ): Jobs {
-  const defaultWindow =
-    options.idempotencyWindowSeconds ?? DEFAULT_IDEMPOTENCY_WINDOW_SECONDS;
+    const defaultWindow =
+        options.idempotencyWindowSeconds ?? DEFAULT_IDEMPOTENCY_WINDOW_SECONDS;
 
-  return {
-    async publish<Name extends EventName>(
-      name: Name,
-      data: EventInput<Name>,
-      publishOptions: PublishOptions,
-    ): Promise<PublishResult> {
-      if (publishOptions.idempotencyKey) {
-        const claimed = await cache.claimIdempotency(
-          jobIdempotencyKey(name, publishOptions.idempotencyKey),
-          publishOptions.idempotencyWindowSeconds ?? defaultWindow,
-        );
-        if (!claimed) return { published: false, eventIds: [] };
-      }
+    return {
+        async publish<Name extends EventName>(
+            name: Name,
+            data: EventInput<Name>,
+            publishOptions: PublishOptions,
+        ): Promise<PublishResult> {
+            if (publishOptions.idempotencyKey) {
+                const claimed = await cache.claimIdempotency(
+                    jobIdempotencyKey(name, publishOptions.idempotencyKey),
+                    publishOptions.idempotencyWindowSeconds ?? defaultWindow,
+                );
+                if (!claimed) return { published: false, eventIds: [] };
+            }
 
-      // The registry's schema validates here, so a misshapen payload fails at
-      // publish rather than inside a step minutes later.
-      const event = EVENTS[name].create({
-        ...data,
-        requestId: publishOptions.requestId,
-      } as never);
-      await event.validate();
+            // The registry's schema validates here, so a misshapen payload fails at
+            // publish rather than inside a step minutes later.
+            const event = EVENTS[name].create({
+                ...data,
+                requestId: publishOptions.requestId,
+            } as never);
+            await event.validate();
 
-      const result = await client.send(event);
-      return { published: true, eventIds: result.ids };
-    },
-  };
+            const result = await client.send(event);
+            return { published: true, eventIds: result.ids };
+        },
+    };
 }

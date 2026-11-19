@@ -13,17 +13,17 @@ import { ENV } from "./env.server";
  * development needs no Sentry account.
  */
 export async function register(): Promise<void> {
-  if (!ENV.SENTRY_DSN) return;
+    if (!ENV.SENTRY_DSN) return;
 
-  Sentry.init({
-    dsn: ENV.SENTRY_DSN,
-    environment: ENV.NODE_ENV,
-    // Sampled: a story generation is minutes of spans, and full capture would
-    // cost more than it tells us.
-    tracesSampleRate: ENV.NODE_ENV === "production" ? 0.1 : 1,
-    // Sentry 11 does not send PII unless asked. Nothing here asks: no child's
-    // name, photograph or story text may reach an observability vendor.
-  });
+    Sentry.init({
+        dsn: ENV.SENTRY_DSN,
+        environment: ENV.NODE_ENV,
+        // Sampled: a story generation is minutes of spans, and full capture would
+        // cost more than it tells us.
+        tracesSampleRate: ENV.NODE_ENV === "production" ? 0.1 : 1,
+        // Sentry 11 does not send PII unless asked. Nothing here asks: no child's
+        // name, photograph or story text may reach an observability vendor.
+    });
 }
 
 export const onRequestError = Sentry.captureRequestError;

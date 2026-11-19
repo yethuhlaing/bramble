@@ -24,7 +24,7 @@ async ({ ctx }) => ctx.jobs.publish(…)
 ```
 
 It cannot be tested, because a test has no way to substitute the import. And
-it breaks the seam: the context is the *only* place the test suite binds to,
+it breaks the seam: the context is the _only_ place the test suite binds to,
 so a service that arrives by any other route is invisible to it. The failure
 mode is quiet — the procedure works in production and is simply untestable —
 which is why it needs saying rather than catching.

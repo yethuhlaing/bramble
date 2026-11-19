@@ -17,13 +17,13 @@ a fresh UUID.
 
 From there it travels:
 
-| Where | How |
-|---|---|
-| The response | `x-request-id` header |
-| Sentry | `request_id` tag, set in the tRPC route |
-| Model calls | `ModelCallRecord.requestId`, on every provider call |
-| Job events | A `requestId` field on **every** registered event payload |
-| Job runs | `onRun` re-tags the Sentry scope inside the job's own invocation |
+| Where        | How                                                              |
+| ------------ | ---------------------------------------------------------------- |
+| The response | `x-request-id` header                                            |
+| Sentry       | `request_id` tag, set in the tRPC route                          |
+| Model calls  | `ModelCallRecord.requestId`, on every provider call              |
+| Job events   | A `requestId` field on **every** registered event payload        |
+| Job runs     | `onRun` re-tags the Sentry scope inside the job's own invocation |
 
 **A failure in a job function is therefore attributable to the request that
 triggered it, via the request identifier alone** — which matters because a job
@@ -40,9 +40,9 @@ that depends on everyone remembering is a chain that breaks.
 
 ```json
 {
-  "requestId": "…",
-  "ok": false,
-  "dependencies": { "database": true, "cache": false, "storage": true }
+    "requestId": "…",
+    "ok": false,
+    "dependencies": { "database": true, "cache": false, "storage": true }
 }
 ```
 

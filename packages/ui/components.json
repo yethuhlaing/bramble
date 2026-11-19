@@ -1,24 +1,24 @@
 {
-  "$schema": "https://ui.shadcn.com/schema.json",
-  "style": "base-lyra",
-  "rsc": true,
-  "tsx": true,
-  "tailwind": {
-    "config": "",
-    "css": "src/styles/globals.css",
-    "baseColor": "neutral",
-    "cssVariables": true,
-    "prefix": ""
-  },
-  "iconLibrary": "lucide",
-  "aliases": {
-    "components": "@cartoon/ui/components",
-    "utils": "@cartoon/ui/lib/utils",
-    "hooks": "@cartoon/ui/hooks",
-    "lib": "@cartoon/ui/lib",
-    "ui": "@cartoon/ui/components"
-  },
-  "menuColor": "default",
-  "menuAccent": "subtle",
-  "registries": {}
+    "$schema": "https://ui.shadcn.com/schema.json",
+    "style": "base-lyra",
+    "rsc": true,
+    "tsx": true,
+    "tailwind": {
+        "config": "",
+        "css": "src/styles/globals.css",
+        "baseColor": "neutral",
+        "cssVariables": true,
+        "prefix": ""
+    },
+    "iconLibrary": "lucide",
+    "aliases": {
+        "components": "@cartoon/ui/components",
+        "utils": "@cartoon/ui/lib/utils",
+        "hooks": "@cartoon/ui/hooks",
+        "lib": "@cartoon/ui/lib",
+        "ui": "@cartoon/ui/components"
+    },
+    "menuColor": "default",
+    "menuAccent": "subtle",
+    "registries": {}
 }

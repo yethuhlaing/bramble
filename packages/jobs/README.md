@@ -15,10 +15,12 @@ step.**
 
 ```ts
 // WRONG — one long step, dies on the function timeout
-await step.run("art", async () => { for (const p of pages) await gen(p) })
+await step.run("art", async () => {
+    for (const p of pages) await gen(p);
+});
 
 // RIGHT — N independent steps, each retried alone
-await Promise.all(pages.map(p => step.run(`art-${p.id}`, () => gen(p))))
+await Promise.all(pages.map((p) => step.run(`art-${p.id}`, () => gen(p))));
 ```
 
 This is load-bearing for the whole product. Per-step retry granularity is what
@@ -31,10 +33,13 @@ time.
 
 ```ts
 await fanOut(
-  step,
-  pages,
-  { concurrency: config.INNGEST_CONCURRENCY_LIMIT, stepId: (p) => `art-${p.id}` },
-  (page) => generateIllustration(page),
+    step,
+    pages,
+    {
+        concurrency: config.INNGEST_CONCURRENCY_LIMIT,
+        stepId: (p) => `art-${p.id}`,
+    },
+    (page) => generateIllustration(page),
 );
 ```
 
@@ -56,9 +61,9 @@ there rather than inside a step minutes later.
 
 ```ts
 await jobs.publish(
-  "platform/progress.demo",
-  { jobId, steps: 5 },
-  { requestId, idempotencyKey: `demo:${jobId}` },
+    "platform/progress.demo",
+    { jobId, steps: 5 },
+    { requestId, idempotencyKey: `demo:${jobId}` },
 );
 ```
 

@@ -4,40 +4,40 @@ import type { CacheKey, JobKey, RateLimitKey } from "./keys";
 export type TtlSeconds = number;
 
 export type RateLimitOptions = {
-  /** Permitted operations inside one window. */
-  limit: number;
-  /** Window length in seconds. Doubles as the counter's TTL. */
-  windowSeconds: number;
+    /** Permitted operations inside one window. */
+    limit: number;
+    /** Window length in seconds. Doubles as the counter's TTL. */
+    windowSeconds: number;
 };
 
 export type RateLimitResult = {
-  /** Whether the caller may proceed. */
-  allowed: boolean;
-  /** Operations left in the current window. */
-  remaining: number;
-  limit: number;
-  /** Unix epoch milliseconds at which the window resets. */
-  resetAt: number;
-  /**
-   * True when the limiter could not reach Redis and failed open. The caller
-   * proceeded, but the decision was not enforced.
-   */
-  degraded: boolean;
+    /** Whether the caller may proceed. */
+    allowed: boolean;
+    /** Operations left in the current window. */
+    remaining: number;
+    limit: number;
+    /** Unix epoch milliseconds at which the window resets. */
+    resetAt: number;
+    /**
+     * True when the limiter could not reach Redis and failed open. The caller
+     * proceeded, but the decision was not enforced.
+     */
+    degraded: boolean;
 };
 
 /** One observed progress transition for a job. */
 export type ProgressEvent = {
-  /** Monotonic within a job: later events sort after earlier ones. */
-  id: string;
-  jobId: string;
-  /** Caller-defined state name, e.g. "illustrating". */
-  state: string;
-  /** 0-1 where known, otherwise null. */
-  ratio: number | null;
-  message?: string;
-  /** True for the last event of a job, success or failure. */
-  terminal: boolean;
-  at: number;
+    /** Monotonic within a job: later events sort after earlier ones. */
+    id: string;
+    jobId: string;
+    /** Caller-defined state name, e.g. "illustrating". */
+    state: string;
+    /** 0-1 where known, otherwise null. */
+    ratio: number | null;
+    message?: string;
+    /** True for the last event of a job, success or failure. */
+    terminal: boolean;
+    at: number;
 };
 
 /** A progress transition as published, before the store assigns an id. */
@@ -49,9 +49,9 @@ export type ProgressInput = Omit<ProgressEvent, "id" | "jobId" | "at">;
  * logging or observability dependency.
  */
 export type CacheWarning = {
-  operation: string;
-  key?: string;
-  cause: unknown;
+    operation: string;
+    key?: string;
+    cause: unknown;
 };
 
 export type CacheWarningSink = (warning: CacheWarning) => void;
@@ -62,60 +62,57 @@ export type CacheWarningSink = (warning: CacheWarning) => void;
  * substitutable by construction.
  */
 export interface Cache {
-  // --- cache: namespace -----------------------------------------------
+    // --- cache: namespace -----------------------------------------------
 
-  get<T>(key: CacheKey): Promise<T | null>;
-  /** Every write takes an explicit TTL. There is no default to forget. */
-  set<T>(key: CacheKey, value: T, ttlSeconds: TtlSeconds): Promise<void>;
-  /** Read-through: on a miss, computes, writes with `ttlSeconds`, returns. */
-  getOrSet<T>(
-    key: CacheKey,
-    ttlSeconds: TtlSeconds,
-    compute: () => Promise<T>,
-  ): Promise<T>;
-  delete(key: CacheKey): Promise<void>;
+    get<T>(key: CacheKey): Promise<T | null>;
+    /** Every write takes an explicit TTL. There is no default to forget. */
+    set<T>(key: CacheKey, value: T, ttlSeconds: TtlSeconds): Promise<void>;
+    /** Read-through: on a miss, computes, writes with `ttlSeconds`, returns. */
+    getOrSet<T>(
+        key: CacheKey,
+        ttlSeconds: TtlSeconds,
+        compute: () => Promise<T>,
+    ): Promise<T>;
+    delete(key: CacheKey): Promise<void>;
 
-  // --- rl: namespace ---------------------------------------------------
+    // --- rl: namespace ---------------------------------------------------
 
-  /**
-   * Fixed-window counter. **Fails open**: if Redis is unreachable the
-   * operation is allowed and a warning is recorded.
-   */
-  rateLimit(
-    key: RateLimitKey,
-    options: RateLimitOptions,
-  ): Promise<RateLimitResult>;
+    /**
+     * Fixed-window counter. **Fails open**: if Redis is unreachable the
+     * operation is allowed and a warning is recorded.
+     */
+    rateLimit(
+        key: RateLimitKey,
+        options: RateLimitOptions,
+    ): Promise<RateLimitResult>;
 
-  // --- job: namespace --------------------------------------------------
+    // --- job: namespace --------------------------------------------------
 
-  /**
-   * Records a progress transition: writes the snapshot and appends to the
-   * job's event stream. Called once per transition, never per client tick.
-   */
-  publishProgress(
-    jobId: string,
-    event: ProgressInput,
-    ttlSeconds: TtlSeconds,
-  ): Promise<ProgressEvent>;
+    /**
+     * Records a progress transition: writes the snapshot and appends to the
+     * job's event stream. Called once per transition, never per client tick.
+     */
+    publishProgress(
+        jobId: string,
+        event: ProgressInput,
+        ttlSeconds: TtlSeconds,
+    ): Promise<ProgressEvent>;
 
-  /** The latest snapshot, for a client that connects mid-job. */
-  readProgress(jobId: string): Promise<ProgressEvent | null>;
+    /** The latest snapshot, for a client that connects mid-job. */
+    readProgress(jobId: string): Promise<ProgressEvent | null>;
 
-  /** Events strictly after `afterId`, oldest first. Pass null to read all. */
-  readProgressSince(
-    jobId: string,
-    afterId: string | null,
-  ): Promise<ProgressEvent[]>;
+    /** Events strictly after `afterId`, oldest first. Pass null to read all. */
+    readProgressSince(
+        jobId: string,
+        afterId: string | null,
+    ): Promise<ProgressEvent[]>;
 
-  /**
-   * Claims an idempotency key. Returns true for the first caller inside the
-   * window and false for every duplicate.
-   */
-  claimIdempotency(
-    key: JobKey,
-    ttlSeconds: TtlSeconds,
-  ): Promise<boolean>;
+    /**
+     * Claims an idempotency key. Returns true for the first caller inside the
+     * window and false for every duplicate.
+     */
+    claimIdempotency(key: JobKey, ttlSeconds: TtlSeconds): Promise<boolean>;
 
-  /** Reachability probe for the health endpoint. */
-  ping(): Promise<boolean>;
+    /** Reachability probe for the health endpoint. */
+    ping(): Promise<boolean>;
 }

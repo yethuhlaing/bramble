@@ -1,22 +1,22 @@
 {
-  "name": "@cartoon/ai",
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts",
-    "./*": "./src/*.ts"
-  },
-  "scripts": {
-    "check-types": "tsc --noEmit"
-  },
-  "dependencies": {
-    "@ai-sdk/google": "^4.0.122",
-    "@cartoon/storage": "workspace:*",
-    "@fal-ai/client": "^1.11.0",
-    "ai": "^7.0.177",
-    "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@cartoon/config": "workspace:*",
-    "typescript": "catalog:"
-  }
+    "name": "@cartoon/ai",
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts",
+        "./*": "./src/*.ts"
+    },
+    "scripts": {
+        "check-types": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@ai-sdk/google": "^4.0.122",
+        "@cartoon/storage": "workspace:*",
+        "@fal-ai/client": "^1.11.0",
+        "ai": "^7.0.177",
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@cartoon/config": "workspace:*",
+        "typescript": "catalog:"
+    }
 }

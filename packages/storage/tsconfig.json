@@ -1,6 +1,6 @@
 {
-  "extends": "@cartoon/config/tsconfig.base.json",
-  "compilerOptions": {
-    "noEmit": true
-  }
+    "extends": "@cartoon/config/tsconfig.base.json",
+    "compilerOptions": {
+        "noEmit": true
+    }
 }

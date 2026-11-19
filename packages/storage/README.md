@@ -12,10 +12,10 @@ The factory takes an explicit typed config object. This package never reads
 
 ## Two buckets
 
-| Bucket | Reached by | Cache lifetime |
-|---|---|---|
-| `public` | CDN hostname (`R2_PUBLIC_BASE_URL`) | One year, immutable |
-| `private` | Short-lived signed URL only | `no-store` |
+| Bucket    | Reached by                          | Cache lifetime      |
+| --------- | ----------------------------------- | ------------------- |
+| `public`  | CDN hostname (`R2_PUBLIC_BASE_URL`) | One year, immutable |
+| `private` | Short-lived signed URL only         | `no-store`          |
 
 `publicUrl` exists only for the public bucket. The private bucket has no
 public URL by design; `signedUrl` is the only way in.
@@ -31,7 +31,7 @@ delete** — which is what makes the data-rights work tractable later rather
 than a scan.
 
 ```ts
-tenantPrefix("story", childId);                      // story/<child>/
+tenantPrefix("story", childId); // story/<child>/
 entityPrefix({ entityType: "story", tenantId, entityId }); // story/<child>/<story>/
 purposePrefix({ ...location, purpose: "page-art" }); // story/<child>/<story>/page-art/
 ```
@@ -57,11 +57,16 @@ under an existing key.
 
 ```ts
 const { key, publicUrl } = await storage.put(
-  "public",
-  { entityType: "story", tenantId: childId, entityId: storyId, purpose: "page-art" },
-  "png",
-  bytes,
-  { contentType: "image/png" },
+    "public",
+    {
+        entityType: "story",
+        tenantId: childId,
+        entityId: storyId,
+        purpose: "page-art",
+    },
+    "png",
+    bytes,
+    { contentType: "image/png" },
 );
 ```
 

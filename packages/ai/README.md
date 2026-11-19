@@ -11,22 +11,21 @@ The factory takes an explicit typed config object plus an already-constructed
 `Storage`. This package never reads `process.env`.
 
 ```ts
-const ai = createAi(
-  { GOOGLE_GENERATIVE_AI_API_KEY, FAL_KEY },
-  storage,
-  { modelOverrides: overridesFromEnv(process.env), onCall: recordModelCall },
-);
+const ai = createAi({ GOOGLE_GENERATIVE_AI_API_KEY, FAL_KEY }, storage, {
+    modelOverrides: overridesFromEnv(process.env),
+    onCall: recordModelCall,
+});
 ```
 
 ## Roles
 
-| Role | Default binding |
-|---|---|
-| `text.bulk` | Gemini Flash tier |
-| `text.quality` | Gemini Pro tier |
-| `text.guard` | Cheapest available tier |
-| `image.reference` | Nano Banana Pro via fal |
-| `image.bulk` | FLUX.2 via fal, style LoRA applied |
+| Role              | Default binding                    |
+| ----------------- | ---------------------------------- |
+| `text.bulk`       | Gemini Flash tier                  |
+| `text.quality`    | Gemini Pro tier                    |
+| `text.guard`      | Cheapest available tier            |
+| `image.reference` | Nano Banana Pro via fal            |
+| `image.bulk`      | FLUX.2 via fal, style LoRA applied |
 
 Bindings live in one registry (`roles.ts`) and are **overridable by
 environment**, so a model changes without a deploy. `overridesFromEnv` reads
@@ -45,8 +44,8 @@ caller supplies a schema and receives a parsed, typed object — or a typed
 
 ```ts
 const { value } = await ai.text.generate(
-  { role: "text.quality", schema: PageSchema, prompt },
-  { requestId },
+    { role: "text.quality", schema: PageSchema, prompt },
+    { requestId },
 );
 ```
 
@@ -66,14 +65,19 @@ provider and the only thing that moves is inside this package.
 
 ```ts
 const { key, publicUrl } = await ai.image.generate(
-  {
-    role: "image.bulk",
-    prompt,
-    destination: { entityType: "story", tenantId: childId, entityId: storyId, purpose: "page-art" },
-    lora: { id: houseStyleLoraId, scale: 0.8 },
-    referenceImageUrls: [characterSheetUrl],
-  },
-  { requestId },
+    {
+        role: "image.bulk",
+        prompt,
+        destination: {
+            entityType: "story",
+            tenantId: childId,
+            entityId: storyId,
+            purpose: "page-art",
+        },
+        lora: { id: houseStyleLoraId, scale: 0.8 },
+        referenceImageUrls: [characterSheetUrl],
+    },
+    { requestId },
 );
 ```
 
@@ -94,10 +98,10 @@ Nano Banana Pro at $0.15/image via fal, FLUX.2 at $0.03/megapixel.
 
 ## Retries
 
-| Kind | Treatment |
-|---|---|
-| Timeout, rate limit, 5xx | Retried, exponential backoff with full jitter |
-| Content refusal, invalid request, auth | Surfaced immediately |
+| Kind                                   | Treatment                                     |
+| -------------------------------------- | --------------------------------------------- |
+| Timeout, rate limit, 5xx               | Retried, exponential backoff with full jitter |
+| Content refusal, invalid request, auth | Surfaced immediately                          |
 
 Retrying a content refusal spends money for a guaranteed failure. `classify`
 maps an unknown throw onto a `FailureKind`; `AiError.retryable` is the
@@ -109,7 +113,7 @@ decision. The SDK's own retries are disabled, so there is one policy, here.
 
 - **Text** is synthesised from the caller's own schema, seeded by the prompt:
   deterministic and schema-valid without a stub per shape. `stubText(match,
-  value)` pins an exact value where a test cares, and `failNext(match, kind)`
+value)` pins an exact value where a test cares, and `failNext(match, kind)`
   exercises the retry classification.
 - **Images** are deterministic bytes keyed by the prompt, written to the
   supplied `Storage` exactly as the real implementation does — so a test sees

@@ -3,50 +3,54 @@ import type { z } from "zod";
 
 import { estimateImageCost, estimateTextCost, DEFAULT_RATES } from "./cost";
 import { AiError, type FailureKind } from "./retry";
-import { resolveRegistry, type ModelRole, type RegistryOverrides } from "./roles";
+import {
+    resolveRegistry,
+    type ModelRole,
+    type RegistryOverrides,
+} from "./roles";
 import { seedOf, synthesise } from "./synthesise";
 import type {
-  Ai,
-  CallContext,
-  GenerateImageInput,
-  GenerateImageResult,
-  GenerateTextInput,
-  GenerateTextResult,
-  ModelCallRecord,
-  ModelCallSink,
+    Ai,
+    CallContext,
+    GenerateImageInput,
+    GenerateImageResult,
+    GenerateTextInput,
+    GenerateTextResult,
+    ModelCallRecord,
+    ModelCallSink,
 } from "./types";
 
 export type FakeTextCall = {
-  role: string;
-  prompt: string;
-  system?: string;
-  requestId: string;
+    role: string;
+    prompt: string;
+    system?: string;
+    requestId: string;
 };
 
 export type FakeImageCall = {
-  role: string;
-  prompt: string;
-  requestId: string;
-  lora?: { id: string; scale?: number };
-  referenceImageUrls?: string[];
+    role: string;
+    prompt: string;
+    requestId: string;
+    lora?: { id: string; scale?: number };
+    referenceImageUrls?: string[];
 };
 
 export type FakeAiOptions = {
-  modelOverrides?: RegistryOverrides;
-  onCall?: ModelCallSink;
-  storage: Storage;
+    modelOverrides?: RegistryOverrides;
+    onCall?: ModelCallSink;
+    storage: Storage;
 };
 
 export type FakeAi = Ai & {
-  readonly textCalls: readonly FakeTextCall[];
-  readonly imageCalls: readonly FakeImageCall[];
-  /** Every record the fake emitted, mirroring the real cost accounting. */
-  readonly records: readonly ModelCallRecord[];
-  /** Pins the next text result whose prompt contains `match`. */
-  stubText(match: string, value: unknown): void;
-  /** Makes the next matching call fail with a given failure kind. */
-  failNext(match: string, kind: FailureKind, message?: string): void;
-  reset(): void;
+    readonly textCalls: readonly FakeTextCall[];
+    readonly imageCalls: readonly FakeImageCall[];
+    /** Every record the fake emitted, mirroring the real cost accounting. */
+    readonly records: readonly ModelCallRecord[];
+    /** Pins the next text result whose prompt contains `match`. */
+    stubText(match: string, value: unknown): void;
+    /** Makes the next matching call fail with a given failure kind. */
+    failNext(match: string, kind: FailureKind, message?: string): void;
+    reset(): void;
 };
 
 /**
@@ -60,235 +64,238 @@ export type FakeAi = Ai & {
  * rather than assumed.
  */
 export function createFakeAi(options: FakeAiOptions): FakeAi {
-  const registry = resolveRegistry(options.modelOverrides);
-  const onCall = options.onCall ?? (() => {});
+    const registry = resolveRegistry(options.modelOverrides);
+    const onCall = options.onCall ?? (() => {});
 
-  const textCalls: FakeTextCall[] = [];
-  const imageCalls: FakeImageCall[] = [];
-  const records: ModelCallRecord[] = [];
-  const stubs = new Map<string, unknown>();
-  const failures = new Map<string, { kind: FailureKind; message?: string }>();
+    const textCalls: FakeTextCall[] = [];
+    const imageCalls: FakeImageCall[] = [];
+    const records: ModelCallRecord[] = [];
+    const stubs = new Map<string, unknown>();
+    const failures = new Map<string, { kind: FailureKind; message?: string }>();
 
-  function takeFailure(prompt: string): void {
-    for (const [match, failure] of failures) {
-      if (prompt.includes(match)) {
-        failures.delete(match);
-        throw new AiError(
-          failure.kind,
-          failure.message ?? `fake ai: ${failure.kind}`,
-        );
-      }
+    function takeFailure(prompt: string): void {
+        for (const [match, failure] of failures) {
+            if (prompt.includes(match)) {
+                failures.delete(match);
+                throw new AiError(
+                    failure.kind,
+                    failure.message ?? `fake ai: ${failure.kind}`,
+                );
+            }
+        }
     }
-  }
 
-  function takeStub(prompt: string): { found: boolean; value: unknown } {
-    for (const [match, value] of stubs) {
-      if (prompt.includes(match)) {
-        stubs.delete(match);
-        return { found: true, value };
-      }
+    function takeStub(prompt: string): { found: boolean; value: unknown } {
+        for (const [match, value] of stubs) {
+            if (prompt.includes(match)) {
+                stubs.delete(match);
+                return { found: true, value };
+            }
+        }
+        return { found: false, value: undefined };
     }
-    return { found: false, value: undefined };
-  }
 
-  function record(entry: ModelCallRecord): ModelCallRecord {
-    records.push(entry);
-    onCall(entry);
-    return entry;
-  }
+    function record(entry: ModelCallRecord): ModelCallRecord {
+        records.push(entry);
+        onCall(entry);
+        return entry;
+    }
 
-  /** Deterministic PNG-ish bytes. Content differs per prompt, so keys do too. */
-  function imageBytes(prompt: string): Uint8Array {
-    const seed = seedOf(prompt);
-    const header = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-    const body = Array.from({ length: 56 }, (_, index) =>
-      Math.imul(seed + index, 0x01000193) & 0xff,
-    );
-    return new Uint8Array([...header, ...body]);
-  }
-
-  return {
-    get textCalls() {
-      return textCalls;
-    },
-    get imageCalls() {
-      return imageCalls;
-    },
-    get records() {
-      return records;
-    },
-
-    stubText(match: string, value: unknown) {
-      stubs.set(match, value);
-    },
-
-    failNext(match: string, kind: FailureKind, message?: string) {
-      failures.set(match, { kind, message });
-    },
-
-    reset() {
-      textCalls.length = 0;
-      imageCalls.length = 0;
-      records.length = 0;
-      stubs.clear();
-      failures.clear();
-    },
-
-    resolve(role: ModelRole): string {
-      return role.startsWith("text.")
-        ? registry.text[role as keyof typeof registry.text].model
-        : registry.image[role as keyof typeof registry.image].model;
-    },
-
-    text: {
-      async generate<Schema extends z.ZodType>(
-        input: GenerateTextInput<Schema>,
-        context: CallContext,
-      ): Promise<GenerateTextResult<z.infer<Schema>>> {
-        textCalls.push({
-          role: input.role,
-          prompt: input.prompt,
-          system: input.system,
-          requestId: context.requestId,
-        });
-
-        const resolvedModel = registry.text[input.role].model;
-
-        try {
-          takeFailure(input.prompt);
-        } catch (error) {
-          record({
-            requestId: context.requestId,
-            role: input.role,
-            resolvedModel,
-            latencyMs: 0,
-            inputTokens: null,
-            outputTokens: null,
-            imageCount: null,
-            estimatedCostUsd: 0,
-            attempts: 1,
-            outcome: "error",
-            failureKind: (error as AiError).kind,
-          });
-          throw error;
-        }
-
-        const stub = takeStub(input.prompt);
-        const raw = stub.found
-          ? stub.value
-          : synthesise(input.schema, `${input.role}:${input.prompt}`);
-
-        const parsed = input.schema.safeParse(raw);
-        if (!parsed.success) {
-          throw new AiError(
-            "invalid_request",
-            `fake ai: stubbed value does not satisfy the supplied schema: ${JSON.stringify(parsed.error.issues)}`,
-          );
-        }
-
-        // Token counts are a stable function of the text, so cost assertions
-        // are reproducible.
-        const inputTokens = Math.ceil(
-          (input.prompt.length + (input.system?.length ?? 0)) / 4,
+    /** Deterministic PNG-ish bytes. Content differs per prompt, so keys do too. */
+    function imageBytes(prompt: string): Uint8Array {
+        const seed = seedOf(prompt);
+        const header = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+        const body = Array.from(
+            { length: 56 },
+            (_, index) => Math.imul(seed + index, 0x01000193) & 0xff,
         );
-        const outputTokens = Math.ceil(JSON.stringify(parsed.data).length / 4);
+        return new Uint8Array([...header, ...body]);
+    }
 
-        return {
-          value: parsed.data as z.infer<Schema>,
-          record: record({
-            requestId: context.requestId,
-            role: input.role,
-            resolvedModel,
-            latencyMs: 1,
-            inputTokens,
-            outputTokens,
-            imageCount: null,
-            estimatedCostUsd: estimateTextCost(
-              input.role,
-              { inputTokens, outputTokens },
-              DEFAULT_RATES,
-            ),
-            attempts: 1,
-            outcome: "ok",
-          }),
-        };
-      },
-    },
+    return {
+        get textCalls() {
+            return textCalls;
+        },
+        get imageCalls() {
+            return imageCalls;
+        },
+        get records() {
+            return records;
+        },
 
-    image: {
-      async generate(
-        input: GenerateImageInput,
-        context: CallContext,
-      ): Promise<GenerateImageResult> {
-        imageCalls.push({
-          role: input.role,
-          prompt: input.prompt,
-          requestId: context.requestId,
-          lora: input.lora,
-          referenceImageUrls: input.referenceImageUrls,
-        });
+        stubText(match: string, value: unknown) {
+            stubs.set(match, value);
+        },
 
-        const resolvedModel = registry.image[input.role].model;
-        const bucket = input.bucket ?? "public";
+        failNext(match: string, kind: FailureKind, message?: string) {
+            failures.set(match, { kind, message });
+        },
 
-        try {
-          takeFailure(input.prompt);
-        } catch (error) {
-          record({
-            requestId: context.requestId,
-            role: input.role,
-            resolvedModel,
-            latencyMs: 0,
-            inputTokens: null,
-            outputTokens: null,
-            imageCount: null,
-            estimatedCostUsd: 0,
-            attempts: 1,
-            outcome: "error",
-            failureKind: (error as AiError).kind,
-          });
-          throw error;
-        }
+        reset() {
+            textCalls.length = 0;
+            imageCalls.length = 0;
+            records.length = 0;
+            stubs.clear();
+            failures.clear();
+        },
 
-        const put = await options.storage.put(
-          bucket,
-          input.destination,
-          "png",
-          imageBytes(input.prompt),
-          { contentType: "image/png" },
-        );
+        resolve(role: ModelRole): string {
+            return role.startsWith("text.")
+                ? registry.text[role as keyof typeof registry.text].model
+                : registry.image[role as keyof typeof registry.image].model;
+        },
 
-        const size = input.size ?? null;
+        text: {
+            async generate<Schema extends z.ZodType>(
+                input: GenerateTextInput<Schema>,
+                context: CallContext,
+            ): Promise<GenerateTextResult<z.infer<Schema>>> {
+                textCalls.push({
+                    role: input.role,
+                    prompt: input.prompt,
+                    system: input.system,
+                    requestId: context.requestId,
+                });
 
-        return {
-          key: put.key,
-          bucket,
-          publicUrl: put.publicUrl,
-          contentType: "image/png",
-          size,
-          record: record({
-            requestId: context.requestId,
-            role: input.role,
-            resolvedModel,
-            latencyMs: 1,
-            inputTokens: null,
-            outputTokens: null,
-            imageCount: 1,
-            estimatedCostUsd: estimateImageCost(
-              input.role,
-              {
-                imageCount: 1,
-                megapixelsEach: size
-                  ? (size.width * size.height) / 1_000_000
-                  : undefined,
-              },
-              DEFAULT_RATES,
-            ),
-            attempts: 1,
-            outcome: "ok",
-          }),
-        };
-      },
-    },
-  };
+                const resolvedModel = registry.text[input.role].model;
+
+                try {
+                    takeFailure(input.prompt);
+                } catch (error) {
+                    record({
+                        requestId: context.requestId,
+                        role: input.role,
+                        resolvedModel,
+                        latencyMs: 0,
+                        inputTokens: null,
+                        outputTokens: null,
+                        imageCount: null,
+                        estimatedCostUsd: 0,
+                        attempts: 1,
+                        outcome: "error",
+                        failureKind: (error as AiError).kind,
+                    });
+                    throw error;
+                }
+
+                const stub = takeStub(input.prompt);
+                const raw = stub.found
+                    ? stub.value
+                    : synthesise(input.schema, `${input.role}:${input.prompt}`);
+
+                const parsed = input.schema.safeParse(raw);
+                if (!parsed.success) {
+                    throw new AiError(
+                        "invalid_request",
+                        `fake ai: stubbed value does not satisfy the supplied schema: ${JSON.stringify(parsed.error.issues)}`,
+                    );
+                }
+
+                // Token counts are a stable function of the text, so cost assertions
+                // are reproducible.
+                const inputTokens = Math.ceil(
+                    (input.prompt.length + (input.system?.length ?? 0)) / 4,
+                );
+                const outputTokens = Math.ceil(
+                    JSON.stringify(parsed.data).length / 4,
+                );
+
+                return {
+                    value: parsed.data as z.infer<Schema>,
+                    record: record({
+                        requestId: context.requestId,
+                        role: input.role,
+                        resolvedModel,
+                        latencyMs: 1,
+                        inputTokens,
+                        outputTokens,
+                        imageCount: null,
+                        estimatedCostUsd: estimateTextCost(
+                            input.role,
+                            { inputTokens, outputTokens },
+                            DEFAULT_RATES,
+                        ),
+                        attempts: 1,
+                        outcome: "ok",
+                    }),
+                };
+            },
+        },
+
+        image: {
+            async generate(
+                input: GenerateImageInput,
+                context: CallContext,
+            ): Promise<GenerateImageResult> {
+                imageCalls.push({
+                    role: input.role,
+                    prompt: input.prompt,
+                    requestId: context.requestId,
+                    lora: input.lora,
+                    referenceImageUrls: input.referenceImageUrls,
+                });
+
+                const resolvedModel = registry.image[input.role].model;
+                const bucket = input.bucket ?? "public";
+
+                try {
+                    takeFailure(input.prompt);
+                } catch (error) {
+                    record({
+                        requestId: context.requestId,
+                        role: input.role,
+                        resolvedModel,
+                        latencyMs: 0,
+                        inputTokens: null,
+                        outputTokens: null,
+                        imageCount: null,
+                        estimatedCostUsd: 0,
+                        attempts: 1,
+                        outcome: "error",
+                        failureKind: (error as AiError).kind,
+                    });
+                    throw error;
+                }
+
+                const put = await options.storage.put(
+                    bucket,
+                    input.destination,
+                    "png",
+                    imageBytes(input.prompt),
+                    { contentType: "image/png" },
+                );
+
+                const size = input.size ?? null;
+
+                return {
+                    key: put.key,
+                    bucket,
+                    publicUrl: put.publicUrl,
+                    contentType: "image/png",
+                    size,
+                    record: record({
+                        requestId: context.requestId,
+                        role: input.role,
+                        resolvedModel,
+                        latencyMs: 1,
+                        inputTokens: null,
+                        outputTokens: null,
+                        imageCount: 1,
+                        estimatedCostUsd: estimateImageCost(
+                            input.role,
+                            {
+                                imageCount: 1,
+                                megapixelsEach: size
+                                    ? (size.width * size.height) / 1_000_000
+                                    : undefined,
+                            },
+                            DEFAULT_RATES,
+                        ),
+                        attempts: 1,
+                        outcome: "ok",
+                    }),
+                };
+            },
+        },
+    };
 }

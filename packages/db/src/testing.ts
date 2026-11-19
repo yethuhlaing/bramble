@@ -20,37 +20,37 @@ let configured = false;
 
 /** Routes the Neon HTTP driver at a local proxy. Idempotent. */
 export function useLocalNeonProxy(proxyUrl: string): void {
-  if (configured) return;
-  const url = new URL(proxyUrl);
-  neonConfig.fetchEndpoint = `${url.origin}/sql`;
-  // The local proxy speaks plain HTTP; neon.tech requires TLS.
-  neonConfig.useSecureWebSocket = url.protocol === "https:";
-  neonConfig.poolQueryViaFetch = true;
-  configured = true;
+    if (configured) return;
+    const url = new URL(proxyUrl);
+    neonConfig.fetchEndpoint = `${url.origin}/sql`;
+    // The local proxy speaks plain HTTP; neon.tech requires TLS.
+    neonConfig.useSecureWebSocket = url.protocol === "https:";
+    neonConfig.poolQueryViaFetch = true;
+    configured = true;
 }
 
 export type TestDatabaseEnv = {
-  TEST_DATABASE_URL?: string;
-  NEON_HTTP_PROXY_URL?: string;
+    TEST_DATABASE_URL?: string;
+    NEON_HTTP_PROXY_URL?: string;
 };
 
 export function createTestDb(env: TestDatabaseEnv): Database {
-  const url = env.TEST_DATABASE_URL;
-  if (!url) {
-    throw new Error(
-      [
-        "TEST_DATABASE_URL is not set, and the test suite runs against a real Postgres.",
-        "",
-        "Locally:  docker compose -f docker-compose.test.yml up -d",
-        "          then set TEST_DATABASE_URL and NEON_HTTP_PROXY_URL as .env.test shows.",
-        "",
-        "A mock database would not catch the things these tests exist to catch:",
-        "scoping, constraints and cascade deletes.",
-      ].join("\n"),
-    );
-  }
+    const url = env.TEST_DATABASE_URL;
+    if (!url) {
+        throw new Error(
+            [
+                "TEST_DATABASE_URL is not set, and the test suite runs against a real Postgres.",
+                "",
+                "Locally:  docker compose -f docker-compose.test.yml up -d",
+                "          then set TEST_DATABASE_URL and NEON_HTTP_PROXY_URL as .env.test shows.",
+                "",
+                "A mock database would not catch the things these tests exist to catch:",
+                "scoping, constraints and cascade deletes.",
+            ].join("\n"),
+        );
+    }
 
-  if (env.NEON_HTTP_PROXY_URL) useLocalNeonProxy(env.NEON_HTTP_PROXY_URL);
+    if (env.NEON_HTTP_PROXY_URL) useLocalNeonProxy(env.NEON_HTTP_PROXY_URL);
 
-  return createDb({ DATABASE_URL: url });
+    return createDb({ DATABASE_URL: url });
 }

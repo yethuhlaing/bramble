@@ -1,25 +1,25 @@
 {
-  "name": "@cartoon/auth",
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts",
-    "./*": "./src/*.ts"
-  },
-  "scripts": {
-    "check-types": "tsc --noEmit"
-  },
-  "dependencies": {
-    "@better-auth/core": "1.7.22",
-    "@better-auth/drizzle-adapter": "1.7.22",
-    "@cartoon/db": "workspace:*",
-    "@polar-sh/better-auth": "catalog:",
-    "@polar-sh/sdk": "catalog:",
-    "better-auth": "catalog:",
-    "drizzle-orm": "catalog:",
-    "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@cartoon/config": "workspace:*",
-    "typescript": "catalog:"
-  }
+    "name": "@cartoon/auth",
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts",
+        "./*": "./src/*.ts"
+    },
+    "scripts": {
+        "check-types": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@better-auth/core": "1.7.22",
+        "@better-auth/drizzle-adapter": "1.7.22",
+        "@cartoon/db": "workspace:*",
+        "@polar-sh/better-auth": "catalog:",
+        "@polar-sh/sdk": "catalog:",
+        "better-auth": "catalog:",
+        "drizzle-orm": "catalog:",
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@cartoon/config": "workspace:*",
+        "typescript": "catalog:"
+    }
 }

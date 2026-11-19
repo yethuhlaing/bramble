@@ -19,25 +19,25 @@ const DEFAULT_TIMEOUT_MS = 120_000;
  * incidental.
  */
 export function createAi(
-  config: AiConfig,
-  storage: Storage,
-  options: CreateAiOptions = {},
+    config: AiConfig,
+    storage: Storage,
+    options: CreateAiOptions = {},
 ): Ai {
-  const registry = resolveRegistry(options.modelOverrides);
-  const rates = options.rates ?? DEFAULT_RATES;
-  const retry = { ...DEFAULT_RETRY_POLICY, ...options.retry };
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const onCall = options.onCall ?? (() => {});
+    const registry = resolveRegistry(options.modelOverrides);
+    const rates = options.rates ?? DEFAULT_RATES;
+    const retry = { ...DEFAULT_RETRY_POLICY, ...options.retry };
+    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const onCall = options.onCall ?? (() => {});
 
-  const shared = { config, registry, rates, retry, timeoutMs, onCall };
+    const shared = { config, registry, rates, retry, timeoutMs, onCall };
 
-  return {
-    text: createTextAi(shared),
-    image: createImageAi({ ...shared, storage }),
-    resolve(role: ModelRole): string {
-      return role.startsWith("text.")
-        ? registry.text[role as keyof typeof registry.text].model
-        : registry.image[role as keyof typeof registry.image].model;
-    },
-  };
+    return {
+        text: createTextAi(shared),
+        image: createImageAi({ ...shared, storage }),
+        resolve(role: ModelRole): string {
+            return role.startsWith("text.")
+                ? registry.text[role as keyof typeof registry.text].model
+                : registry.image[role as keyof typeof registry.image].model;
+        },
+    };
 }

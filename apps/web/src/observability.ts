@@ -16,13 +16,13 @@ import { ENV } from "./env.server";
 
 /** Null when no project key is configured, which is the local default. */
 export const posthog: PostHog | null = ENV.NEXT_PUBLIC_POSTHOG_KEY
-  ? new PostHog(ENV.NEXT_PUBLIC_POSTHOG_KEY, {
-      host: ENV.NEXT_PUBLIC_POSTHOG_HOST,
-      // Jobs run in short-lived invocations; batching would lose events.
-      flushAt: 1,
-      flushInterval: 0,
-    })
-  : null;
+    ? new PostHog(ENV.NEXT_PUBLIC_POSTHOG_KEY, {
+          host: ENV.NEXT_PUBLIC_POSTHOG_HOST,
+          // Jobs run in short-lived invocations; batching would lose events.
+          flushAt: 1,
+          flushInterval: 0,
+      })
+    : null;
 
 /**
  * Tags the active Sentry scope with the request identifier, so a failure
@@ -31,35 +31,35 @@ export const posthog: PostHog | null = ENV.NEXT_PUBLIC_POSTHOG_KEY
  * later.
  */
 export function tagRequest(requestId: string): void {
-  Sentry.getCurrentScope().setTag("request_id", requestId);
+    Sentry.getCurrentScope().setTag("request_id", requestId);
 }
 
 /** One provider call. Latency and cost land beside the request that caused them. */
 export function recordModelCall(record: ModelCallRecord): void {
-  Sentry.addBreadcrumb({
-    category: "ai",
-    level: record.outcome === "ok" ? "info" : "error",
-    message: `${record.role} → ${record.resolvedModel}`,
-    data: { ...record },
-  });
+    Sentry.addBreadcrumb({
+        category: "ai",
+        level: record.outcome === "ok" ? "info" : "error",
+        message: `${record.role} → ${record.resolvedModel}`,
+        data: { ...record },
+    });
 
-  posthog?.capture({
-    distinctId: record.requestId,
-    event: "model_call",
-    properties: {
-      request_id: record.requestId,
-      role: record.role,
-      resolved_model: record.resolvedModel,
-      latency_ms: record.latencyMs,
-      input_tokens: record.inputTokens,
-      output_tokens: record.outputTokens,
-      image_count: record.imageCount,
-      estimated_cost_usd: record.estimatedCostUsd,
-      attempts: record.attempts,
-      outcome: record.outcome,
-      failure_kind: record.failureKind ?? null,
-    },
-  });
+    posthog?.capture({
+        distinctId: record.requestId,
+        event: "model_call",
+        properties: {
+            request_id: record.requestId,
+            role: record.role,
+            resolved_model: record.resolvedModel,
+            latency_ms: record.latencyMs,
+            input_tokens: record.inputTokens,
+            output_tokens: record.outputTokens,
+            image_count: record.imageCount,
+            estimated_cost_usd: record.estimatedCostUsd,
+            attempts: record.attempts,
+            outcome: record.outcome,
+            failure_kind: record.failureKind ?? null,
+        },
+    });
 }
 
 /**
@@ -68,11 +68,8 @@ export function recordModelCall(record: ModelCallRecord): void {
  * silently not enforcing looks exactly like one that is.
  */
 export function warnDegraded(warning: CacheWarning): void {
-  Sentry.captureMessage(
-    `cache degraded: ${warning.operation}`,
-    {
-      level: "warning",
-      extra: { key: warning.key, cause: String(warning.cause) },
-    },
-  );
+    Sentry.captureMessage(`cache degraded: ${warning.operation}`, {
+        level: "warning",
+        extra: { key: warning.key, cause: String(warning.cause) },
+    });
 }

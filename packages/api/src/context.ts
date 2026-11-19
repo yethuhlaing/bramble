@@ -18,16 +18,16 @@ import type { Storage } from "@cartoon/storage";
  * package README.
  */
 export type Context = {
-  session: Session | null;
-  db: Database;
-  jobs: Jobs;
-  ai: Ai;
-  storage: Storage;
-  cache: Cache;
-  /**
-   * Generated at the context boundary, once per request. Carried onto job
-   * event payloads and model call records, so one identifier links a user
-   * action to its background work and its provider calls.
-   */
-  requestId: string;
+    session: Session | null;
+    db: Database;
+    jobs: Jobs;
+    ai: Ai;
+    storage: Storage;
+    cache: Cache;
+    /**
+     * Generated at the context boundary, once per request. Carried onto job
+     * event payloads and model call records, so one identifier links a user
+     * action to its background work and its provider calls.
+     */
+    requestId: string;
 };

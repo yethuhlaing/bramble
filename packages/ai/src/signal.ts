@@ -5,9 +5,9 @@
  * `"timeout"`, so it is retried rather than surfaced.
  */
 export function withTimeout(
-  timeoutMs: number,
-  signal: AbortSignal | undefined,
+    timeoutMs: number,
+    signal: AbortSignal | undefined,
 ): AbortSignal {
-  const timeout = AbortSignal.timeout(timeoutMs);
-  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const timeout = AbortSignal.timeout(timeoutMs);
+    return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }

@@ -7,8 +7,8 @@ Upstash Redis behind a `Cache` interface covering three key namespaces.
 import { createCache, cacheKey } from "@cartoon/cache";
 
 const cache = createCache({
-  UPSTASH_REDIS_REST_URL: "...",
-  UPSTASH_REDIS_REST_TOKEN: "...",
+    UPSTASH_REDIS_REST_URL: "...",
+    UPSTASH_REDIS_REST_TOKEN: "...",
 });
 
 await cache.set(cacheKey("reading-level", childId), level, 3600);
@@ -42,11 +42,11 @@ proceed. Pass `onWarning` to route these into Sentry; the default is
 
 ## Namespaces
 
-| Namespace | Use | TTL |
-|---|---|---|
-| `cache:` | Computed values | Explicit per call, mandatory |
-| `rl:` | Rate limit counters | Window length |
-| `job:` | Job progress and idempotency keys | Job lifetime plus margin |
+| Namespace | Use                               | TTL                          |
+| --------- | --------------------------------- | ---------------------------- |
+| `cache:`  | Computed values                   | Explicit per call, mandatory |
+| `rl:`     | Rate limit counters               | Window length                |
+| `job:`    | Job progress and idempotency keys | Job lifetime plus margin     |
 
 ## Keys are built, never concatenated
 
@@ -56,10 +56,10 @@ inside the builder. Call sites cannot forget a prefix, because they cannot
 write one.
 
 ```ts
-cacheKey("reading-level", childId);        // cache:reading-level:<id>
-rateLimitKey("story.generate", userId);    // rl:story.generate:<id>
-jobProgressKey(jobId);                     // job:progress:<id>
-jobIdempotencyKey("story.generate", key);  // job:idem:story.generate:<key>
+cacheKey("reading-level", childId); // cache:reading-level:<id>
+rateLimitKey("story.generate", userId); // rl:story.generate:<id>
+jobProgressKey(jobId); // job:progress:<id>
+jobIdempotencyKey("story.generate", key); // job:idem:story.generate:<key>
 ```
 
 `parseKey` reverses any of them.

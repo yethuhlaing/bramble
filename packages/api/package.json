@@ -1,27 +1,27 @@
 {
-  "name": "@cartoon/api",
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts",
-    "./*": "./src/*.ts"
-  },
-  "scripts": {
-    "check-types": "tsc --noEmit"
-  },
-  "dependencies": {
-    "@cartoon/ai": "workspace:*",
-    "@cartoon/auth": "workspace:*",
-    "@cartoon/cache": "workspace:*",
-    "@cartoon/db": "workspace:*",
-    "@cartoon/jobs": "workspace:*",
-    "@cartoon/storage": "workspace:*",
-    "@trpc/client": "catalog:",
-    "@trpc/server": "catalog:",
-    "drizzle-orm": "catalog:",
-    "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@cartoon/config": "workspace:*",
-    "typescript": "catalog:"
-  }
+    "name": "@cartoon/api",
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts",
+        "./*": "./src/*.ts"
+    },
+    "scripts": {
+        "check-types": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@cartoon/ai": "workspace:*",
+        "@cartoon/auth": "workspace:*",
+        "@cartoon/cache": "workspace:*",
+        "@cartoon/db": "workspace:*",
+        "@cartoon/jobs": "workspace:*",
+        "@cartoon/storage": "workspace:*",
+        "@trpc/client": "catalog:",
+        "@trpc/server": "catalog:",
+        "drizzle-orm": "catalog:",
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@cartoon/config": "workspace:*",
+        "typescript": "catalog:"
+    }
 }

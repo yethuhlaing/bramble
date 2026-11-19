@@ -15,18 +15,18 @@
  * JSON-safe values a step should be returning anyway.
  */
 export type StepRunner = {
-  run<T>(id: string, handler: () => Promise<T>): Promise<unknown>;
+    run<T>(id: string, handler: () => Promise<T>): Promise<unknown>;
 };
 
 export type FanOutOptions<Item> = {
-  /**
-   * Maximum steps in flight at once. **Configuration, not a constant**: it
-   * must sit below both the provider rate limit and the Inngest plan's
-   * concurrent-step allowance, and both change without any code changing.
-   */
-  concurrency: number;
-  /** Stable, unique step id per item. Inngest memoises on it. */
-  stepId: (item: Item, index: number) => string;
+    /**
+     * Maximum steps in flight at once. **Configuration, not a constant**: it
+     * must sit below both the provider rate limit and the Inngest plan's
+     * concurrent-step allowance, and both change without any code changing.
+     */
+    concurrency: number;
+    /** Stable, unique step id per item. Inngest memoises on it. */
+    stepId: (item: Item, index: number) => string;
 };
 
 /**
@@ -38,31 +38,32 @@ export type FanOutOptions<Item> = {
  * rather than a feature.
  */
 export async function fanOut<Item, Result>(
-  step: StepRunner,
-  items: readonly Item[],
-  options: FanOutOptions<Item>,
-  worker: (item: Item, index: number) => Promise<Result>,
+    step: StepRunner,
+    items: readonly Item[],
+    options: FanOutOptions<Item>,
+    worker: (item: Item, index: number) => Promise<Result>,
 ): Promise<Result[]> {
-  const limit = Math.floor(options.concurrency);
-  if (!Number.isFinite(limit) || limit < 1) {
-    throw new Error(
-      `fanOut needs a concurrency ceiling of at least 1; received ${String(options.concurrency)}`,
-    );
-  }
+    const limit = Math.floor(options.concurrency);
+    if (!Number.isFinite(limit) || limit < 1) {
+        throw new Error(
+            `fanOut needs a concurrency ceiling of at least 1; received ${String(options.concurrency)}`,
+        );
+    }
 
-  const results: Result[] = new Array(items.length);
+    const results: Result[] = new Array(items.length);
 
-  for (let offset = 0; offset < items.length; offset += limit) {
-    const wave = items.slice(offset, offset + limit);
-    await Promise.all(
-      wave.map(async (item, waveIndex) => {
-        const index = offset + waveIndex;
-        results[index] = (await step.run(options.stepId(item, index), () =>
-          worker(item, index),
-        )) as Result;
-      }),
-    );
-  }
+    for (let offset = 0; offset < items.length; offset += limit) {
+        const wave = items.slice(offset, offset + limit);
+        await Promise.all(
+            wave.map(async (item, waveIndex) => {
+                const index = offset + waveIndex;
+                results[index] = (await step.run(
+                    options.stepId(item, index),
+                    () => worker(item, index),
+                )) as Result;
+            }),
+        );
+    }
 
-  return results;
+    return results;
 }

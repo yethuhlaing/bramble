@@ -1,109 +1,86 @@
 {
-  "$schema": "https://turbo.build/schema.json",
-  "ui": "tui",
-  "tasks": {
-    "build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        ".env*"
-      ],
-      "outputs": [
-        "dist/**",
-        ".next/**",
-        "!.next/cache/**"
-      ]
+    "$schema": "https://turbo.build/schema.json",
+    "ui": "tui",
+    "tasks": {
+        "build": {
+            "dependsOn": ["^build"],
+            "inputs": ["$TURBO_DEFAULT$", ".env*"],
+            "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+        },
+        "lint": {
+            "dependsOn": ["^lint"]
+        },
+        "check-types": {
+            "dependsOn": ["^check-types"]
+        },
+        "dev": {
+            "cache": false,
+            "persistent": true
+        },
+        "start": {
+            "dependsOn": ["build"],
+            "cache": false,
+            "persistent": true,
+            "passThroughEnv": ["*"]
+        },
+        "db:push": {
+            "cache": false,
+            "interactive": true
+        },
+        "db:generate": {
+            "cache": false,
+            "interactive": true
+        },
+        "db:migrate": {
+            "cache": false,
+            "interactive": true
+        },
+        "db:studio": {
+            "cache": false,
+            "persistent": true
+        },
+        "test": {
+            "dependsOn": ["^build"],
+            "cache": false
+        }
     },
-    "lint": {
-      "dependsOn": [
-        "^lint"
-      ]
-    },
-    "check-types": {
-      "dependsOn": [
-        "^check-types"
-      ]
-    },
-    "dev": {
-      "cache": false,
-      "persistent": true
-    },
-    "start": {
-      "dependsOn": [
-        "build"
-      ],
-      "cache": false,
-      "persistent": true,
-      "passThroughEnv": [
-        "*"
-      ]
-    },
-    "db:push": {
-      "cache": false,
-      "interactive": true
-    },
-    "db:generate": {
-      "cache": false,
-      "interactive": true
-    },
-    "db:migrate": {
-      "cache": false,
-      "interactive": true
-    },
-    "db:studio": {
-      "cache": false,
-      "persistent": true
-    },
-    "test": {
-      "dependsOn": [
-        "^build"
-      ],
-      "cache": false
-    }
-  },
-  "globalEnv": [
-    "AI_MODEL_IMAGE_BULK",
-    "AI_MODEL_IMAGE_REFERENCE",
-    "AI_MODEL_TEXT_BULK",
-    "AI_MODEL_TEXT_GUARD",
-    "AI_MODEL_TEXT_QUALITY",
-    "BETTER_AUTH_SECRET",
-    "BETTER_AUTH_URL",
-    "CI",
-    "DATABASE_URL",
-    "FAL_KEY",
-    "GOOGLE_GENERATIVE_AI_API_KEY",
-    "INNGEST_CONCURRENCY_LIMIT",
-    "INNGEST_EVENT_KEY",
-    "INNGEST_SIGNING_KEY",
-    "NEON_HTTP_PROXY_URL",
-    "NEXT_PUBLIC_POSTHOG_HOST",
-    "NEXT_PUBLIC_POSTHOG_KEY",
-    "NEXT_PUBLIC_SENTRY_DSN",
-    "NODE_ENV",
-    "POLAR_ACCESS_TOKEN",
-    "POLAR_SUCCESS_URL",
-    "R2_ACCESS_KEY_ID",
-    "R2_ACCOUNT_ID",
-    "R2_PRIVATE_BUCKET",
-    "R2_PUBLIC_BASE_URL",
-    "R2_PUBLIC_BUCKET",
-    "R2_SECRET_ACCESS_KEY",
-    "SENTRY_DSN",
-    "TEST_DATABASE_URL",
-    "UPSTASH_REDIS_REST_TOKEN",
-    "UPSTASH_REDIS_REST_URL",
-    "VERCEL",
-    "VERCEL_ENV",
-    "VERCEL_PROJECT_PRODUCTION_URL",
-    "VERCEL_URL",
-    "_VARLOCK_ENV_KEY"
-  ],
-  "globalDependencies": [
-    ".env*",
-    "apps/*/.env*",
-    "packages/*/.env*"
-  ]
+    "globalEnv": [
+        "AI_MODEL_IMAGE_BULK",
+        "AI_MODEL_IMAGE_REFERENCE",
+        "AI_MODEL_TEXT_BULK",
+        "AI_MODEL_TEXT_GUARD",
+        "AI_MODEL_TEXT_QUALITY",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "CI",
+        "DATABASE_URL",
+        "FAL_KEY",
+        "GOOGLE_GENERATIVE_AI_API_KEY",
+        "INNGEST_CONCURRENCY_LIMIT",
+        "INNGEST_EVENT_KEY",
+        "INNGEST_SIGNING_KEY",
+        "NEON_HTTP_PROXY_URL",
+        "NEXT_PUBLIC_POSTHOG_HOST",
+        "NEXT_PUBLIC_POSTHOG_KEY",
+        "NEXT_PUBLIC_SENTRY_DSN",
+        "NODE_ENV",
+        "POLAR_ACCESS_TOKEN",
+        "POLAR_SUCCESS_URL",
+        "R2_ACCESS_KEY_ID",
+        "R2_ACCOUNT_ID",
+        "R2_PRIVATE_BUCKET",
+        "R2_PUBLIC_BASE_URL",
+        "R2_PUBLIC_BUCKET",
+        "R2_SECRET_ACCESS_KEY",
+        "SENTRY_DSN",
+        "TEST_DATABASE_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
+        "UPSTASH_REDIS_REST_URL",
+        "VERCEL",
+        "VERCEL_ENV",
+        "VERCEL_PROJECT_PRODUCTION_URL",
+        "VERCEL_URL",
+        "_VARLOCK_ENV_KEY"
+    ],
+    "globalDependencies": [".env*", "apps/*/.env*", "packages/*/.env*"]
 }

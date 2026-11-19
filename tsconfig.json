@@ -1,7 +1,7 @@
 {
-  "extends": "@cartoon/config/tsconfig.base.json",
-  "compilerOptions": {
-    "noEmit": true
-  },
-  "include": ["vitest.config.ts", "vitest.setup.ts", "vitest.globalSetup.ts"]
+    "extends": "@cartoon/config/tsconfig.base.json",
+    "compilerOptions": {
+        "noEmit": true
+    },
+    "include": ["vitest.config.ts", "vitest.setup.ts", "vitest.globalSetup.ts"]
 }

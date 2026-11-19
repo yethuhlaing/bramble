@@ -11,6 +11,6 @@ import { inngest, jobFunctions } from "../../../services";
  * functions, at our expense, against our database.
  */
 export const { GET, POST, PUT } = serve({
-  client: inngest,
-  functions: jobFunctions,
+    client: inngest,
+    functions: jobFunctions,
 });

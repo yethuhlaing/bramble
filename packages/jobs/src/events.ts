@@ -18,17 +18,17 @@ import { z } from "zod";
 const requestId = z.string().min(1);
 
 export const EVENTS = {
-  /**
-   * A trivial job used to demonstrate the progress channel end to end. Not a
-   * product event: product events arrive with the features that publish them.
-   */
-  "platform/progress.demo": eventType("platform/progress.demo", {
-    schema: z.object({
-      requestId,
-      jobId: z.string().min(1),
-      steps: z.number().int().min(1).max(20),
+    /**
+     * A trivial job used to demonstrate the progress channel end to end. Not a
+     * product event: product events arrive with the features that publish them.
+     */
+    "platform/progress.demo": eventType("platform/progress.demo", {
+        schema: z.object({
+            requestId,
+            jobId: z.string().min(1),
+            steps: z.number().int().min(1).max(20),
+        }),
     }),
-  }),
 } as const;
 
 export type EventRegistry = typeof EVENTS;
@@ -36,13 +36,13 @@ export type EventName = keyof EventRegistry;
 
 /** The full payload, including the request identifier. */
 export type EventPayload<Name extends EventName> = z.infer<
-  EventRegistry[Name]["schema"]
+    EventRegistry[Name]["schema"]
 >;
 
 /** What a caller supplies: the payload minus the envelope the package adds. */
 export type EventInput<Name extends EventName> = Omit<
-  EventPayload<Name>,
-  "requestId"
+    EventPayload<Name>,
+    "requestId"
 >;
 
 /**
@@ -51,14 +51,14 @@ export type EventInput<Name extends EventName> = Omit<
  */
 type RequestIdCarrier = { requestId: string };
 const assertEveryEventCarriesRequestId: {
-  [Name in EventName]: EventPayload<Name> extends RequestIdCarrier
-    ? true
-    : never;
+    [Name in EventName]: EventPayload<Name> extends RequestIdCarrier
+        ? true
+        : never;
 } = { "platform/progress.demo": true };
 void assertEveryEventCarriesRequestId;
 
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
 
 export function isEventName(value: string): value is EventName {
-  return Object.hasOwn(EVENTS, value);
+    return Object.hasOwn(EVENTS, value);
 }
