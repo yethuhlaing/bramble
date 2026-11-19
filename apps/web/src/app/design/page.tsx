@@ -22,12 +22,33 @@ import {
 } from "@cartoon/ui/components/brand/family-structures";
 import { Mascot } from "@cartoon/ui/components/brand/mascot";
 import {
+    ChoiceMark,
+    NoMark,
+    YesMark,
+} from "@cartoon/ui/components/brand/choice-marks";
+import { ScenarioCover } from "@cartoon/ui/components/brand/scenario-cover";
+import {
     COMFORT_ICONS,
     PET_ICONS,
     WorldIcon,
 } from "@cartoon/ui/components/brand/world-icons";
-import { Card, CardContent, CardHeader, CardTitle } from "@cartoon/ui/components/card";
+import {
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+} from "@cartoon/ui/components/card";
 import { Input } from "@cartoon/ui/components/input";
+
+/** Mirrors SCENARIO_CATEGORIES; the cover art is drawn per category (W5). */
+const SCENARIO_COVER_CATEGORIES = [
+    "family-changes",
+    "fears",
+    "body-and-health",
+    "behaviour",
+    "school-and-social",
+    "loss-and-grief",
+] as const;
 
 const swatches = [
     { name: "cream", varName: "--cream", className: "bg-cream" },
@@ -184,10 +205,7 @@ export default function DesignPage() {
                     <Button variant="secondary">Secondary</Button>
                     <Button variant="outline">Outline</Button>
                     <Button variant="destructive">Destructive</Button>
-                    <Input
-                        className="max-w-48"
-                        placeholder="Child's name..."
-                    />
+                    <Input className="max-w-48" placeholder="Child's name..." />
                 </div>
                 <Card className="max-w-sm">
                     <CardHeader>
@@ -231,6 +249,36 @@ export default function DesignPage() {
                             Nothing generating
                         </p>
                     </div>
+                </div>
+            </Section>
+
+            <Section title="Scenario covers (W5)">
+                <div className="grid gap-4 sm:grid-cols-3">
+                    {SCENARIO_COVER_CATEGORIES.map((category) => (
+                        <div key={category} className="space-y-1">
+                            <ScenarioCover
+                                category={category}
+                                className="w-full rounded-xl border"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                {category}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+            </Section>
+
+            <Section title="Intake answer marks (W5)">
+                <div className="flex flex-wrap items-center gap-3">
+                    {Array.from({ length: 8 }, (_, index) => (
+                        <ChoiceMark
+                            key={index}
+                            index={index}
+                            className="size-12"
+                        />
+                    ))}
+                    <YesMark className="size-12" />
+                    <NoMark className="size-12" />
                 </div>
             </Section>
 

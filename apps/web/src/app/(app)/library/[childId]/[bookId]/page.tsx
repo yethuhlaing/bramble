@@ -1,11 +1,7 @@
 import Link from "next/link";
 
-// ─── INTEGRATION POINT FOR W5'S READER (1 of 2: the import) ──────────────────
-// Replace this import with W5's reusable page-turn reader and delete
-// apps/web/src/components/library/book-reader-slot.tsx. W6 builds no reader.
-import BookReaderSlot from "@/components/library/book-reader-slot";
-// ─────────────────────────────────────────────────────────────────────────────
 import RecordReread from "@/components/library/record-reread";
+import { PictureBookReader } from "@/components/reader/picture-book-reader";
 import { loadWebEdition } from "@/server/edition";
 
 export const metadata = {
@@ -19,7 +15,9 @@ export const metadata = {
  *
  * Two things happen here and nothing else: the Web Edition (S11) is read, and
  * the open is counted as a re-read (S13, from the browser — see
- * `RecordReread`). The reading itself belongs to W5's reader.
+ * `RecordReread`). The reading itself is W5's `PictureBookReader`, the one
+ * page-turn reader — a Book reads exactly as the Preview did, because it is
+ * the same component on the same payload shape.
  */
 export default async function ReadBookPage({
     params,
@@ -29,30 +27,49 @@ export default async function ReadBookPage({
     const { childId, bookId } = await params;
     const edition = await loadWebEdition(childId, bookId);
 
-    return (
-        <main className="min-h-svh bg-cream">
-            <div className="mx-auto w-full max-w-5xl px-5 py-8 md:px-10">
-                <Link
-                    href={`/library/${childId}`}
-                    className="font-display text-lg text-primary underline underline-offset-4"
-                >
-                    Back to the shelf
-                </Link>
-
-                <div className="mt-8">
-                    {edition ? (
-                        <>
-                            <RecordReread childId={childId} bookId={bookId} />
-                            {/* ─── INTEGRATION POINT FOR W5'S READER (2 of 2:
-                                the render site). Same `edition` payload. ─── */}
-                            <BookReaderSlot edition={edition} />
-                        </>
-                    ) : (
+    if (!edition) {
+        return (
+            <main className="min-h-svh bg-cream">
+                <div className="mx-auto w-full max-w-5xl px-5 py-8 md:px-10">
+                    <BackToShelf childId={childId} />
+                    <div className="mt-8">
                         <NotReadableYet />
-                    )}
+                    </div>
                 </div>
+            </main>
+        );
+    }
+
+    return (
+        <main className="relative min-h-svh bg-cream">
+            <RecordReread childId={childId} bookId={bookId} />
+            {/*
+                The reader is full-bleed by design (the art IS the page), so
+                the way back floats over it rather than sitting in a header
+                band above it.
+            */}
+            <div className="absolute top-4 left-4 z-20">
+                <BackToShelf childId={childId} />
             </div>
+            <PictureBookReader
+                title={edition.title}
+                coverUrl={edition.coverUrl}
+                dedication={edition.dedication}
+                pages={edition.pages}
+                watermark={edition.watermark}
+            />
         </main>
+    );
+}
+
+function BackToShelf({ childId }: { childId: string }) {
+    return (
+        <Link
+            href={`/library/${childId}`}
+            className="rounded-full border-2 border-ink bg-paper/90 px-4 py-2 font-display text-sm text-ink shadow-[0_3px_0_0_var(--ink)]"
+        >
+            Back to the shelf
+        </Link>
     );
 }
 
