@@ -139,6 +139,7 @@ export const storyRouter = router({
                         name: profile.name,
                         pronouns: profile.pronouns,
                         ageBand: profile.ageBand,
+                        readingLevel: profile.readingLevel,
                         familyStructure: profile.familyStructure,
                         worldDetails: profile.worldDetails,
                     } as EngineProfile,

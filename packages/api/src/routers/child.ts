@@ -6,7 +6,7 @@ import {
     type ChildSensitivities,
     type ChildWorldDetails,
 } from "@cartoon/db/schema/child";
-import { ageBandSchema } from "@cartoon/story";
+import { ageBandSchema, READING_LEVELS } from "@cartoon/story";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -33,13 +33,11 @@ import { purgeChildStorage } from "../purge";
  */
 export { AGE_BANDS, ageBandSchema } from "@cartoon/story";
 
-/** ADR 0003: Reading Level is a generation parameter, independent of age. */
-export const READING_LEVELS = [
-    "pre_reader",
-    "early_reader",
-    "developing_reader",
-    "independent_reader",
-] as const;
+/**
+ * ADR 0003: Reading Level is a generation parameter, independent of age.
+ * Canonical in @cartoon/story (S5), like AGE_BANDS; re-exported here.
+ */
+export { READING_LEVELS, readingLevelSchema } from "@cartoon/story";
 
 /** Drives the Supporting Cast. Never assumes a mother and a father. */
 export const FAMILY_STRUCTURES = [

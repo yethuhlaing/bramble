@@ -1,4 +1,5 @@
 import type { IntakeAnswers } from "./intake";
+import { readingLevelGuidance, type ReadingLevel } from "./reading-level";
 import type { AgeBand, Beat, Skeleton, Variant } from "./skeleton";
 
 /**
@@ -26,6 +27,8 @@ export type EngineProfile = {
     name: string;
     pronouns: string;
     ageBand: AgeBand;
+    /** ADR 0003: independent of ageBand; steers only vocabulary and sentence length. */
+    readingLevel: ReadingLevel;
     familyStructure: string;
     worldDetails: {
         siblings?: { name: string; age: number }[];
@@ -118,7 +121,8 @@ export function deriveVariables(
     }
 
     for (const [key, value] of Object.entries(intake)) {
-        variables[key] = typeof value === "boolean" ? (value ? "yes" : "no") : value;
+        variables[key] =
+            typeof value === "boolean" ? (value ? "yes" : "no") : value;
     }
 
     return variables;
@@ -178,6 +182,7 @@ function buildPrompt(
     template: string,
     slots: PageSlot[],
     variables: Record<string, string>,
+    readingLevel: ReadingLevel,
 ): string {
     const variableLines = Object.entries(variables)
         .map(([name, value]) => `- ${name}: ${value}`)
@@ -194,6 +199,8 @@ function buildPrompt(
         `About this story:\n${variableLines}`,
         "",
         `Slots to fill:\n${slotLines}`,
+        "",
+        readingLevelGuidance(readingLevel),
     ].join("\n");
 }
 
@@ -239,7 +246,12 @@ export function buildPagePlan(
             pageNumber: index + 1,
             beatId: beat.id,
             variantId: variant.id,
-            prompt: buildPrompt(template, slots, variables),
+            prompt: buildPrompt(
+                template,
+                slots,
+                variables,
+                profile.readingLevel,
+            ),
             template,
             slots,
             variables,
