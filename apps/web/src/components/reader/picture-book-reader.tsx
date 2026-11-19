@@ -144,7 +144,7 @@ export function PictureBookReader({
             onKeyDown={onKeyDown}
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
-            className={`relative flex min-h-svh w-full touch-pan-y flex-col bg-cream outline-hidden focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-inset ${className ?? ""}`}
+            className={`relative flex min-h-svh w-full touch-pan-y flex-col bg-cream outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${className ?? ""}`}
         >
             <span id={labelId} className="sr-only">
                 {title ?? "Untitled story"}
@@ -184,7 +184,7 @@ export function PictureBookReader({
             {watermark ? (
                 <span
                     aria-hidden
-                    className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full border-2 border-ink/20 px-4 py-1 font-display text-xs tracking-widest text-ink/30 uppercase"
+                    className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full border-2 border-ink/20 px-4 py-1 font-semibold text-xs tracking-widest text-ink/30 uppercase"
                 >
                     Free preview
                 </span>
@@ -298,7 +298,7 @@ function Art({
             <div
                 className={`${className ?? ""} flex items-center justify-center bg-secondary`}
             >
-                <span className="font-display text-sm text-muted-foreground">
+                <span className="font-semibold text-sm text-muted-foreground">
                     {fallback === "cover"
                         ? "The cover is still being drawn"
                         : "This picture is still being drawn"}
@@ -395,7 +395,7 @@ function Turner({
  */
 const EDGE =
     "group absolute inset-y-0 z-10 flex w-16 items-end justify-center pb-16 " +
-    "outline-hidden transition duration-base ease-gentle focus-visible:ring-4 " +
+    "outline-hidden transition duration-base ease-gentle focus-visible:ring-2 " +
     "focus-visible:ring-ring focus-visible:ring-inset sm:w-20 sm:items-center sm:pb-0";
 
 function Chevron({ direction }: { direction: "left" | "right" }) {

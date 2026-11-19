@@ -183,10 +183,20 @@ before a Child sees anything.
 ### The product surface
 
 **Home**:
-The signed-in Guardian's main screen: one illustrated scene where each Child
-appears as a character card, the Library as a bookshelf, and starting a Story
-as opening a book. The scene is the navigation.
+The signed-in Guardian's main screen: a page of the sketchbook with one
+obvious thing to do — make a new story — plus the Children the stories are
+about and the shelf of Books made so far. It used to be an illustrated room
+whose furniture was the navigation; that read as a product for the child,
+and the person signing in is the parent. The drawing stayed, the room went.
 _Avoid_: dashboard, app home, portal
+
+**The hand**:
+Bramble's design language. Ink on paper rather than flat pastel cartoon: one
+stroke weight, one marker colour, hard ink shadows instead of blurs, pencil
+marginalia, and icons drawn in-house rather than taken from an icon set.
+Night is the default page and the switch turns it over. Defined in
+`packages/ui/src/styles/globals.css` and shown at `/design`.
+_Avoid_: theme, skin, style guide
 
 **Waitlist**:
 The pre-launch list of adults who left an email on the landing page. A

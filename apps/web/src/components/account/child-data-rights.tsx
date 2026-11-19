@@ -81,7 +81,7 @@ function ChildRow({ child }: { child: ChildDataSummary }) {
     const matches = typed.trim().toLowerCase() === child.name.toLowerCase();
 
     return (
-        <div className="rounded-3xl border-2 border-ink bg-paper p-5 shadow-[0_6px_0_0_var(--ink)]">
+        <div className="rounded-xl border-2 border-ink bg-paper p-5 shadow-[0_6px_0_0_var(--ink)]">
             <h3 className="text-xl">{child.name}</h3>
             <p className="mt-1 text-muted-foreground">
                 We hold {child.name}&rsquo;s profile — the traits, world details

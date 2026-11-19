@@ -5,67 +5,144 @@
 @source "../**/*.{ts,tsx}";
 
 /*
- * Warm pastel storybook design language (W1). Light mode only.
+ * Bramble's design language: a sketchbook, not a storybook.
  *
- * Brand palette tokens (use these, never raw hex):
- *   --cream, --paper, --ink, --ink-soft,
- *   --coral / --coral-soft, --sage / --sage-soft, --sky / --sky-soft
- * Semantic tokens (shadcn names) map onto the palette below.
- * Motion tokens: --motion-duration-{fast,base,slow}, --ease-gentle, --ease-bounce.
- * Fonts: apps load "Baloo 2" (display) and Nunito (body) via next/font and set
- * --font-baloo / --font-nunito on <body>; the @theme below picks them up.
+ * The reader of this website is a *parent*. The stories inside are for their
+ * child, but the surface they log into should feel like a grown-up's notebook
+ * — ink on paper, ruled lines, a pencil note in the margin — not a nursery.
+ * So: no flat pastel cartoons, no illustrated playroom. Every line is drawn
+ * by hand, every edge is a little wrong on purpose, and colour is rationed to
+ * one marker.
+ *
+ * Dark is the default. `.light` is the other page of the same notebook: the
+ * ink and the paper swap, nothing else changes. Both are declared here so a
+ * component never has to ask which one it is in.
+ *
+ * Palette tokens (use these, never raw hex):
+ *   --cream   the page            --paper    a card laid on the page
+ *   --ink     every line and word --ink-soft a lighter pass of the same pen
+ *   --rule    a ruled/dashed line on the page
+ *   --coral   the one marker (orange). --coral-soft is its wash.
+ *   --sage / --sky  two muted coloured pencils, for drawings only.
+ *
+ * Fonts: apps load Archivo Black (display, the stamped wordmark), Inter
+ * (body) and Caveat (--font-hand, marginalia) via next/font, and set
+ * --font-archivo / --font-inter / --font-caveat on <body>.
+ *
+ * Hand-drawn feel comes from three places, in this order:
+ *   1. these tokens,
+ *   2. the `.sketch-*` component classes at the bottom of this file,
+ *   3. the `#ink-rough` SVG filter from <InkDefs />, via `.ink-rough`.
  */
 
-:root {
-    /* brand palette */
-    --cream: oklch(0.975 0.016 85);
-    --paper: oklch(0.99 0.008 90);
-    --ink: oklch(0.31 0.028 55);
-    --ink-soft: oklch(0.5 0.025 55);
-    --coral: oklch(0.72 0.115 35);
-    --coral-soft: oklch(0.92 0.045 40);
-    --sage: oklch(0.7 0.075 145);
-    --sage-soft: oklch(0.92 0.04 145);
-    --sky: oklch(0.72 0.085 230);
-    --sky-soft: oklch(0.93 0.035 230);
+@custom-variant dark (&:where(.dark, .dark *));
 
-    /* semantic tokens */
+:root,
+.dark {
+    color-scheme: dark;
+
+    /* The page, at night: warm charcoal, never a blue-black. */
+    --cream: oklch(0.175 0.009 75);
+    --paper: oklch(0.225 0.011 75);
+    --ink: oklch(0.94 0.012 85);
+    --ink-soft: oklch(0.72 0.013 80);
+    --rule: oklch(0.38 0.012 75);
+
+    /* The marker. Brighter at night so it still reads as wet ink. */
+    --coral: oklch(0.73 0.165 48);
+    --coral-soft: oklch(0.38 0.07 48);
+    --sage: oklch(0.68 0.055 150);
+    --sage-soft: oklch(0.34 0.03 150);
+    --sky: oklch(0.7 0.06 235);
+    --sky-soft: oklch(0.34 0.035 235);
+
+    /* semantic tokens — shadcn names mapped onto the page above */
     --background: var(--cream);
     --foreground: var(--ink);
     --card: var(--paper);
     --card-foreground: var(--ink);
     --popover: var(--paper);
     --popover-foreground: var(--ink);
-    --primary: var(--coral);
-    --primary-foreground: oklch(0.99 0.008 90);
-    --secondary: var(--sage-soft);
+    /* The primary action is an ink stamp: solid ink, paper lettering, a
+       marker-coloured shadow under it. Not a coloured pill. */
+    --primary: var(--ink);
+    --primary-foreground: var(--cream);
+    --secondary: oklch(0.26 0.012 75);
     --secondary-foreground: var(--ink);
-    --muted: oklch(0.945 0.018 85);
+    --muted: oklch(0.24 0.011 75);
     --muted-foreground: var(--ink-soft);
-    --accent: var(--sky-soft);
+    --accent: oklch(0.29 0.013 75);
     --accent-foreground: var(--ink);
-    --destructive: oklch(0.58 0.18 28);
-    --border: oklch(0.87 0.03 70);
-    --input: oklch(0.87 0.03 70);
+    --destructive: oklch(0.65 0.19 27);
+    --border: var(--rule);
+    --input: var(--rule);
     --ring: var(--coral);
     --chart-1: var(--coral);
     --chart-2: var(--sage);
     --chart-3: var(--sky);
-    --chart-4: oklch(0.8 0.08 85);
+    --chart-4: oklch(0.78 0.11 90);
     --chart-5: oklch(0.65 0.09 310);
-    --radius: 1rem;
+    --radius: 0.875rem;
     --sidebar: var(--paper);
     --sidebar-foreground: var(--ink);
-    --sidebar-primary: var(--coral);
-    --sidebar-primary-foreground: oklch(0.99 0.008 90);
-    --sidebar-accent: var(--sky-soft);
+    --sidebar-primary: var(--ink);
+    --sidebar-primary-foreground: var(--cream);
+    --sidebar-accent: oklch(0.29 0.013 75);
     --sidebar-accent-foreground: var(--ink);
-    --sidebar-border: oklch(0.87 0.03 70);
+    --sidebar-border: var(--rule);
     --sidebar-ring: var(--coral);
+}
 
+.light {
+    color-scheme: light;
+
+    /* The page, by day: sketchbook stock, slightly yellowed. */
+    --cream: oklch(0.972 0.012 85);
+    --paper: oklch(0.995 0.005 90);
+    --ink: oklch(0.21 0.014 60);
+    --ink-soft: oklch(0.47 0.015 60);
+    --rule: oklch(0.82 0.016 75);
+
+    --coral: oklch(0.62 0.19 40);
+    --coral-soft: oklch(0.91 0.055 45);
+    --sage: oklch(0.58 0.065 150);
+    --sage-soft: oklch(0.91 0.035 150);
+    --sky: oklch(0.56 0.07 240);
+    --sky-soft: oklch(0.91 0.03 240);
+
+    --background: var(--cream);
+    --foreground: var(--ink);
+    --card: var(--paper);
+    --card-foreground: var(--ink);
+    --popover: var(--paper);
+    --popover-foreground: var(--ink);
+    --primary: var(--ink);
+    --primary-foreground: var(--paper);
+    --secondary: oklch(0.945 0.013 85);
+    --secondary-foreground: var(--ink);
+    --muted: oklch(0.945 0.013 85);
+    --muted-foreground: var(--ink-soft);
+    --accent: oklch(0.93 0.015 85);
+    --accent-foreground: var(--ink);
+    --destructive: oklch(0.55 0.2 27);
+    --border: var(--rule);
+    --input: var(--rule);
+    --ring: var(--coral);
+    --sidebar: var(--paper);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--ink);
+    --sidebar-primary-foreground: var(--paper);
+    --sidebar-accent: oklch(0.93 0.015 85);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--rule);
+    --sidebar-ring: var(--coral);
+}
+
+:root {
     /* trait palette (W4) — the colours a Child's character is drawn from.
        ADR 0005: a likeness is declared, never photographed, so these are the
-       only source of skin, hair and eye colour in the preview. */
+       only source of skin, hair and eye colour in the preview. They are a
+       record of a real child and do not flip with the theme. */
     --skin-porcelain: oklch(0.93 0.025 60);
     --skin-light: oklch(0.87 0.045 62);
     --skin-olive: oklch(0.78 0.055 72);
@@ -92,19 +169,28 @@
     --motion-duration-slow: 480ms;
     --motion-ease-gentle: cubic-bezier(0.25, 0.8, 0.35, 1);
     --motion-ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    /* the drawn line: one stroke weight for the whole product */
+    --stroke: 2px;
 }
 
 @theme inline {
-    --font-sans: var(--font-nunito, Nunito), ui-rounded, system-ui, sans-serif;
+    --font-sans: var(--font-inter, Inter), ui-sans-serif, system-ui, sans-serif;
     --font-display:
-        var(--font-baloo, "Baloo 2"), var(--font-nunito, Nunito), ui-rounded,
-        system-ui, sans-serif;
+        var(--font-archivo, "Archivo Black"), var(--font-inter, Inter),
+        ui-sans-serif, system-ui, sans-serif;
+    --font-hand: var(--font-caveat, Caveat), "Segoe Script", cursive;
+    --font-serif:
+        "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+        Georgia, serif;
     --color-cream: var(--cream);
     --color-paper: var(--paper);
     --color-ink: var(--ink);
     --color-ink-soft: var(--ink-soft);
+    --color-rule: var(--rule);
     --color-coral: var(--coral);
     --color-coral-soft: var(--coral-soft);
+    --color-marker: var(--coral);
     --color-sage: var(--sage);
     --color-sage-soft: var(--sage-soft);
     --color-sky: var(--sky);
@@ -140,14 +226,14 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-xs: calc(var(--radius) - 12px);
-    --radius-sm: calc(var(--radius) - 8px);
-    --radius-md: calc(var(--radius) - 4px);
+    --radius-xs: calc(var(--radius) - 10px);
+    --radius-sm: calc(var(--radius) - 6px);
+    --radius-md: calc(var(--radius) - 3px);
     --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) + 8px);
-    --radius-2xl: calc(var(--radius) + 16px);
-    --radius-3xl: calc(var(--radius) + 24px);
-    --radius-4xl: calc(var(--radius) + 32px);
+    --radius-xl: calc(var(--radius) + 6px);
+    --radius-2xl: calc(var(--radius) + 12px);
+    --radius-3xl: calc(var(--radius) + 20px);
+    --radius-4xl: calc(var(--radius) + 28px);
     --ease-gentle: var(--motion-ease-gentle);
     --ease-bounce: var(--motion-ease-bounce);
     --duration-fast: var(--motion-duration-fast);
@@ -160,7 +246,22 @@
         @apply border-border outline-ring/50;
     }
     body {
-        @apply font-sans bg-background text-foreground;
+        @apply bg-background text-foreground font-sans;
+        /* The paper's tooth: a faint speckle so a flat fill never looks like
+           a screen. Drawn in CSS so it costs no request and no DOM. */
+        background-image:
+            radial-gradient(
+                color-mix(in oklab, var(--ink) 7%, transparent) 0.6px,
+                transparent 0.6px
+            ),
+            radial-gradient(
+                color-mix(in oklab, var(--ink) 5%, transparent) 0.6px,
+                transparent 0.6px
+            );
+        background-position:
+            0 0,
+            11px 7px;
+        background-size: 22px 22px;
     }
     html {
         @apply font-sans;
@@ -169,6 +270,119 @@
     h2,
     h3,
     h4 {
-        @apply font-display;
+        @apply font-display tracking-tight;
+    }
+}
+
+@layer components {
+    /* ------------------------------------------------------------- the pen */
+
+    /* Everything drawn shares one weight and one colour, so a card, a button
+       and a fox are visibly the same hand. */
+    .sketch-line {
+        border: var(--stroke) solid var(--ink);
+    }
+
+    /* A card is paper laid on the page: ink outline, a flat drop of ink for
+       a shadow (never a blur — blur is a screen effect, not a pen one). */
+    .sketch-panel {
+        @apply bg-card text-card-foreground rounded-lg;
+        border: var(--stroke) solid var(--ink);
+        box-shadow: 4px 4px 0 0 var(--ink);
+    }
+
+    /* Pinned slightly askew, the way a photo ends up on a fridge. Pairs
+       alternate direction so a row of them never looks printed. */
+    .sketch-pinned {
+        rotate: -1.1deg;
+    }
+    .sketch-pinned:nth-child(even) {
+        rotate: 1.4deg;
+    }
+
+    /* A ruled line across the page. Dashes, not a solid border: a straight
+       solid line is the one thing a hand cannot draw. */
+    .sketch-rule {
+        border: 0;
+        border-top: 1.5px dashed var(--rule);
+    }
+
+    /* -------------------------------------------------------- the buttons */
+
+    .sketch-btn {
+        @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold;
+        border: var(--stroke) solid var(--ink);
+        box-shadow: 0 3px 0 0 var(--ink);
+        transition:
+            translate var(--motion-duration-fast) var(--motion-ease-bounce),
+            box-shadow var(--motion-duration-fast) var(--motion-ease-bounce);
+    }
+    .sketch-btn:hover {
+        translate: 0 -2px;
+        box-shadow: 0 5px 0 0 var(--ink);
+    }
+    .sketch-btn:active {
+        translate: 0 2px;
+        box-shadow: 0 1px 0 0 var(--ink);
+    }
+
+    /* The one stamped action on a screen: solid ink, paper lettering, and the
+       marker showing underneath it. */
+    .sketch-btn-solid {
+        @apply bg-primary text-primary-foreground;
+        box-shadow: 0 3px 0 0 var(--coral);
+    }
+    .sketch-btn-solid:hover {
+        box-shadow: 0 5px 0 0 var(--coral);
+    }
+    .sketch-btn-solid:active {
+        box-shadow: 0 1px 0 0 var(--coral);
+    }
+
+    /* -------------------------------------------------------- the margins */
+
+    /* Marginalia: a note in pencil beside the thing it is about. */
+    .hand {
+        font-family: var(--font-hand);
+        @apply text-muted-foreground text-lg leading-tight;
+    }
+
+    /* A word underlined the way you underline a word: one scratch, not a
+       border-bottom. */
+    .scratch-underline {
+        background-image: linear-gradient(to right, var(--coral), var(--coral));
+        background-repeat: no-repeat;
+        background-position: 0 92%;
+        background-size: 100% 0.18em;
+        padding-bottom: 0.08em;
+    }
+
+    /* Highlighter, for one phrase per page at most. */
+    .marker-highlight {
+        background-image: linear-gradient(
+            to right,
+            color-mix(in oklab, var(--coral) 28%, transparent),
+            color-mix(in oklab, var(--coral) 28%, transparent)
+        );
+        background-repeat: no-repeat;
+        background-position: 0 55%;
+        background-size: 100% 0.75em;
+    }
+
+    /* ---------------------------------------------------------- the paper */
+
+    /* The wobble that makes a line look drawn rather than rendered. Needs
+       <InkDefs /> somewhere in the tree — without it the filter is a no-op
+       and the art simply renders clean, which is a fine fallback. */
+    .ink-rough {
+        filter: url(#ink-rough);
+    }
+    .ink-rough-soft {
+        filter: url(#ink-rough-soft);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ink-boil {
+            animation: none !important;
+        }
     }
 }

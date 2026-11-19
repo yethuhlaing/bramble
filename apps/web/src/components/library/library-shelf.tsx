@@ -61,9 +61,7 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
                                         child={other}
                                         variant="chip"
                                         selected={other.id === child?.id}
-                                        href={
-                                            `/library/${other.id}` as Route
-                                        }
+                                        href={`/library/${other.id}` as Route}
                                         caption={bookCountLabel(
                                             bookCounts[other.id] ?? 0,
                                         )}
@@ -153,7 +151,7 @@ function BookOnShelf({
                     aria-hidden
                     className="absolute inset-y-0 left-0 w-3 border-r-2 border-ink bg-ink/10"
                 />
-                <span className="absolute inset-x-0 bottom-0 border-t-2 border-ink bg-paper/90 px-2 py-1.5 pl-4 text-center font-display text-sm leading-tight text-ink">
+                <span className="absolute inset-x-0 bottom-0 border-t-2 border-ink bg-paper/90 px-2 py-1.5 pl-4 text-center font-semibold text-sm leading-tight text-ink">
                     {title}
                 </span>
             </span>
@@ -184,7 +182,7 @@ function EmptyShelf({ childName }: { childName: string | null }) {
             </div>
             <Link
                 href={childName ? "/stories/new" : "/children/new"}
-                className={`${HOTSPOT} rounded-3xl border-2 border-ink bg-primary px-7 py-3.5 font-display text-xl text-primary-foreground shadow-[0_6px_0_0_var(--ink)] hover:-translate-y-1 active:translate-y-0`}
+                className={`${HOTSPOT} rounded-full border-2 border-ink bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground shadow-[0_6px_0_0_var(--coral)] hover:-translate-y-1 active:translate-y-0`}
             >
                 {childName ? "Make the first story" : "Make the first profile"}
             </Link>

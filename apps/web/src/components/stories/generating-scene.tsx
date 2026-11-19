@@ -136,7 +136,7 @@ function Thread({ ratio, label }: { ratio: number; label?: string }) {
                     style={{ width: `${percent}%` }}
                 />
             </div>
-            <p className="mt-2 font-display text-sm text-muted-foreground">
+            <p className="mt-2 font-semibold text-sm text-muted-foreground">
                 {percent}% drawn
             </p>
         </div>
@@ -144,7 +144,7 @@ function Thread({ ratio, label }: { ratio: number; label?: string }) {
 }
 
 const PRIMARY =
-    "relative inline-flex items-center justify-center rounded-3xl border-2 " +
-    "border-ink bg-primary px-7 py-3.5 font-display text-xl text-primary-foreground " +
+    "relative inline-flex items-center justify-center rounded-xl border-2 " +
+    "border-ink bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground " +
     "shadow-[0_6px_0_0_var(--ink)] transition duration-base ease-gentle hover:-translate-y-1 " +
     "active:translate-y-0";

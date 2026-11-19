@@ -66,7 +66,7 @@ function BackToShelf({ childId }: { childId: string }) {
     return (
         <Link
             href={`/library/${childId}`}
-            className="rounded-full border-2 border-ink bg-paper/90 px-4 py-2 font-display text-sm text-ink shadow-[0_3px_0_0_var(--ink)]"
+            className="rounded-full border-2 border-ink bg-paper/90 px-4 py-2 font-semibold text-sm text-ink shadow-[0_3px_0_0_var(--ink)]"
         >
             Back to the shelf
         </Link>

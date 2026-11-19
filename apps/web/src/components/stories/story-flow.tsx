@@ -187,18 +187,18 @@ const SHELL =
     "relative mx-auto flex min-h-svh w-full max-w-3xl flex-col gap-8 px-5 pt-8 pb-32 sm:px-8";
 
 const TILE =
-    "group block w-full rounded-3xl border-2 border-ink bg-paper text-left " +
+    "group block w-full rounded-xl border-2 border-ink bg-paper text-left " +
     "shadow-[0_6px_0_0_var(--ink)] outline-hidden transition duration-base " +
     "ease-gentle hover:-translate-y-1 active:translate-y-0 active:shadow-[0_2px_0_0_var(--ink)] " +
-    "focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2 " +
+    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 " +
     "focus-visible:ring-offset-background";
 
 const PRIMARY =
-    "inline-flex items-center justify-center rounded-3xl border-2 border-ink " +
-    "bg-primary px-7 py-3.5 font-display text-xl text-primary-foreground " +
+    "inline-flex items-center justify-center rounded-xl border-2 border-ink " +
+    "bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground " +
     "shadow-[0_6px_0_0_var(--ink)] outline-hidden transition duration-base ease-gentle " +
     "hover:-translate-y-1 active:translate-y-0 disabled:pointer-events-none disabled:opacity-60 " +
-    "focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2";
+    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 /** The way back, bottom-left and thumb-reachable on a phone. */
 function BackLink({ onBack }: { onBack?: () => void }) {
@@ -339,7 +339,7 @@ function ScenarioStep({
                                         {item.blurb}
                                     </span>
                                     {item.sensitive ? (
-                                        <span className="mt-1 w-fit rounded-full bg-secondary px-3 py-0.5 text-xs font-display">
+                                        <span className="mt-1 w-fit rounded-full bg-secondary px-3 py-0.5 text-xs font-semibold">
                                             Gentle topic
                                         </span>
                                     ) : null}
@@ -461,7 +461,7 @@ function SafetyNotice({
     safety: NonNullable<ScenarioDetail["safety"]>;
 }) {
     return (
-        <aside className="rounded-3xl border-2 border-ink bg-secondary px-5 py-4">
+        <aside className="rounded-xl border-2 border-ink bg-secondary px-5 py-4">
             <p className="text-sm">{safety.medicalDisclaimer}</p>
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                 {safety.resources.map((resource) => (
@@ -471,12 +471,12 @@ function SafetyNotice({
                                 href={resource.url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-sm font-display underline underline-offset-4"
+                                className="text-sm font-semibold underline underline-offset-4"
                             >
                                 {resource.name}
                             </a>
                         ) : (
-                            <span className="text-sm font-display">
+                            <span className="text-sm font-semibold">
                                 {resource.name}
                                 {resource.phone ? ` — ${resource.phone}` : ""}
                             </span>
@@ -575,7 +575,7 @@ function AnswerField({
                 enterKeyHint={last ? "go" : "next"}
                 onChange={(event) => setTyped(event.target.value)}
                 aria-label={question.label}
-                className="w-full rounded-3xl border-2 border-ink bg-paper px-5 py-4 font-display text-xl outline-hidden focus-visible:ring-4 focus-visible:ring-ring"
+                className="w-full rounded-xl border-2 border-ink bg-paper px-5 py-4 font-display text-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             />
             <button
                 type="submit"

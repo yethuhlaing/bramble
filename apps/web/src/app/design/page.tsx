@@ -4,13 +4,6 @@ import {
     EmptyGeneratingScene,
     EmptyLibraryScene,
 } from "@bramble/ui/components/brand/empty-states";
-import { HeroScene } from "@bramble/ui/components/brand/hero-scene";
-import {
-    HomeBackdrop,
-    HomeDoor,
-    HomeOpenBook,
-    HomeShelf,
-} from "@bramble/ui/components/brand/home-scene";
 import {
     CharacterPortrait,
     PORTRAIT_TONES,
@@ -39,6 +32,22 @@ import {
     CardTitle,
 } from "@bramble/ui/components/card";
 import { Input } from "@bramble/ui/components/input";
+import {
+    ArrowMark,
+    BookMark,
+    DoorMark,
+    MoonMark,
+    PlusMark,
+    RingMark,
+    ShelfMark,
+    SparkMark,
+    Squiggle,
+    StarMark,
+    SunMark,
+    TickMark,
+} from "@bramble/ui/components/sketch/doodles";
+
+import { ThemeToggle } from "@/components/theme-toggle";
 
 /** Mirrors SCENARIO_CATEGORIES; the cover art is drawn per category (W5). */
 const SCENARIO_COVER_CATEGORIES = [
@@ -112,10 +121,12 @@ export default function DesignPage() {
         <main className="mx-auto max-w-5xl space-y-12 overflow-y-auto p-8">
             <header className="space-y-2">
                 <h1 className="text-4xl">Design language</h1>
-                <p className="text-muted-foreground">
-                    Warm pastel storybook: cream paper, ink outlines, coral /
-                    sage / sky. Light mode only. Everything below uses tokens,
-                    no raw hex.
+                <p className="text-muted-foreground max-w-2xl">
+                    A sketchbook, not a storybook. The reader of this website is
+                    a parent, so the surface is ink on paper: one stroke weight,
+                    one marker, pencil in the margins. Night is the default
+                    page; the switch turns it over. Everything below uses
+                    tokens, no raw hex.
                 </p>
             </header>
 
@@ -217,16 +228,99 @@ export default function DesignPage() {
                 </Card>
             </Section>
 
+            <Section title="The pen">
+                <p className="text-muted-foreground max-w-2xl text-sm">
+                    One stroke weight (<code>--stroke</code>), one ink colour,
+                    and a flat ink drop for a shadow — never a blur, because a
+                    blur is a screen effect and not a pen one.
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                    <button
+                        type="button"
+                        className="sketch-btn sketch-btn-solid gap-2"
+                    >
+                        <BookMark className="size-5" />
+                        Stamped action
+                    </button>
+                    <button type="button" className="sketch-btn gap-2">
+                        <ShelfMark className="size-5" />
+                        Drawn action
+                    </button>
+                    <ThemeToggle />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="sketch-panel p-5">
+                        <h3 className="text-xl">A panel</h3>
+                        <p className="hand">paper laid on the page</p>
+                    </div>
+                    <div className="sketch-panel sketch-pinned p-5">
+                        <h3 className="text-xl">Pinned</h3>
+                        <p className="hand">a little crooked, on purpose</p>
+                    </div>
+                    <div className="space-y-3 p-5">
+                        <p>
+                            A word{" "}
+                            <span className="scratch-underline">scratched</span>{" "}
+                            under, and one{" "}
+                            <span className="marker-highlight">
+                                run through
+                            </span>{" "}
+                            with the marker.
+                        </p>
+                        <hr className="sketch-rule" />
+                        <p className="hand">and a note in the margin</p>
+                    </div>
+                </div>
+                <div className="space-y-2">
+                    <Squiggle className="text-ink h-3 w-full" />
+                    <p className="text-muted-foreground text-xs">
+                        Squiggle — the rule a hand can actually draw
+                    </p>
+                </div>
+            </Section>
+
+            <Section title="The marks">
+                <p className="text-muted-foreground max-w-2xl text-sm">
+                    Every icon in the product is drawn here, on a 24-unit grid
+                    in <code>currentColor</code>. No icon-set glyphs: one Lucide
+                    arrow beside a hand-drawn card and the page stops being a
+                    drawing.
+                </p>
+                <div className="flex flex-wrap items-center gap-5">
+                    {(
+                        [
+                            ["book", BookMark],
+                            ["shelf", ShelfMark],
+                            ["door", DoorMark],
+                            ["plus", PlusMark],
+                            ["arrow", ArrowMark],
+                            ["tick", TickMark],
+                            ["star", StarMark],
+                            ["spark", SparkMark],
+                            ["moon", MoonMark],
+                            ["sun", SunMark],
+                        ] as const
+                    ).map(([name, Mark]) => (
+                        <div key={name} className="space-y-1 text-center">
+                            <Mark className="size-8" />
+                            <p className="text-muted-foreground text-xs">
+                                {name}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+                <div className="relative inline-block px-6 py-3">
+                    <span className="font-display text-2xl">ringed</span>
+                    <RingMark className="text-coral absolute inset-0 size-full" />
+                </div>
+            </Section>
+
             <Section title="Mascot — Pip the fox cub">
                 <div className="flex items-end gap-6">
                     <Mascot className="size-40" />
                     <Mascot className="size-24" />
                     <Mascot className="size-12" />
                 </div>
-            </Section>
-
-            <Section title="Landing hero scene">
-                <HeroScene className="w-full rounded-xl border" />
             </Section>
 
             <Section title="Empty states">
@@ -282,15 +376,6 @@ export default function DesignPage() {
                 </div>
             </Section>
 
-            <Section title="Home scene layers (for W3)">
-                <div className="space-y-4">
-                    <HomeBackdrop className="aspect-video w-full rounded-xl border" />
-                    <HomeShelf className="w-full rounded-xl border bg-paper" />
-                    <HomeOpenBook className="mx-auto w-full max-w-xl rounded-xl border bg-paper" />
-                    <HomeDoor className="mx-auto h-56 w-auto rounded-xl border bg-paper" />
-                </div>
-            </Section>
-
             <Section title="Character portraits (Home cards, W3/W4)">
                 <div className="flex flex-wrap gap-4">
                     {PORTRAIT_TONES.map((tone) => (
@@ -310,11 +395,63 @@ export default function DesignPage() {
             <Section title="Character preview traits (profile builder, W4)">
                 <div className="flex flex-wrap gap-4">
                     {[
-                        { label: "straight, long", props: { hairTexture: "straight" as const, hairLength: "long" as const, skinColour: "var(--skin-porcelain)", hairColour: "var(--hair-blonde)", eyeColour: "var(--eye-blue)" } },
-                        { label: "coily, short + glasses", props: { hairTexture: "coily" as const, hairLength: "short" as const, skinColour: "var(--skin-deep)", hairColour: "var(--hair-black)", eyeColour: "var(--eye-brown)", glasses: true } },
-                        { label: "curly, shoulder + freckles", props: { hairTexture: "curly" as const, hairLength: "shoulder" as const, skinColour: "var(--skin-tan)", hairColour: "var(--hair-auburn)", eyeColour: "var(--eye-green)", freckles: true } },
-                        { label: "wheelchair + hearing aid", props: { hairTexture: "wavy" as const, hairLength: "short" as const, skinColour: "var(--skin-olive)", hairColour: "var(--hair-brown)", eyeColour: "var(--eye-hazel)", wheelchair: true, hearingAid: true } },
-                        { label: "prosthetic + feeding tube", props: { hairTexture: "straight" as const, hairLength: "shoulder" as const, skinColour: "var(--skin-brown)", hairColour: "var(--hair-dark-brown)", eyeColour: "var(--eye-grey)", prosthetic: true, feedingTube: true, birthmark: true } },
+                        {
+                            label: "straight, long",
+                            props: {
+                                hairTexture: "straight" as const,
+                                hairLength: "long" as const,
+                                skinColour: "var(--skin-porcelain)",
+                                hairColour: "var(--hair-blonde)",
+                                eyeColour: "var(--eye-blue)",
+                            },
+                        },
+                        {
+                            label: "coily, short + glasses",
+                            props: {
+                                hairTexture: "coily" as const,
+                                hairLength: "short" as const,
+                                skinColour: "var(--skin-deep)",
+                                hairColour: "var(--hair-black)",
+                                eyeColour: "var(--eye-brown)",
+                                glasses: true,
+                            },
+                        },
+                        {
+                            label: "curly, shoulder + freckles",
+                            props: {
+                                hairTexture: "curly" as const,
+                                hairLength: "shoulder" as const,
+                                skinColour: "var(--skin-tan)",
+                                hairColour: "var(--hair-auburn)",
+                                eyeColour: "var(--eye-green)",
+                                freckles: true,
+                            },
+                        },
+                        {
+                            label: "wheelchair + hearing aid",
+                            props: {
+                                hairTexture: "wavy" as const,
+                                hairLength: "short" as const,
+                                skinColour: "var(--skin-olive)",
+                                hairColour: "var(--hair-brown)",
+                                eyeColour: "var(--eye-hazel)",
+                                wheelchair: true,
+                                hearingAid: true,
+                            },
+                        },
+                        {
+                            label: "prosthetic + feeding tube",
+                            props: {
+                                hairTexture: "straight" as const,
+                                hairLength: "shoulder" as const,
+                                skinColour: "var(--skin-brown)",
+                                hairColour: "var(--hair-dark-brown)",
+                                eyeColour: "var(--eye-grey)",
+                                prosthetic: true,
+                                feedingTube: true,
+                                birthmark: true,
+                            },
+                        },
                     ].map((sample) => (
                         <div key={sample.label} className="space-y-1">
                             <ChildCharacter

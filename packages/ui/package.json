@@ -8,6 +8,7 @@
         "./lib/*": "./src/lib/*.ts",
         "./components/*": "./src/components/*.tsx",
         "./components/brand/*": "./src/components/brand/*.tsx",
+        "./components/sketch/*": "./src/components/sketch/*.tsx",
         "./hooks/*": "./src/hooks/*.ts",
         "./postcss.config": "./postcss.config.mjs"
     },

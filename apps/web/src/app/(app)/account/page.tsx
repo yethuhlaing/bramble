@@ -33,7 +33,7 @@ export default async function AccountPage() {
         <main className="mx-auto w-full max-w-2xl px-5 py-10 md:px-8 md:py-16">
             <Link
                 href="/home"
-                className="font-display text-base text-primary underline underline-offset-4"
+                className="font-semibold text-base text-primary underline underline-offset-4"
             >
                 ← Back to your storybook room
             </Link>
@@ -109,7 +109,7 @@ function Section({
     children: React.ReactNode;
 }) {
     return (
-        <section className="space-y-4 rounded-3xl border-2 border-ink bg-paper px-5 py-6 shadow-[0_6px_0_0_var(--ink)] md:px-7 md:py-7">
+        <section className="space-y-4 rounded-xl border-2 border-ink bg-paper px-5 py-6 shadow-[0_6px_0_0_var(--ink)] md:px-7 md:py-7">
             <h2 className="text-2xl">{title}</h2>
             {children}
         </section>

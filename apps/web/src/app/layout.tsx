@@ -1,25 +1,38 @@
+import { InkDefs } from "@bramble/ui/components/sketch/ink-defs";
 import type { Metadata } from "next";
-import { Baloo_2, Nunito } from "next/font/google";
+import { Archivo_Black, Caveat, Inter } from "next/font/google";
 
 import "../index.css";
 import Providers from "@/components/providers";
 
-// Design language (W1): Baloo 2 is the rounded display face (headings),
-// Nunito the readable body face. globals.css maps them to --font-display
-// and --font-sans via these CSS variables.
-const baloo = Baloo_2({
-    variable: "--font-baloo",
+/*
+ * Three faces, three jobs — see the header of globals.css.
+ *   Archivo Black  the stamped wordmark and every heading
+ *   Inter          everything a parent actually has to read
+ *   Caveat         the pencil in the margin: captions, asides, counts
+ */
+const archivo = Archivo_Black({
+    variable: "--font-archivo",
+    weight: "400",
     subsets: ["latin"],
+    display: "swap",
 });
 
-const nunito = Nunito({
-    variable: "--font-nunito",
+const inter = Inter({
+    variable: "--font-inter",
     subsets: ["latin"],
+    display: "swap",
+});
+
+const caveat = Caveat({
+    variable: "--font-caveat",
+    subsets: ["latin"],
+    display: "swap",
 });
 
 export const metadata: Metadata = {
     title: "Bramble",
-    description: "Bramble",
+    description: "Stories drawn for one child, by the grown-up who knows them.",
 };
 
 export default function RootLayout({
@@ -28,14 +41,19 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en">
+        /* suppressHydrationWarning: next-themes writes the theme class onto
+           <html> before React hydrates, so the server's markup is expected
+           to differ by exactly that attribute. */
+        <html lang="en" suppressHydrationWarning>
             <body
-                className={`${baloo.variable} ${nunito.variable} antialiased`}
+                className={`${archivo.variable} ${inter.variable} ${caveat.variable} antialiased`}
             >
+                {/* The pen's filters. Painted once, used by every drawing. */}
+                <InkDefs />
                 {/*
-                 * No app chrome here. The Home scene is the navigation (W3),
-                 * and the landing page (W2) deliberately links to nothing —
-                 * a shared header would contradict both.
+                 * No app chrome here. Each surface draws its own top line —
+                 * the landing page and the signed-in app are different kinds
+                 * of page and a shared header would flatten both.
                  */}
                 <Providers>{children}</Providers>
             </body>

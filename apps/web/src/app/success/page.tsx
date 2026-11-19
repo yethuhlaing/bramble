@@ -16,7 +16,7 @@ export default function SuccessPage() {
             <div className="flex flex-col items-center gap-3 pt-2">
                 <Link
                     href="/home"
-                    className="rounded-3xl border-2 border-ink bg-primary px-7 py-3.5 font-display text-xl text-primary-foreground shadow-[0_6px_0_0_var(--ink)]"
+                    className="rounded-full border-2 border-ink bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground shadow-[0_6px_0_0_var(--coral)]"
                 >
                     Back to your storybook room
                 </Link>

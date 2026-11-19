@@ -140,10 +140,10 @@ export default function StoryPreview({
 /* -------------------------------------------------------- page affordances */
 
 const QUIET =
-    "rounded-full border-2 border-ink bg-paper px-4 py-2 font-display text-sm " +
+    "rounded-full border-2 border-ink bg-paper px-4 py-2 font-semibold text-sm " +
     "outline-hidden transition duration-base ease-gentle hover:bg-secondary " +
     "active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-50 " +
-    "focus-visible:ring-4 focus-visible:ring-ring";
+    "focus-visible:ring-2 focus-visible:ring-ring";
 
 function PageTools({
     page,
@@ -178,7 +178,7 @@ function PageTools({
                     maxLength={2000}
                     aria-label={`The words on page ${page.pageNumber}`}
                     onChange={(event) => setDraft(event.target.value)}
-                    className="w-full rounded-2xl border-2 border-ink bg-cream px-4 py-3 font-display text-lg outline-hidden focus-visible:ring-4 focus-visible:ring-ring"
+                    className="w-full rounded-2xl border-2 border-ink bg-cream px-4 py-3 font-display text-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <div className="flex gap-3">
                     <button
@@ -267,7 +267,7 @@ function FinaliseMoment({
                 type="button"
                 onClick={onFinalise}
                 disabled={busy || disabled}
-                className="inline-flex items-center justify-center rounded-3xl border-2 border-ink bg-primary px-8 py-4 font-display text-xl text-primary-foreground shadow-[0_6px_0_0_var(--ink)] outline-hidden transition duration-base ease-gentle hover:-translate-y-1 active:translate-y-0 disabled:pointer-events-none disabled:opacity-60 focus-visible:ring-4 focus-visible:ring-ring"
+                className="inline-flex items-center justify-center rounded-full border-2 border-ink bg-primary px-8 py-4 font-semibold text-base text-primary-foreground shadow-[0_6px_0_0_var(--coral)] outline-hidden transition duration-base ease-gentle hover:-translate-y-1 active:translate-y-0 disabled:pointer-events-none disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
             >
                 {busy ? "Binding it…" : "Finalise this Book"}
             </button>

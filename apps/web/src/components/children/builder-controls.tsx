@@ -11,9 +11,9 @@ import { useState } from "react";
  */
 
 const PICKABLE =
-    "group relative flex cursor-pointer flex-col items-center gap-2 rounded-3xl border-2 bg-paper p-3 text-center " +
+    "group relative flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 bg-paper p-3 text-center " +
     "transition duration-fast ease-gentle outline-hidden " +
-    "focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
+    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
     "hover:-translate-y-0.5 active:translate-y-0";
 
 function chosenClasses(chosen: boolean): string {
@@ -45,7 +45,9 @@ export function OptionCard({
             className={`${PICKABLE} ${chosenClasses(chosen)}`}
         >
             {children}
-            <span className="font-display text-base leading-tight">{label}</span>
+            <span className="font-semibold text-base leading-tight">
+                {label}
+            </span>
             {hint ? (
                 <span className="text-xs text-muted-foreground">{hint}</span>
             ) : null}
@@ -67,7 +69,7 @@ export function SwatchRow({
 }) {
     return (
         <div role="radiogroup" aria-label={legend}>
-            <p className="mb-2 font-display text-sm text-muted-foreground">
+            <p className="mb-2 font-semibold text-sm text-muted-foreground">
                 {legend}
             </p>
             <div className="flex flex-wrap gap-2.5">
@@ -84,7 +86,7 @@ export function SwatchRow({
                             onClick={() => onChange(option.value)}
                             className={
                                 "size-12 rounded-full border-2 outline-hidden transition duration-fast ease-gentle " +
-                                "focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
+                                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
                                 (chosen
                                     ? "border-ink shadow-[0_0_0_3px_var(--paper),0_0_0_6px_var(--ink)] scale-110"
                                     : "border-border hover:scale-105")
@@ -115,8 +117,8 @@ export function ToggleChip({
             aria-checked={on}
             onClick={onToggle}
             className={
-                "rounded-full border-2 px-4 py-2.5 font-display text-base transition duration-fast ease-gentle outline-hidden " +
-                "focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
+                "rounded-full border-2 px-4 py-2.5 font-semibold text-base transition duration-fast ease-gentle outline-hidden " +
+                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
                 (on
                     ? "border-ink bg-secondary shadow-[0_3px_0_0_var(--ink)]"
                     : "border-border bg-paper text-muted-foreground")
@@ -159,10 +161,7 @@ export function WordList({
 
     return (
         <div className="space-y-2">
-            <label
-                htmlFor={inputId}
-                className="block font-display text-base"
-            >
+            <label htmlFor={inputId} className="block font-semibold text-base">
                 {label}
             </label>
             {help ? (
@@ -179,7 +178,7 @@ export function WordList({
                                     onChange(values.filter((v) => v !== value))
                                 }
                                 aria-label={`Remove ${value}`}
-                                className="rounded-full border-2 border-ink bg-secondary px-3 py-1.5 text-sm outline-hidden focus-visible:ring-4 focus-visible:ring-ring"
+                                className="rounded-full border-2 border-ink bg-secondary px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                             >
                                 {value} <span aria-hidden>×</span>
                             </button>
@@ -200,12 +199,12 @@ export function WordList({
                             add(entry);
                         }
                     }}
-                    className="min-w-0 flex-1 rounded-2xl border-2 border-border bg-paper px-4 py-2.5 outline-hidden focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-ring"
+                    className="min-w-0 flex-1 rounded-2xl border-2 border-border bg-paper px-4 py-2.5 outline-hidden focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <button
                     type="button"
                     onClick={() => add(entry)}
-                    className="rounded-2xl border-2 border-ink bg-paper px-4 py-2.5 font-display outline-hidden focus-visible:ring-4 focus-visible:ring-ring"
+                    className="rounded-2xl border-2 border-ink bg-paper px-4 py-2.5 font-display outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     Add
                 </button>
@@ -220,7 +219,7 @@ export function WordList({
                                 key={suggestion}
                                 type="button"
                                 onClick={() => add(suggestion)}
-                                className="rounded-full border-2 border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground outline-hidden hover:border-ink hover:text-ink focus-visible:ring-4 focus-visible:ring-ring"
+                                className="rounded-full border-2 border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground outline-hidden hover:border-ink hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
                             >
                                 + {suggestion}
                             </button>
@@ -251,7 +250,7 @@ export function TextAnswer({
 
     return (
         <div className="space-y-2">
-            <label htmlFor={id} className="block font-display text-base">
+            <label htmlFor={id} className="block font-semibold text-base">
                 {label}
             </label>
             <input
@@ -261,7 +260,7 @@ export function TextAnswer({
                 /* One question per screen, so the answer box *is* the screen. */
                 autoFocus={autoFocus}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-2xl border-2 border-border bg-paper px-4 py-3 text-lg outline-hidden focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-ring"
+                className="w-full rounded-2xl border-2 border-border bg-paper px-4 py-3 text-lg outline-hidden focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ring"
             />
             {hint ? (
                 <p className="text-sm text-muted-foreground">{hint}</p>
