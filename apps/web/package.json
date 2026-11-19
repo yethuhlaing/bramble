@@ -18,6 +18,7 @@
         "@cartoon/db": "workspace:*",
         "@cartoon/jobs": "workspace:*",
         "@cartoon/storage": "workspace:*",
+        "@cartoon/story": "workspace:*",
         "@cartoon/ui": "workspace:*",
         "@polar-sh/better-auth": "catalog:",
         "@polar-sh/sdk": "catalog:",

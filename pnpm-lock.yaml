@@ -129,6 +129,9 @@ importers:
       '@cartoon/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@cartoon/story':
+        specifier: workspace:*
+        version: link:../../packages/story
       '@cartoon/ui':
         specifier: workspace:*
         version: link:../../packages/ui
