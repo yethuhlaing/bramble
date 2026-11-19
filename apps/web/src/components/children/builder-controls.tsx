@@ -258,7 +258,7 @@ export function TextAnswer({
                 id={id}
                 value={value}
                 placeholder={placeholder}
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- one question per screen; the answer box is the screen
+                /* One question per screen, so the answer box *is* the screen. */
                 autoFocus={autoFocus}
                 onChange={(event) => onChange(event.target.value)}
                 className="w-full rounded-2xl border-2 border-border bg-paper px-4 py-3 text-lg outline-hidden focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-ring"
