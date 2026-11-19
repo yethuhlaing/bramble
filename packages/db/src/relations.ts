@@ -8,4 +8,5 @@ export const relations = {
     ...schema.storyRelations,
     ...schema.childRelations,
     ...schema.characterSheetRelations,
+    ...schema.generationRelations,
 };

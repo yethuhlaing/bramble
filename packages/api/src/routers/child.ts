@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
 import { childProcedure } from "../procedures/child";
+import { purgeChildStorage } from "../purge";
 
 /**
  * The Child's Profile, as a Guardian builds it once and never again.
@@ -272,8 +273,15 @@ export const childRouter = router({
         return rows.map((row) => toChildView(row.child, row.version));
     }),
 
-    /** Deletion is per Child (ADR 0001); cascades take everything under it. */
+    /**
+     * One action, full purge (ADR 0001, S15): stored objects go first, by
+     * prefix delete per entity type; then the `child` row, whose FK cascades
+     * remove the Guardianships, every Profile Version and everything a later
+     * ticket hangs off the Child. Storage first, so a failure never leaves
+     * orphaned objects with no row pointing at them being re-deletable.
+     */
     delete: childProcedure.mutation(async ({ ctx }) => {
+        await purgeChildStorage(ctx.storage, ctx.child.id);
         await ctx.db.delete(child).where(eq(child.id, ctx.child.id));
         return { deleted: true as const };
     }),
