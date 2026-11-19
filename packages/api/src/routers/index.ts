@@ -1,4 +1,5 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
+import { childRouter } from "./child";
 import { platformRouter } from "./platform";
 
 export const appRouter = router({
@@ -12,5 +13,6 @@ export const appRouter = router({
         };
     }),
     platform: platformRouter,
+    child: childRouter,
 });
 export type AppRouter = typeof appRouter;

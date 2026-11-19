@@ -1,0 +1,784 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f9b14822-bb32-4baf-96a4-12e08e065f59",
+  "prevIds": [
+    "0be5943a-ab56-426c-8968-d2f29a8826be"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "child"
+      ],
+      "writes": [
+        "s|tbl|public.child",
+        "n|tbl|public.child",
+        "e|tbl|public.child",
+        "n|rel|public.child",
+        "n|type|public.child",
+        "n|rel|public.child_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "guardianship"
+      ],
+      "writes": [
+        "s|tbl|public.guardianship",
+        "n|tbl|public.guardianship",
+        "e|tbl|public.guardianship",
+        "n|rel|public.guardianship",
+        "n|type|public.guardianship",
+        "n|rel|public.guardianship_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "profile_version"
+      ],
+      "writes": [
+        "s|tbl|public.profile_version",
+        "n|tbl|public.profile_version",
+        "e|tbl|public.profile_version",
+        "n|rel|public.profile_version",
+        "n|type|public.profile_version",
+        "n|rel|public.profile_version_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "guardianship",
+        "guardianship_childId_guardianId_idx"
+      ],
+      "writes": [
+        "s|idx|public.guardianship_childId_guardianId_idx",
+        "n|idx|public.guardianship_childId_guardianId_idx",
+        "e|idx|public.guardianship_childId_guardianId_idx",
+        "n|rel|public.guardianship_childId_guardianId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.guardianship",
+        "n|sch|public",
+        "n|col|public.guardianship.child_id",
+        "n|col|public.guardianship.guardian_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "guardianship",
+        "guardianship_guardianId_idx"
+      ],
+      "writes": [
+        "s|idx|public.guardianship_guardianId_idx",
+        "n|idx|public.guardianship_guardianId_idx",
+        "e|idx|public.guardianship_guardianId_idx",
+        "n|rel|public.guardianship_guardianId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.guardianship",
+        "n|sch|public",
+        "n|col|public.guardianship.guardian_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "profile_version",
+        "profile_version_childId_idx"
+      ],
+      "writes": [
+        "s|idx|public.profile_version_childId_idx",
+        "n|idx|public.profile_version_childId_idx",
+        "e|idx|public.profile_version_childId_idx",
+        "n|rel|public.profile_version_childId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.profile_version",
+        "n|sch|public",
+        "n|col|public.profile_version.child_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "child"
+      ],
+      "writes": [
+        "s|fk|public.child.child_current_profile_version_id_profile_version_id_fkey",
+        "n|fk|public.child.child_current_profile_version_id_profile_version_id_fkey",
+        "e|fk|public.child.child_current_profile_version_id_profile_version_id_fkey",
+        "n|con|public.child.child_current_profile_version_id_profile_version_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.child",
+        "n|sch|public",
+        "n|tbl|public.profile_version",
+        "n|sch|public",
+        "n|col|public.child.current_profile_version_id",
+        "n|col|public.profile_version.id",
+        "e|uniqueness|public.profile_version.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "guardianship"
+      ],
+      "writes": [
+        "s|fk|public.guardianship.guardianship_child_id_child_id_fkey",
+        "n|fk|public.guardianship.guardianship_child_id_child_id_fkey",
+        "e|fk|public.guardianship.guardianship_child_id_child_id_fkey",
+        "n|con|public.guardianship.guardianship_child_id_child_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.guardianship",
+        "n|sch|public",
+        "n|tbl|public.child",
+        "n|sch|public",
+        "n|col|public.guardianship.child_id",
+        "n|col|public.child.id",
+        "e|uniqueness|public.child.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "guardianship"
+      ],
+      "writes": [
+        "s|fk|public.guardianship.guardianship_guardian_id_user_id_fkey",
+        "n|fk|public.guardianship.guardianship_guardian_id_user_id_fkey",
+        "e|fk|public.guardianship.guardianship_guardian_id_user_id_fkey",
+        "n|con|public.guardianship.guardianship_guardian_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.guardianship",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.guardianship.guardian_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "profile_version"
+      ],
+      "writes": [
+        "s|fk|public.profile_version.profile_version_child_id_child_id_fkey",
+        "n|fk|public.profile_version.profile_version_child_id_child_id_fkey",
+        "e|fk|public.profile_version.profile_version_child_id_child_id_fkey",
+        "n|con|public.profile_version.profile_version_child_id_child_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.profile_version",
+        "n|sch|public",
+        "n|tbl|public.child",
+        "n|sch|public",
+        "n|col|public.profile_version.child_id",
+        "n|col|public.child.id",
+        "e|uniqueness|public.child.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "child",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "guardianship",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "profile_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "child",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "child",
+        "name": "current_profile_version_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "child",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "child",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "child_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "guardian_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "child_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "name_pronunciation",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "age_band",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "reading_level",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "pronouns",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "appearance",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "world_details",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "family_structure",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "sensitivities",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "guardianship_childId_guardianId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "child_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "guardian_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "guardianship_guardianId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "guardian_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "profile_version_childId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "child_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "child",
+        "name": "child_current_profile_version_id_profile_version_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "current_profile_version_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "profile_version",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "guardianship_child_id_child_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "child_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "child",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "guardianship_guardian_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "guardian_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "profile_version_child_id_child_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "child_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "child",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "child",
+        "name": "child_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guardianship",
+        "name": "guardianship_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profile_version",
+        "name": "profile_version_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
