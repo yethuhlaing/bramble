@@ -1,6 +1,7 @@
 import type { Database } from "@cartoon/db";
 import { scenario, skeletonVersion } from "@cartoon/db/schema/story";
 import {
+    intakeQuestionsSchema,
     scenarioCategorySchema,
     scenarioInputSchema,
     skeletonSchema,
@@ -91,6 +92,38 @@ export const scenarioRouter = router({
                 .returning();
             if (!row) {
                 throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            return row;
+        }),
+
+    /**
+     * Authors the Scenario's Intake questions: 3–6 targeted, typed questions
+     * a Guardian answers per Story in under 90 seconds. Validated here, at
+     * authoring time; S4 validates each Story's answers against them with
+     * `validateIntakeAnswers` before a Story may start.
+     */
+    setIntakeQuestions: protectedProcedure
+        .input(
+            z.object({
+                scenarioId: z.string().min(1),
+                questions: z.unknown(),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const parsed = intakeQuestionsSchema.safeParse(input.questions);
+            if (!parsed.success) {
+                throw new TRPCError({
+                    code: "BAD_REQUEST",
+                    message: `Invalid Intake questions: ${parsed.error.message}`,
+                });
+            }
+            const [row] = await ctx.db
+                .update(scenario)
+                .set({ intakeQuestions: parsed.data })
+                .where(eq(scenario.id, input.scenarioId))
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "NOT_FOUND" });
             }
             return row;
         }),

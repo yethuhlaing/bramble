@@ -33,6 +33,13 @@ export const scenario = pgTable(
         /** Age Bands this Scenario suits (validated in the router). */
         ageBands: jsonb("age_bands").$type<string[]>().notNull(),
         sensitive: boolean("sensitive").default(false).notNull(),
+        /**
+         * Intake questions (S3): 3–6 typed questions, shaped by
+         * `intakeQuestionsSchema` from @cartoon/story and validated in the
+         * router at authoring time. Null until authored. Answers are given
+         * per Story (S4) and validated with `validateIntakeAnswers`.
+         */
+        intakeQuestions: jsonb("intake_questions").$type<unknown>(),
         /** Set when both Skeleton kinds are live; null = not in catalogue. */
         liveAt: timestamp("live_at"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
