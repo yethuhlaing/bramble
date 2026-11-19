@@ -1,7 +1,7 @@
 import type { Ai } from "@cartoon/ai";
 import type { Cache } from "@cartoon/cache";
 import type { Database } from "@cartoon/db";
-import { page, story } from "@cartoon/db/schema/story";
+import { page, scenario, story } from "@cartoon/db/schema/story";
 import { fanOut, type EventPayload, type StepRunner } from "@cartoon/jobs";
 import {
     buildPagePlan,
@@ -10,9 +10,20 @@ import {
     type EngineProfile,
     type IntakeAnswers,
     type PagePlan,
+    type Sensitivities,
 } from "@cartoon/story";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+
+import {
+    recordGenerationEvent,
+    type GenerationOutcome,
+} from "../generation-events";
+import {
+    postGenerationGate,
+    preGenerationGate,
+    type PreGenerationResult,
+} from "../safety";
 
 /** Job progress outlives the run by enough margin for a client to reconnect. */
 const PROGRESS_TTL_SECONDS = 60 * 60;
@@ -46,8 +57,33 @@ export async function runGenerateStory(
     const { db, ai, cache } = services;
     const { storyId, requestId } = payload;
 
+    type Loaded = {
+        skeleton: unknown;
+        profile: EngineProfile;
+        intake: IntakeAnswers;
+        childId: string;
+        skeletonVersionId: string;
+        scenarioSensitive: boolean;
+        sensitivities: Sensitivities;
+    };
+    let loaded: Loaded | undefined;
+
+    /** One audit row per generation, success or failure (S15). */
+    const audit = (outcome: GenerationOutcome, outputs?: unknown) =>
+        loaded
+            ? recordGenerationEvent(db, {
+                  requestId,
+                  childId: loaded.childId,
+                  kind: "story",
+                  skeletonVersionId: loaded.skeletonVersionId,
+                  inputs: { storyId, intakeAnswers: loaded.intake },
+                  outputs,
+                  outcome,
+              })
+            : Promise.resolve(null);
+
     try {
-        const loaded = (await step.run("load", async () => {
+        loaded = (await step.run("load", async () => {
             const row = await db.query.story.findFirst({
                 where: { id: storyId },
                 with: { skeletonVersion: true, profileVersion: true },
@@ -55,6 +91,11 @@ export async function runGenerateStory(
             if (!row || !row.skeletonVersion || !row.profileVersion) {
                 throw new Error(`Story ${storyId} not found`);
             }
+            const [scenarioRow] = await db
+                .select({ sensitive: scenario.sensitive })
+                .from(scenario)
+                .where(eq(scenario.id, row.scenarioId))
+                .limit(1);
             await cache.publishProgress(
                 storyId,
                 { state: "started", ratio: 0, terminal: false },
@@ -70,12 +111,32 @@ export async function runGenerateStory(
                     worldDetails: row.profileVersion.worldDetails,
                 } as EngineProfile,
                 intake: row.intakeAnswers as IntakeAnswers,
+                childId: row.childId,
+                skeletonVersionId: row.skeletonVersionId,
+                scenarioSensitive: scenarioRow?.sensitive ?? false,
+                sensitivities: row.profileVersion.sensitivities,
             };
-        })) as {
-            skeleton: unknown;
-            profile: EngineProfile;
-            intake: IntakeAnswers;
-        };
+        })) as Loaded;
+
+        // S14 gate 1: before the first generation model call. A crisis halts
+        // here with zero model calls; the reason is the surfaced failure.
+        const intakeText = Object.entries(loaded.intake)
+            .map(([key, value]) => `${key}: ${String(value)}`)
+            .join("\n");
+        const gate = (await step.run("pre-gate", () =>
+            preGenerationGate(
+                ai,
+                {
+                    intakeText,
+                    scenario: { sensitive: loaded!.scenarioSensitive },
+                    improvised: false,
+                },
+                { requestId },
+            ),
+        )) as PreGenerationResult;
+        if (!gate.ok) {
+            throw new GateRejectedError(gate.reason);
+        }
 
         // Pure and deterministic, so safe outside a step: every invocation
         // recomputes the identical plan from the pinned inputs.
@@ -108,6 +169,15 @@ export async function runGenerateStory(
                     { requestId },
                 );
                 const text = renderPageText(planned, value);
+                // S14 gate 2: a not-ok output is discarded, never persisted.
+                const verdict = await postGenerationGate(
+                    ai,
+                    { text, sensitivities: loaded!.sensitivities },
+                    { requestId },
+                );
+                if (!verdict.ok) {
+                    throw new GateRejectedError(verdict.reason);
+                }
                 await db.insert(page).values({
                     storyId,
                     pageNumber: planned.pageNumber,
@@ -134,6 +204,7 @@ export async function runGenerateStory(
                 .update(story)
                 .set({ status: "ready_for_review" })
                 .where(eq(story.id, storyId));
+            await audit("succeeded", { pageCount: plan.pageCount });
             await cache.publishProgress(
                 storyId,
                 { state: "completed", ratio: 1, terminal: true },
@@ -143,6 +214,7 @@ export async function runGenerateStory(
 
         return { storyId, status: "ready_for_review" };
     } catch (error) {
+        const refused = error instanceof GateRejectedError;
         const reason =
             error instanceof Error
                 ? error.message
@@ -152,6 +224,7 @@ export async function runGenerateStory(
                 .update(story)
                 .set({ status: "failed", failureReason: reason })
                 .where(eq(story.id, storyId));
+            await audit(refused ? "refused" : "failed");
             await cache.publishProgress(
                 storyId,
                 {
@@ -164,5 +237,13 @@ export async function runGenerateStory(
             );
         });
         return { storyId, status: "failed" };
+    }
+}
+
+/** A safety gate said no: the outcome is "refused", not an error. */
+class GateRejectedError extends Error {
+    constructor(reason: string) {
+        super(`Blocked by a safety gate: ${reason}`);
+        this.name = "GateRejectedError";
     }
 }

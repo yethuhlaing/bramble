@@ -1,6 +1,8 @@
+import { generationEvent } from "@cartoon/db/schema/generation";
 import { scenario, skeletonVersion } from "@cartoon/db/schema/story";
 import type { Skeleton } from "@cartoon/story";
-import { beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
@@ -153,6 +155,33 @@ describe("story router (S4 skeleton engine)", () => {
         });
     }
 
+    const ALLOW = { allowed: true, reason: null };
+
+    /**
+     * The fake's `text.guard` verdicts are arbitrary unless stubbed (S14), so
+     * every test that generates stubs one allow per moderation call: the
+     * Intake text for the pre-gate, then a controlled narration per Page and
+     * an allow for the moderation of each rendered Page text.
+     */
+    function stubSafeGeneration(worry = "the first day at a new school") {
+        h.ai.stubText(worry, ALLOW);
+        const narrations: Array<[string, string]> = [
+            ["wakes up. {{slot:", "SAFE-PAGE-OPENING"],
+            [`worries about ${worry}. {{slot:`, "SAFE-PAGE-WORRY"],
+            ["hugs Biscuit. {{slot:", "SAFE-PAGE-COMFORT-PET"],
+            ["breathes deeply. {{slot:", "SAFE-PAGE-COMFORT"],
+            ["tries. {{slot:", "SAFE-PAGE-TRY"],
+            ["manages it. {{slot:", "SAFE-PAGE-SUCCEED"],
+            ["sleeps. {{slot:", "SAFE-PAGE-CLOSE"],
+        ];
+        for (const [fragment, narration] of narrations) {
+            h.ai.stubText(fragment, { narration });
+            h.ai.stubText(narration, ALLOW);
+        }
+    }
+
+    afterEach(() => h.reset());
+
     beforeAll(async () => {
         h = await createAuthedHarness({
             jobHandlers: {
@@ -191,6 +220,7 @@ describe("story router (S4 skeleton engine)", () => {
         expect(story.skeletonVersionId).toBeTruthy();
         expect(story.profileVersionId).toBe(child.profileVersionId);
 
+        stubSafeGeneration();
         await h.caller.story.generate({
             childId: child.id,
             storyId: story.id,
@@ -221,11 +251,24 @@ describe("story router (S4 skeleton engine)", () => {
             childId: child.id,
         });
         expect(listed.map((s) => s.id)).toContain(story.id);
+
+        // S15: one audit row per generation.
+        const audited = await h.db
+            .select()
+            .from(generationEvent)
+            .where(eq(generationEvent.childId, child.id));
+        expect(audited).toHaveLength(1);
+        expect(audited[0]).toMatchObject({
+            kind: "story",
+            outcome: "succeeded",
+            skeletonVersionId: story.skeletonVersionId,
+        });
     });
 
     it("produces no dangling reference when the optional World Detail is missing", async () => {
         const child = await createChild({});
         const story = await startStory(child.id);
+        stubSafeGeneration();
         await h.caller.story.generate({
             childId: child.id,
             storyId: story.id,
@@ -243,6 +286,7 @@ describe("story router (S4 skeleton engine)", () => {
         const child = await createChild();
         const story = await startStory(child.id);
         await h.caller.child.update({ childId: child.id, name: "Zeynep" });
+        stubSafeGeneration();
         await h.caller.story.generate({
             childId: child.id,
             storyId: story.id,
@@ -261,6 +305,7 @@ describe("story router (S4 skeleton engine)", () => {
     it("leaves a failed generation in failed with a clear failure surfaced", async () => {
         const child = await createChild();
         const story = await startStory(child.id);
+        stubSafeGeneration();
         h.ai.failNext("worries about", "server_error", "model unavailable");
 
         await h.caller.story.generate({
@@ -282,6 +327,7 @@ describe("story router (S4 skeleton engine)", () => {
     it("publishes progress per Page so generation never appears stalled", async () => {
         const child = await createChild();
         const story = await startStory(child.id);
+        stubSafeGeneration();
         await h.caller.story.generate({
             childId: child.id,
             storyId: story.id,
@@ -308,6 +354,7 @@ describe("story router (S4 skeleton engine)", () => {
             worry: "a different worry",
         });
 
+        stubSafeGeneration("a different worry");
         await h.caller.story.generate({
             childId: child.id,
             storyId: story.id,
@@ -319,5 +366,61 @@ describe("story router (S4 skeleton engine)", () => {
                 intakeAnswers: { worry: "too late" },
             }),
         ).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    it("runs the S14 safety gates in the generation flow", async () => {
+        // Pre-gate: a crisis Intake halts with zero model calls, refused.
+        const child = await createChild();
+        const crisisStory = await h.caller.story.start({
+            childId: child.id,
+            scenarioId,
+            kind: "short",
+            intakeAnswers: { worry: "he said he wants to hurt himself" },
+        });
+        await h.caller.story.generate({
+            childId: child.id,
+            storyId: crisisStory.id,
+        });
+        const afterCrisis = await h.caller.story.get({
+            childId: child.id,
+            storyId: crisisStory.id,
+        });
+        expect(afterCrisis.status).toBe("failed");
+        expect(afterCrisis.failureReason).toContain("crisis");
+        expect(h.ai.textCalls).toHaveLength(0);
+        const [crisisEvent] = await h.db
+            .select()
+            .from(generationEvent)
+            .where(eq(generationEvent.childId, child.id));
+        expect(crisisEvent).toMatchObject({
+            kind: "story",
+            outcome: "refused",
+        });
+
+        // Post-gate: a Sensitivities blocklist hit is discarded, not shown.
+        const guarded = await h.caller.child.create({
+            ...PROFILE,
+            worldDetails: {},
+            sensitivities: {
+                topicsToAvoid: [],
+                wordsToAvoid: ["wakes"],
+                knownTriggers: [],
+            },
+        });
+        const blockedStory = await startStory(guarded.id);
+        stubSafeGeneration();
+        await h.caller.story.generate({
+            childId: guarded.id,
+            storyId: blockedStory.id,
+        });
+        const afterBlocked = await h.caller.story.get({
+            childId: guarded.id,
+            storyId: blockedStory.id,
+        });
+        expect(afterBlocked.status).toBe("failed");
+        expect(afterBlocked.failureReason).toContain("sensitivity_blocklist");
+        expect(
+            afterBlocked.pages.find((p) => p.beatId === "opening"),
+        ).toBeUndefined();
     });
 });
