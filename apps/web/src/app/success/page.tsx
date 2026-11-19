@@ -1,15 +1,32 @@
-export default async function SuccessPage({
-    searchParams,
-}: {
-    searchParams: Promise<{ checkout_id: string }>;
-}) {
-    const params = await searchParams;
-    const checkout_id = params.checkout_id;
+import Link from "next/link";
 
+/**
+ * Where Polar's checkout returns (POLAR_SUCCESS_URL). It confirms nothing on
+ * its own — the entitlement is read from Polar on the next request (S12) — so
+ * its only job is to say the payment landed and hand the Guardian back, to the
+ * Home or to the account screen where the unlock now shows.
+ */
+export default function SuccessPage() {
     return (
-        <div className="px-4 py-8">
-            <h1>Payment Successful!</h1>
-            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-        </div>
+        <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-4 px-6 py-16 text-center">
+            <h1 className="text-3xl">Thank you — that worked.</h1>
+            <p className="text-muted-foreground">
+                The full storybook is unlocked. One payment, nothing recurring.
+            </p>
+            <div className="flex flex-col items-center gap-3 pt-2">
+                <Link
+                    href="/home"
+                    className="rounded-3xl border-2 border-ink bg-primary px-7 py-3.5 font-display text-xl text-primary-foreground shadow-[0_6px_0_0_var(--ink)]"
+                >
+                    Back to your storybook room
+                </Link>
+                <Link
+                    href="/account"
+                    className="font-display text-primary underline underline-offset-4"
+                >
+                    See it on your account
+                </Link>
+            </div>
+        </main>
     );
 }
