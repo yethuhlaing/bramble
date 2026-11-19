@@ -15,7 +15,17 @@ import {
     CharacterPortrait,
     PORTRAIT_TONES,
 } from "@cartoon/ui/components/brand/character-portrait";
+import { ChildCharacter } from "@cartoon/ui/components/brand/child-character";
+import {
+    FAMILY_STRUCTURE_ILLUSTRATIONS,
+    FamilyStructureScene,
+} from "@cartoon/ui/components/brand/family-structures";
 import { Mascot } from "@cartoon/ui/components/brand/mascot";
+import {
+    COMFORT_ICONS,
+    PET_ICONS,
+    WorldIcon,
+} from "@cartoon/ui/components/brand/world-icons";
 import { Card, CardContent, CardHeader, CardTitle } from "@cartoon/ui/components/card";
 import { Input } from "@cartoon/ui/components/input";
 
@@ -243,6 +253,60 @@ export default function DesignPage() {
                             />
                             <p className="text-xs text-muted-foreground">
                                 {tone}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+            </Section>
+
+            <Section title="Character preview traits (profile builder, W4)">
+                <div className="flex flex-wrap gap-4">
+                    {[
+                        { label: "straight, long", props: { hairTexture: "straight" as const, hairLength: "long" as const, skinColour: "var(--skin-porcelain)", hairColour: "var(--hair-blonde)", eyeColour: "var(--eye-blue)" } },
+                        { label: "coily, short + glasses", props: { hairTexture: "coily" as const, hairLength: "short" as const, skinColour: "var(--skin-deep)", hairColour: "var(--hair-black)", eyeColour: "var(--eye-brown)", glasses: true } },
+                        { label: "curly, shoulder + freckles", props: { hairTexture: "curly" as const, hairLength: "shoulder" as const, skinColour: "var(--skin-tan)", hairColour: "var(--hair-auburn)", eyeColour: "var(--eye-green)", freckles: true } },
+                        { label: "wheelchair + hearing aid", props: { hairTexture: "wavy" as const, hairLength: "short" as const, skinColour: "var(--skin-olive)", hairColour: "var(--hair-brown)", eyeColour: "var(--eye-hazel)", wheelchair: true, hearingAid: true } },
+                        { label: "prosthetic + feeding tube", props: { hairTexture: "straight" as const, hairLength: "shoulder" as const, skinColour: "var(--skin-brown)", hairColour: "var(--hair-dark-brown)", eyeColour: "var(--eye-grey)", prosthetic: true, feedingTube: true, birthmark: true } },
+                    ].map((sample) => (
+                        <div key={sample.label} className="space-y-1">
+                            <ChildCharacter
+                                {...sample.props}
+                                className="size-32 rounded-xl border bg-paper"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                {sample.label}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+            </Section>
+
+            <Section title="Family Structure (ADR 0001 — none is a default)">
+                <div className="grid gap-4 sm:grid-cols-3">
+                    {FAMILY_STRUCTURE_ILLUSTRATIONS.map((structure) => (
+                        <div key={structure} className="space-y-1">
+                            <FamilyStructureScene
+                                structure={structure}
+                                className="w-full rounded-xl border bg-paper"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                {structure}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+            </Section>
+
+            <Section title="World icons (pets and comfort objects, W4)">
+                <div className="flex flex-wrap gap-4">
+                    {[...PET_ICONS, ...COMFORT_ICONS].map((name) => (
+                        <div key={name} className="space-y-1">
+                            <WorldIcon
+                                name={name}
+                                className="size-20 rounded-xl border bg-paper"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                {name}
                             </p>
                         </div>
                     ))}
