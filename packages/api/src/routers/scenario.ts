@@ -4,6 +4,7 @@ import {
     intakeQuestionsSchema,
     scenarioCategorySchema,
     scenarioInputSchema,
+    sensitiveScenarioNotice,
     skeletonSchema,
 } from "@cartoon/story";
 import { TRPCError } from "@trpc/server";
@@ -79,7 +80,15 @@ export const scenarioRouter = router({
                 .from(skeletonVersion)
                 .where(eq(skeletonVersion.scenarioId, row.id))
                 .orderBy(skeletonVersion.kind, desc(skeletonVersion.version));
-            return { ...row, skeletonVersions: versions };
+            return {
+                ...row,
+                skeletonVersions: versions,
+                /**
+                 * Sensitive Scenarios display the Medical Disclaimer and
+                 * resource links (S14); null for the rest.
+                 */
+                safety: sensitiveScenarioNotice(row),
+            };
         }),
 
     /** Adds a catalogue entry. Authoring needs no deploy. */
