@@ -1,7 +1,7 @@
 import { generationEvent } from "@cartoon/db/schema/generation";
 import { scenario, skeletonVersion } from "@cartoon/db/schema/story";
 import type { Skeleton } from "@cartoon/story";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
@@ -143,6 +143,9 @@ describe("story router (S4 skeleton engine)", () => {
             ...PROFILE,
             worldDetails,
         });
+        // S8: generation now also illustrates, which needs the Character
+        // Sheet of the Story's pinned Profile Version to exist.
+        await h.caller.characterSheet.generate({ childId: view.id });
         return view;
     }
 
@@ -209,7 +212,12 @@ describe("story router (S4 skeleton engine)", () => {
             jobHandlers: {
                 "story/generate": (payload, step) =>
                     runGenerateStory(
-                        { db: h.db, ai: h.context.ai, cache: h.context.cache },
+                        {
+                            db: h.db,
+                            ai: h.context.ai,
+                            cache: h.context.cache,
+                            storage: h.context.storage,
+                        },
                         payload,
                         step,
                         2,
@@ -274,11 +282,17 @@ describe("story router (S4 skeleton engine)", () => {
         });
         expect(listed.map((s) => s.id)).toContain(story.id);
 
-        // S15: one audit row per generation.
+        // S15: one audit row per Story generation (S8 adds its own rows per
+        // illustration and for the Cover, asserted in its test file).
         const audited = await h.db
             .select()
             .from(generationEvent)
-            .where(eq(generationEvent.childId, child.id));
+            .where(
+                and(
+                    eq(generationEvent.childId, child.id),
+                    eq(generationEvent.kind, "story"),
+                ),
+            );
         expect(audited).toHaveLength(1);
         expect(audited[0]).toMatchObject({
             kind: "story",

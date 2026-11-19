@@ -1,0 +1,199 @@
+import type { Ai } from "@cartoon/ai";
+import type { Database } from "@cartoon/db";
+import { characterSheet } from "@cartoon/db/schema/character-sheet";
+import { page, scenario, story } from "@cartoon/db/schema/story";
+import type { Storage, StorageKey } from "@cartoon/storage";
+import { HOUSE_STYLE } from "@cartoon/story";
+import { and, eq } from "drizzle-orm";
+
+import { recordGenerationEvent } from "../generation-events";
+
+/**
+ * Scene art per Page and the Cover (S8).
+ *
+ * Each function here is one expensive unit of work — exactly one image model
+ * call — so each is run as its own step by `runGenerateStory` and each can be
+ * invoked alone: S9's single-Page retry is a direct call to `illustratePage`
+ * with the same arguments the fan-out step uses, nothing more.
+ *
+ * Likeness lives in two anchors on every call: the Character Sheet of the
+ * STORY's pinned Profile Version as the reference image, and the House Style
+ * LoRA. The sheet is selected by `profile_version_id`, never by the Child's
+ * current pointer, so a later Profile edit cannot change how this Book looks.
+ *
+ * Art is Child content, so it goes to the PRIVATE bucket and is read through
+ * signed URLs. Storage is content-addressed (F2): regeneration yields a new
+ * key and the row is repointed; no object is ever overwritten.
+ */
+
+export type IllustrateServices = {
+    db: Database;
+    ai: Ai;
+    storage: Storage;
+};
+
+type IllustrationContext = {
+    storyRow: typeof story.$inferSelect;
+    /** Public CDN URL of the Character Sheet, the Hero's likeness anchor. */
+    referenceImageUrl: string;
+};
+
+async function loadIllustrationContext(
+    { db, storage }: IllustrateServices,
+    storyId: string,
+): Promise<IllustrationContext> {
+    const [storyRow] = await db
+        .select()
+        .from(story)
+        .where(eq(story.id, storyId))
+        .limit(1);
+    if (!storyRow) {
+        throw new Error(`Story ${storyId} not found`);
+    }
+    const [sheet] = await db
+        .select()
+        .from(characterSheet)
+        .where(eq(characterSheet.profileVersionId, storyRow.profileVersionId))
+        .limit(1);
+    if (!sheet) {
+        throw new Error(
+            "No Character Sheet exists for this Story's Profile Version; generate it first",
+        );
+    }
+    return {
+        storyRow,
+        referenceImageUrl: storage.publicUrl(sheet.imageKey as StorageKey),
+    };
+}
+
+/**
+ * Illustrates exactly one Page: one `image.bulk` call anchored to the
+ * Character Sheet and the House Style, persisted as a storage key on the
+ * Page row. Idempotent to call again — a retry or regeneration simply points
+ * the row at the freshly produced key.
+ */
+export async function illustratePage(
+    services: IllustrateServices,
+    args: { storyId: string; pageNumber: number },
+    ctx: { requestId: string },
+): Promise<{ artKey: StorageKey }> {
+    const { db, ai } = services;
+    const { storyRow, referenceImageUrl } = await loadIllustrationContext(
+        services,
+        args.storyId,
+    );
+    const [pageRow] = await db
+        .select()
+        .from(page)
+        .where(
+            and(
+                eq(page.storyId, args.storyId),
+                eq(page.pageNumber, args.pageNumber),
+            ),
+        )
+        .limit(1);
+    if (!pageRow) {
+        throw new Error(
+            `Story ${args.storyId} has no page ${args.pageNumber}`,
+        );
+    }
+
+    const generated = await ai.image.generate(
+        {
+            role: "image.bulk",
+            prompt: [
+                `Scene illustration for Page ${args.pageNumber} of a children's picture book.`,
+                "The Hero must look exactly like the child in the reference Character Sheet.",
+                `Scene: ${pageRow.text}`,
+            ].join(" "),
+            destination: {
+                entityType: "story",
+                tenantId: storyRow.childId,
+                entityId: storyRow.id,
+                purpose: `page-${args.pageNumber}`,
+            },
+            bucket: "private",
+            referenceImageUrls: [referenceImageUrl],
+            lora: HOUSE_STYLE,
+        },
+        { requestId: ctx.requestId },
+    );
+
+    await db
+        .update(page)
+        .set({ artKey: generated.key })
+        .where(eq(page.id, pageRow.id));
+    await recordGenerationEvent(db, {
+        requestId: ctx.requestId,
+        childId: storyRow.childId,
+        kind: "illustration",
+        skeletonVersionId: storyRow.skeletonVersionId,
+        inputs: { storyId: storyRow.id, pageNumber: args.pageNumber },
+        outputs: { artKey: generated.key },
+        outcome: "succeeded",
+    });
+
+    return { artKey: generated.key };
+}
+
+/**
+ * The Cover: the title and Hero art, one image call, persisted as
+ * `story.cover_key`. The title is the Story's generated title (S6); the
+ * Scenario's title is the fallback for a Story that has none yet.
+ */
+export async function generateCover(
+    services: IllustrateServices,
+    args: { storyId: string },
+    ctx: { requestId: string },
+): Promise<{ coverKey: StorageKey }> {
+    const { db, ai } = services;
+    const { storyRow, referenceImageUrl } = await loadIllustrationContext(
+        services,
+        args.storyId,
+    );
+    let title = storyRow.title;
+    if (!title) {
+        const [scenarioRow] = await db
+            .select({ title: scenario.title })
+            .from(scenario)
+            .where(eq(scenario.id, storyRow.scenarioId))
+            .limit(1);
+        title = scenarioRow?.title ?? "A story for you";
+    }
+
+    const generated = await ai.image.generate(
+        {
+            role: "image.bulk",
+            prompt: [
+                `Cover of a children's picture book titled "${title}", with the title lettered prominently.`,
+                "The Hero on the cover must look exactly like the child in the reference Character Sheet.",
+            ].join(" "),
+            destination: {
+                entityType: "story",
+                tenantId: storyRow.childId,
+                entityId: storyRow.id,
+                purpose: "cover",
+            },
+            bucket: "private",
+            referenceImageUrls: [referenceImageUrl],
+            lora: HOUSE_STYLE,
+        },
+        { requestId: ctx.requestId },
+    );
+
+    await db
+        .update(story)
+        .set({ coverKey: generated.key })
+        .where(eq(story.id, storyRow.id));
+    await recordGenerationEvent(db, {
+        requestId: ctx.requestId,
+        childId: storyRow.childId,
+        kind: "cover",
+        skeletonVersionId: storyRow.skeletonVersionId,
+        inputs: { storyId: storyRow.id, title },
+        outputs: { coverKey: generated.key },
+        outcome: "succeeded",
+    });
+
+    return { coverKey: generated.key };
+}

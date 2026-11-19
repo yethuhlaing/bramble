@@ -1,6 +1,7 @@
 import type { Ai } from "@cartoon/ai";
 import type { Cache } from "@cartoon/cache";
 import type { Database } from "@cartoon/db";
+import type { Storage } from "@cartoon/storage";
 import { page, scenario, story } from "@cartoon/db/schema/story";
 import { fanOut, type EventPayload, type StepRunner } from "@cartoon/jobs";
 import {
@@ -27,6 +28,7 @@ import {
     preGenerationGate,
     type PreGenerationResult,
 } from "../safety";
+import { generateCover, illustratePage } from "./illustrateStory";
 
 /** Job progress outlives the run by enough margin for a client to reconnect. */
 const PROGRESS_TTL_SECONDS = 60 * 60;
@@ -36,6 +38,7 @@ export type GenerateStoryServices = {
     db: Database;
     ai: Ai;
     cache: Cache;
+    storage: Storage;
 };
 
 /**
@@ -161,6 +164,10 @@ export async function runGenerateStory(
             loaded.intake,
         );
 
+        // Progress counts every expensive unit: a text and an illustration
+        // per Page, plus the Cover.
+        const totalUnits = plan.pageCount * 2 + 1;
+
         // One Page's text = one model call = one step.
         await fanOut(
             step,
@@ -215,7 +222,7 @@ export async function runGenerateStory(
                     storyId,
                     {
                         state: "working",
-                        ratio: planned.pageNumber / plan.pageCount,
+                        ratio: planned.pageNumber / totalUnits,
                         message: `page ${planned.pageNumber} of ${plan.pageCount}`,
                         terminal: false,
                     },
@@ -313,6 +320,54 @@ export async function runGenerateStory(
                 .update(story)
                 .set({ parentLetter: letter })
                 .where(eq(story.id, storyId));
+        });
+
+        // S8: one Page's illustration = one image call = one step, so a
+        // single Page's art retries alone and S9's single-Page redo is just
+        // `illustratePage` again. Likeness anchors (Character Sheet of the
+        // pinned Profile Version + House Style) live inside `illustratePage`.
+        await fanOut(
+            step,
+            plan.pages,
+            { concurrency, stepId: (p) => `illustration-${p.pageNumber}` },
+            async (planned) => {
+                const { artKey } = await illustratePage(
+                    services,
+                    { storyId, pageNumber: planned.pageNumber },
+                    { requestId },
+                );
+                await cache.publishProgress(
+                    storyId,
+                    {
+                        state: "working",
+                        ratio: (plan.pageCount + planned.pageNumber) / totalUnits,
+                        message: `illustration ${planned.pageNumber} of ${plan.pageCount}`,
+                        terminal: false,
+                    },
+                    PROGRESS_TTL_SECONDS,
+                );
+                return artKey;
+            },
+        );
+
+        // The Cover (title + Hero art) is its own step for the same reason.
+        await step.run("cover", async () => {
+            const { coverKey } = await generateCover(
+                services,
+                { storyId },
+                { requestId },
+            );
+            await cache.publishProgress(
+                storyId,
+                {
+                    state: "working",
+                    ratio: (plan.pageCount * 2 + 1) / totalUnits,
+                    message: "cover",
+                    terminal: false,
+                },
+                PROGRESS_TTL_SECONDS,
+            );
+            return coverKey;
         });
 
         await step.run("finish", async () => {

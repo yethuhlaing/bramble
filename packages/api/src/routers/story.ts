@@ -1,5 +1,6 @@
 import type { Database } from "@cartoon/db";
 import { profileVersion } from "@cartoon/db/schema/child";
+import type { StorageKey } from "@cartoon/storage";
 import {
     page,
     scenario,
@@ -30,6 +31,9 @@ import { router } from "../index";
  * `ctx.child`. A Story pins `skeleton_version_id` and `profile_version_id`
  * at creation (ADR 0002): a later Profile edit never alters it.
  */
+
+/** How long a Guardian's read of a Page's art or the Cover stays valid. */
+const ART_URL_TTL_SECONDS = 3600;
 
 async function getStoryOrThrow(db: Database, storyId: string, childId: string) {
     const [row] = await db
@@ -331,7 +335,11 @@ export const storyRouter = router({
             return row;
         }),
 
-    /** One Story with its Pages in order. */
+    /**
+     * One Story with its Pages in order. Art lives in the PRIVATE bucket
+     * (Child content), so reads go through short-lived signed URLs; the
+     * stored keys themselves never leave the server as fetchable locations.
+     */
     get: childProcedure
         .input(z.object({ storyId: z.string().min(1) }))
         .query(async ({ ctx, input }) => {
@@ -340,12 +348,30 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
-            const pages = await ctx.db
+            const rows = await ctx.db
                 .select()
                 .from(page)
                 .where(eq(page.storyId, existing.id))
                 .orderBy(asc(page.pageNumber));
-            return { ...existing, pages };
+            const signed = (key: string | null) =>
+                key
+                    ? ctx.storage.signedUrl(
+                          "private",
+                          key as StorageKey,
+                          ART_URL_TTL_SECONDS,
+                      )
+                    : Promise.resolve(null);
+            const pages = await Promise.all(
+                rows.map(async (row) => ({
+                    ...row,
+                    artUrl: await signed(row.artKey),
+                })),
+            );
+            return {
+                ...existing,
+                coverUrl: await signed(existing.coverKey),
+                pages,
+            };
         }),
 
     /** Every Story for this Child, newest first. */
