@@ -28,6 +28,7 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { recordGenerationEvent } from "../generation-events";
+import { illustratePage } from "../jobs/illustrateStory";
 import { postGenerationGate } from "../safety";
 import { childProcedure } from "../procedures/child";
 import { router } from "../index";
@@ -43,12 +44,18 @@ import { router } from "../index";
 const ART_URL_TTL_SECONDS = 3600;
 
 /**
- * Page TEXT regenerations allowed per Story, per tier (S10): limited free,
- * generous paid. Everyone is on "free" until S12 wires the real tier onto the
- * account; the map and the per-Story counter are what S12 plugs into.
+ * Page regenerations allowed per Story, per tier (S10): limited free,
+ * generous paid. The budget applies to each counter — text regenerations
+ * (`text_retry_count`) and illustration retries (S9,
+ * `illustration_retry_count`) each get this many. Everyone is on "free"
+ * until S12 wires the real tier onto the account; this map and the
+ * per-Story counters are what S12 plugs into.
  */
-export const TEXT_RETRY_BUDGETS = { free: 3, paid: 25 } as const;
-export type RetryTier = keyof typeof TEXT_RETRY_BUDGETS;
+export const RETRY_BUDGETS = { free: 3, paid: 25 } as const;
+export type RetryTier = keyof typeof RETRY_BUDGETS;
+
+/** S12 wires the real tier; until then every Story is on the free budget. */
+const CURRENT_TIER: RetryTier = "free";
 
 /**
  * Guards every edit or regeneration (S10, ADR 0002): a Story mid-generation
@@ -360,6 +367,92 @@ export const storyRouter = router({
         }),
 
     /**
+     * Regenerates exactly one Page's illustration (S9). A direct call to the
+     * same `illustratePage` the generation job fans out — one image call,
+     * written under a NEW content-addressed key and repointed, so the old
+     * object survives and no other Page (or a Guardian's text edit) is
+     * touched. Allowed only while the Story is in `ready_for_review`: any
+     * other state — generating, failed, or a post-review state such as being
+     * finalised into a Book (S10) — is refused, unknown states included.
+     */
+    retryPageIllustration: childProcedure
+        .input(
+            z.object({
+                storyId: z.string().min(1),
+                pageNumber: z.number().int().min(1),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            if (existing.status !== "ready_for_review") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "A Page's illustration can only be regenerated while the Story is in review",
+                });
+            }
+            // The S10 retry budget bounds art retries too.
+            if (
+                existing.illustrationRetryCount >= RETRY_BUDGETS[CURRENT_TIER]
+            ) {
+                throw new TRPCError({
+                    code: "TOO_MANY_REQUESTS",
+                    message:
+                        "This Story has used its illustration retry budget",
+                });
+            }
+            const [pageRow] = await ctx.db
+                .select({ id: page.id })
+                .from(page)
+                .where(
+                    and(
+                        eq(page.storyId, existing.id),
+                        eq(page.pageNumber, input.pageNumber),
+                    ),
+                )
+                .limit(1);
+            if (!pageRow) {
+                throw new TRPCError({
+                    code: "NOT_FOUND",
+                    message: "Page not found",
+                });
+            }
+
+            // Count the retry first: the regeneration-rate metric measures
+            // Guardian dissatisfaction, so an attempt counts even if the
+            // image call then fails.
+            const attempt = existing.illustrationRetryCount + 1;
+            await ctx.db
+                .update(story)
+                .set({ illustrationRetryCount: attempt })
+                .where(eq(story.id, existing.id));
+
+            const { artKey } = await illustratePage(
+                { db: ctx.db, ai: ctx.ai, storage: ctx.storage },
+                {
+                    storyId: existing.id,
+                    pageNumber: input.pageNumber,
+                    attempt,
+                },
+                { requestId: ctx.requestId },
+            );
+
+            return {
+                artKey,
+                artUrl: await ctx.storage.signedUrl(
+                    "private",
+                    artKey,
+                    ART_URL_TTL_SECONDS,
+                ),
+                illustrationRetryCount: attempt,
+            };
+        }),
+
+    /**
      * One Story with its Pages in order. Art lives in the PRIVATE bucket
      * (Child content), so reads go through short-lived signed URLs; the
      * stored keys themselves never leave the server as fetchable locations.
@@ -466,9 +559,7 @@ export const storyRouter = router({
                 });
             }
 
-            // S12 wires the real tier; until then every Story is on free.
-            const tier: RetryTier = "free";
-            if (existing.textRetryCount >= TEXT_RETRY_BUDGETS[tier]) {
+            if (existing.textRetryCount >= RETRY_BUDGETS[CURRENT_TIER]) {
                 throw new TRPCError({
                     code: "TOO_MANY_REQUESTS",
                     message:

@@ -74,7 +74,16 @@ async function loadIllustrationContext(
  */
 export async function illustratePage(
     services: IllustrateServices,
-    args: { storyId: string; pageNumber: number },
+    args: {
+        storyId: string;
+        pageNumber: number;
+        /**
+         * Retry ordinal (S9). Folded into the prompt so a regeneration asks
+         * the model for a fresh take on the same scene rather than the same
+         * draw again.
+         */
+        attempt?: number;
+    },
     ctx: { requestId: string },
 ): Promise<{ artKey: StorageKey }> {
     const { db, ai } = services;
@@ -103,6 +112,11 @@ export async function illustratePage(
             role: "image.bulk",
             prompt: [
                 `Scene illustration for Page ${args.pageNumber} of a children's picture book.`,
+                ...(args.attempt
+                    ? [
+                          `This is take ${args.attempt + 1} of this scene: compose it freshly.`,
+                      ]
+                    : []),
                 "The Hero must look exactly like the child in the reference Character Sheet.",
                 `Scene: ${pageRow.text}`,
             ].join(" "),

@@ -163,6 +163,14 @@ export const story = pgTable(
          * target is measurable. Art retries (S9) keep their own counter.
          */
         textRetryCount: integer("text_retry_count").default(0).notNull(),
+        /**
+         * How many times a Guardian has regenerated a single Page's
+         * illustration (S9). The regeneration-rate metric reads this, and
+         * the retry budget (S10) bounds it alongside the text counter.
+         */
+        illustrationRetryCount: integer("illustration_retry_count")
+            .default(0)
+            .notNull(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
             .defaultNow()
