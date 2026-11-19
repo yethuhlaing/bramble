@@ -6,9 +6,6 @@ export const metadata = {
     title: "Home",
 };
 
-/** Books from every Child, newest first — the shelf is one strip, not one per Child. */
-const SHELF_LIMIT = 8;
-
 /**
  * Reads the real routers (`child.list`, `library.listForChild`), and falls
  * back to fixtures only when that read *fails* — a Guardian with no Children
@@ -34,8 +31,9 @@ async function loadHome(): Promise<HomeData> {
             )
         )
             .flat()
-            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-            .slice(0, SHELF_LIMIT);
+            // Newest first: the shelf is one strip across every Child, and
+            // the whole list travels so the per-Child tallies stay honest.
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
         return { children, books, isFixture: false };
     } catch {

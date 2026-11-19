@@ -5,4 +5,5 @@ export * from "./edition";
 export * from "./child";
 export * from "./character-sheet";
 export * from "./generation";
+export * from "./waitlist";
 export {};

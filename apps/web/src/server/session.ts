@@ -1,9 +1,10 @@
 import { appRouter } from "@cartoon/api/routers/index";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache as perRequest } from "react";
 
 import { requestIdFrom } from "@/context";
-import { ai, auth, cache, db, jobs, storage } from "@/services";
+import { ai, auth, cache, db, jobs, payments, storage } from "@/services";
 
 export type AppSession = NonNullable<
     Awaited<ReturnType<typeof auth.api.getSession>>
@@ -14,16 +15,21 @@ export type AppSession = NonNullable<
  * `app/(app)/layout.tsx`, which calls this; there is no second guard per page
  * to drift out of step with it, and no proxy.ts, so the redirect happens where
  * the session is actually read.
+ *
+ * Memoised per request, because the layout and the page it wraps both ask —
+ * and that should cost one session lookup, not two.
  */
-export async function requireSession(): Promise<AppSession> {
-    const session = await auth.api.getSession({ headers: await headers() });
+export const requireSession = perRequest(
+    async (): Promise<AppSession> => {
+        const session = await auth.api.getSession({ headers: await headers() });
 
-    if (!session?.user) {
-        redirect("/login");
-    }
+        if (!session?.user) {
+            redirect("/login");
+        }
 
-    return session;
-}
+        return session;
+    },
+);
 
 /**
  * A tRPC caller bound to the signed-in Guardian, for server components.
@@ -39,6 +45,7 @@ export async function createCaller(session: AppSession) {
         ai,
         storage,
         cache,
+        payments,
         requestId: requestIdFrom(await headers()),
     });
 }

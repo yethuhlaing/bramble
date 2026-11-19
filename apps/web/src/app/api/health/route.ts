@@ -1,7 +1,7 @@
 import { appRouter } from "@cartoon/api/routers/index";
 
 import { requestIdFrom } from "../../../context";
-import { ai, cache, db, jobs, storage } from "../../../services";
+import { ai, cache, db, jobs, payments, storage } from "../../../services";
 
 /**
  * Per-dependency health.
@@ -24,6 +24,7 @@ export async function GET(request: Request): Promise<Response> {
         ai,
         storage,
         cache,
+        payments,
         requestId,
     });
 

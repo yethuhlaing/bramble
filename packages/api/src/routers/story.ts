@@ -31,6 +31,7 @@ import { recordGenerationEvent } from "../generation-events";
 import { illustratePage } from "../jobs/illustrateStory";
 import { postGenerationGate } from "../safety";
 import { childProcedure } from "../procedures/child";
+import { RETRY_BUDGETS, resolveTier } from "../tier";
 import { router } from "../index";
 
 /**
@@ -42,20 +43,6 @@ import { router } from "../index";
 
 /** How long a Guardian's read of a Page's art or the Cover stays valid. */
 const ART_URL_TTL_SECONDS = 3600;
-
-/**
- * Page regenerations allowed per Story, per tier (S10): limited free,
- * generous paid. The budget applies to each counter — text regenerations
- * (`text_retry_count`) and illustration retries (S9,
- * `illustration_retry_count`) each get this many. Everyone is on "free"
- * until S12 wires the real tier onto the account; this map and the
- * per-Story counters are what S12 plugs into.
- */
-export const RETRY_BUDGETS = { free: 3, paid: 25 } as const;
-export type RetryTier = keyof typeof RETRY_BUDGETS;
-
-/** S12 wires the real tier; until then every Story is on the free budget. */
-const CURRENT_TIER: RetryTier = "free";
 
 /**
  * Guards every edit or regeneration (S10, ADR 0002): a Story mid-generation
@@ -136,6 +123,20 @@ export const storyRouter = router({
                 .limit(1);
             if (!scenarioRow) {
                 throw new TRPCError({ code: "NOT_FOUND" });
+            }
+
+            // The free tier is the complete Short Skeleton story (ADR 0004):
+            // no card, no tier check. A FULL Book is the one-off unlock,
+            // answered by Polar — never by a column of ours.
+            if (input.kind === "full") {
+                const tier = await resolveTier(ctx);
+                if (tier !== "paid") {
+                    throw new TRPCError({
+                        code: "FORBIDDEN",
+                        message:
+                            "A full Book needs the one-off unlock; the free tier tells the complete short story",
+                    });
+                }
             }
 
             const answers = validateAnswersOrThrow(
@@ -395,9 +396,11 @@ export const storyRouter = router({
                         "A Page's illustration can only be regenerated while the Story is in review",
                 });
             }
-            // The S10 retry budget bounds art retries too.
+            // The S10 retry budget bounds art retries too. The tier is
+            // resolved once here; the counter itself lives on the Story.
             if (
-                existing.illustrationRetryCount >= RETRY_BUDGETS[CURRENT_TIER]
+                existing.illustrationRetryCount >=
+                RETRY_BUDGETS[await resolveTier(ctx)]
             ) {
                 throw new TRPCError({
                     code: "TOO_MANY_REQUESTS",
@@ -559,11 +562,13 @@ export const storyRouter = router({
                 });
             }
 
-            if (existing.textRetryCount >= RETRY_BUDGETS[CURRENT_TIER]) {
+            // Tier resolved once at the mutation; the counter is the Story's.
+            if (
+                existing.textRetryCount >= RETRY_BUDGETS[await resolveTier(ctx)]
+            ) {
                 throw new TRPCError({
                     code: "TOO_MANY_REQUESTS",
-                    message:
-                        "This Story has used its text regeneration budget",
+                    message: "This Story has used its text regeneration budget",
                 });
             }
 

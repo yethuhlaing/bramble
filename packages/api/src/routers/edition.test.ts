@@ -3,7 +3,7 @@ import { scenario, skeletonVersion, story } from "@cartoon/db/schema/story";
 import type { Skeleton } from "@cartoon/story";
 import { eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
@@ -165,6 +165,11 @@ describe("Editions: web, screen PDF, print PDF, watermarking (S11)", () => {
     }
 
     afterEach(() => h.reset());
+
+    // These are S11's medium tests, not tier tests: run them as a paid
+    // Guardian so the S12 free-tier watermark (tier.test.ts) stays out of
+    // the way and `watermark` is exactly what each test asks for.
+    beforeEach(() => h.payments.setUnlocked(h.userId));
 
     beforeAll(async () => {
         h = await createAuthedHarness({

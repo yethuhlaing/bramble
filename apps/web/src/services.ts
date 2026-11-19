@@ -1,6 +1,6 @@
 import { createAi, overridesFromEnv } from "@cartoon/ai";
 import { runGenerateStory } from "@cartoon/api/jobs/generateStory";
-import { createAuth } from "@cartoon/auth";
+import { createAuth, createPayments } from "@cartoon/auth";
 import { createCache } from "@cartoon/cache";
 import { createDb } from "@cartoon/db";
 import {
@@ -30,6 +30,9 @@ const isDevelopment = ENV.NODE_ENV === "development";
 
 export const db = createDb(ENV);
 export const auth = createAuth(ENV, db);
+
+/** Payment state is read from Polar per request, never stored here (S12). */
+export const payments = createPayments(ENV);
 
 export const cache = createCache(ENV, { onWarning: warnDegraded });
 

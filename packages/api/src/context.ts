@@ -1,5 +1,5 @@
 import type { Ai } from "@cartoon/ai";
-import type { Session } from "@cartoon/auth";
+import type { Payments, Session } from "@cartoon/auth";
 import type { Cache } from "@cartoon/cache";
 import type { Database } from "@cartoon/db";
 import type { Jobs } from "@cartoon/jobs";
@@ -24,6 +24,11 @@ export type Context = {
     ai: Ai;
     storage: Storage;
     cache: Cache;
+    /**
+     * Reads payment state from Polar (S12). Polar is the only source of
+     * truth for who has paid; nothing in our database duplicates it.
+     */
+    payments: Payments;
     /**
      * Generated at the context boundary, once per request. Carried onto job
      * event payloads and model call records, so one identifier links a user

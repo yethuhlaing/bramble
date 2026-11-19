@@ -71,9 +71,9 @@ export default function HomeScene({ children, books, isFixture }: HomeData) {
                     <>
                         <ParallaxLayer
                             depth={-0.9}
-                            className="md:absolute md:inset-x-10 md:top-[42%]"
+                            className="md:absolute md:inset-x-10 md:top-[52%]"
                         >
-                            <ul className="flex flex-col gap-4 md:flex-row md:items-end md:justify-center md:gap-10">
+                            <ul className="flex flex-col gap-4 md:flex-row md:items-start md:justify-center md:gap-10">
                                 {children.map((child, index) => (
                                     <li key={child.id}>
                                         <CharacterCard
@@ -94,7 +94,9 @@ export default function HomeScene({ children, books, isFixture }: HomeData) {
 
                         <ParallaxLayer
                             depth={-1.6}
-                            className="md:absolute md:top-[14%] md:left-1/2 md:w-[26rem] md:-translate-x-1/2"
+                            /* Centred with auto margins, not -translate-x-1/2:
+                               the parallax lean already owns `translate`. */
+                            className="md:absolute md:inset-x-0 md:top-[16%] md:mx-auto md:w-[26rem]"
                         >
                             <MakeAStoryBook />
                         </ParallaxLayer>
