@@ -102,6 +102,7 @@ const profileWithDog: EngineProfile = {
     name: "Ayla",
     pronouns: "she/her",
     ageBand: "5-7",
+    readingLevel: "early_reader",
     familyStructure: "two_parents",
     worldDetails: {
         pets: [{ name: "Biscuit", species: "dog" }],
@@ -112,6 +113,7 @@ const profileWithoutPet: EngineProfile = {
     name: "Ayla",
     pronouns: "she/her",
     ageBand: "5-7",
+    readingLevel: "early_reader",
     familyStructure: "two_parents",
     worldDetails: {},
 };

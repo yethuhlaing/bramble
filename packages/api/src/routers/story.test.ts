@@ -248,12 +248,12 @@ describe("story router (S4 skeleton engine)", () => {
             expect(page.text).toContain("Ayla");
             expect(page.text).not.toMatch(/\{\{/);
         }
-        expect(
-            after.pages.find((p) => p.beatId === "worry")?.text,
-        ).toContain("the first day at a new school");
-        expect(
-            after.pages.find((p) => p.beatId === "comfort")?.text,
-        ).toContain("Biscuit");
+        expect(after.pages.find((p) => p.beatId === "worry")?.text).toContain(
+            "the first day at a new school",
+        );
+        expect(after.pages.find((p) => p.beatId === "comfort")?.text).toContain(
+            "Biscuit",
+        );
 
         const listed = await h.caller.story.listForChild({
             childId: child.id,
@@ -348,9 +348,7 @@ describe("story router (S4 skeleton engine)", () => {
         });
         const events = await h.cache.readProgressSince(story.id, null);
         const working = events.filter((e) => e.state === "working");
-        expect(working.length).toBeGreaterThanOrEqual(
-            SKELETON.beats.length,
-        );
+        expect(working.length).toBeGreaterThanOrEqual(SKELETON.beats.length);
         const last = events.at(-1);
         expect(last?.terminal).toBe(true);
         expect(last?.ratio).toBe(1);
@@ -436,5 +434,30 @@ describe("story router (S4 skeleton engine)", () => {
         expect(
             afterBlocked.pages.find((p) => p.beatId === "opening"),
         ).toBeUndefined();
+    });
+
+    it("fails loudly when a Page violates the Reading Level, measured on the output (S5)", async () => {
+        const child = await createChild(); // early_reader: max 12 words/sentence
+        const story = await startStory(child.id);
+        stubSafeGeneration();
+        // Overwrite the opening narration with a sentence over the cap.
+        const tooLong =
+            "She thinks about all of the things she will see when she gets there";
+        h.ai.stubText("wakes up. {{slot:", { narration: tooLong });
+
+        await h.caller.story.generate({
+            childId: child.id,
+            storyId: story.id,
+        });
+
+        const after = await h.caller.story.get({
+            childId: child.id,
+            storyId: story.id,
+        });
+        expect(after.status).toBe("failed");
+        expect(after.failureReason).toMatch(/reading level/i);
+        expect(after.failureReason).toMatch(/early_reader/);
+        // The violating Page never ships.
+        expect(after.pages.find((p) => p.beatId === "opening")).toBeUndefined();
     });
 });

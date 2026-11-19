@@ -6,6 +6,7 @@ import { page, scenario, story } from "@cartoon/db/schema/story";
 import { fanOut, type EventPayload, type StepRunner } from "@cartoon/jobs";
 import {
     buildPagePlan,
+    checkReadingLevel,
     parseSkeleton,
     renderPageText,
     type EngineProfile,
@@ -110,6 +111,7 @@ export async function runGenerateStory(
                     name: row.profileVersion.name,
                     pronouns: row.profileVersion.pronouns,
                     ageBand: row.profileVersion.ageBand,
+                    readingLevel: row.profileVersion.readingLevel,
                     familyStructure: row.profileVersion.familyStructure,
                     worldDetails: row.profileVersion.worldDetails,
                 } as EngineProfile,
@@ -176,6 +178,17 @@ export async function runGenerateStory(
                     { requestId },
                 );
                 const text = renderPageText(planned, value);
+                // S5: Reading Level is measured on the output, never assumed
+                // from the template (ADR 0003). A violation discards the Page
+                // and fails the Story with the concrete rule it broke.
+                const level = loaded!.profile.readingLevel;
+                const readingReport = checkReadingLevel(text, level);
+                if (!readingReport.ok) {
+                    throw new ReadingLevelViolationError(
+                        level,
+                        readingReport.violations,
+                    );
+                }
                 // S14 gate 2: a not-ok output is discarded, never persisted.
                 const verdict = await postGenerationGate(
                     ai,
@@ -271,9 +284,7 @@ export async function runGenerateStory(
     } catch (error) {
         const refused = error instanceof GateRejectedError;
         const reason =
-            error instanceof Error
-                ? error.message
-                : "Story generation failed";
+            error instanceof Error ? error.message : "Story generation failed";
         await step.run("mark-failed", async () => {
             await db
                 .update(story)
@@ -300,5 +311,18 @@ class GateRejectedError extends Error {
     constructor(reason: string) {
         super(`Blocked by a safety gate: ${reason}`);
         this.name = "GateRejectedError";
+    }
+}
+
+/**
+ * Generated text broke the Reading Level's rules (S5). The message is the
+ * Guardian-facing failure reason, so it names the level and each violation.
+ */
+class ReadingLevelViolationError extends Error {
+    constructor(level: string, violations: string[]) {
+        super(
+            `Generated text violates the ${level} Reading Level: ${violations.join("; ")}`,
+        );
+        this.name = "ReadingLevelViolationError";
     }
 }
