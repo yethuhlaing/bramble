@@ -1,4 +1,4 @@
-import { EmptyLibraryScene } from "@cartoon/ui/components/brand/empty-states";
+import { EmptyLibraryScene } from "@bramble/ui/components/brand/empty-states";
 import type { Route } from "next";
 import Link from "next/link";
 

@@ -1,15 +1,15 @@
-import { createAi, overridesFromEnv } from "@cartoon/ai";
-import { runGenerateStory } from "@cartoon/api/jobs/generateStory";
-import { createAuth, createPayments } from "@cartoon/auth";
-import { createCache } from "@cartoon/cache";
-import { createDb } from "@cartoon/db";
+import { createAi, overridesFromEnv } from "@bramble/ai";
+import { runGenerateStory } from "@bramble/api/jobs/generateStory";
+import { createAuth, createPayments } from "@bramble/auth";
+import { createCache } from "@bramble/cache";
+import { createDb } from "@bramble/db";
 import {
     createInngestClient,
     createJobFunctions,
     createJobs,
     EVENTS,
-} from "@cartoon/jobs";
-import { createStorage } from "@cartoon/storage";
+} from "@bramble/jobs";
+import { createStorage } from "@bramble/storage";
 
 import { ENV } from "./env.server";
 import { recordModelCall, tagRequest, warnDegraded } from "./observability";
@@ -67,9 +67,9 @@ export const inngest = createInngestClient(jobsConfig, {
 export const jobs = createJobs(inngest, cache, { isDev: isDevelopment });
 
 /**
- * Story generation (S4). Defined here rather than in @cartoon/jobs because
+ * Story generation (S4). Defined here rather than in @bramble/jobs because
  * the body needs the database and the model, which `createJobFunctions`
- * does not carry; the body itself lives in @cartoon/api so the test fake
+ * does not carry; the body itself lives in @bramble/api so the test fake
  * runs the same code inline.
  */
 const generateStory = inngest.createFunction(

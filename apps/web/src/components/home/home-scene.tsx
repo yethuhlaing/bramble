@@ -1,12 +1,12 @@
 "use client";
 
-import { EmptyChildrenScene } from "@cartoon/ui/components/brand/empty-states";
+import { EmptyChildrenScene } from "@bramble/ui/components/brand/empty-states";
 import {
     HomeBackdrop,
     HomeDoor,
     HomeOpenBook,
     HomeShelf,
-} from "@cartoon/ui/components/brand/home-scene";
+} from "@bramble/ui/components/brand/home-scene";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useRef } from "react";

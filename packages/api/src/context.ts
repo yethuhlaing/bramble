@@ -1,9 +1,9 @@
-import type { Ai } from "@cartoon/ai";
-import type { Payments, Session } from "@cartoon/auth";
-import type { Cache } from "@cartoon/cache";
-import type { Database } from "@cartoon/db";
-import type { Jobs } from "@cartoon/jobs";
-import type { Storage } from "@cartoon/storage";
+import type { Ai } from "@bramble/ai";
+import type { Payments, Session } from "@bramble/auth";
+import type { Cache } from "@bramble/cache";
+import type { Database } from "@bramble/db";
+import type { Jobs } from "@bramble/jobs";
+import type { Storage } from "@bramble/storage";
 
 /**
  * The dependency contract for the entire API surface, and the seam the whole

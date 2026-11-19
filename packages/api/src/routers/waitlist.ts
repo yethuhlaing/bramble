@@ -1,4 +1,4 @@
-import { waitlist } from "@cartoon/db/schema/waitlist";
+import { waitlist } from "@bramble/db/schema/waitlist";
 import { z } from "zod";
 
 import { publicProcedure, router } from "../index";

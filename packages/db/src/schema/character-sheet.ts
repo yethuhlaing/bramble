@@ -30,7 +30,7 @@ export const characterSheet = pgTable(
         profileVersionId: text("profile_version_id")
             .notNull()
             .references(() => profileVersion.id, { onDelete: "cascade" }),
-        /** Content-addressed `@cartoon/storage` key of the reference image. */
+        /** Content-addressed `@bramble/storage` key of the reference image. */
         imageKey: text("image_key").notNull(),
         /** Which House Style LoRA minted this sheet, for provenance. */
         styleLoraId: text("style_lora_id").notNull(),

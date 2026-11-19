@@ -1,4 +1,4 @@
-import { resolveTier, type Tier } from "@cartoon/api/tier";
+import { resolveTier, type Tier } from "@bramble/api/tier";
 import Link from "next/link";
 
 import BillingPanel from "@/components/account/billing-panel";

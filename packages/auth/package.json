@@ -1,5 +1,5 @@
 {
-    "name": "@cartoon/auth",
+    "name": "@bramble/auth",
     "type": "module",
     "exports": {
         ".": "./src/index.ts",
@@ -11,7 +11,7 @@
     "dependencies": {
         "@better-auth/core": "1.7.22",
         "@better-auth/drizzle-adapter": "1.7.22",
-        "@cartoon/db": "workspace:*",
+        "@bramble/db": "workspace:*",
         "@polar-sh/better-auth": "catalog:",
         "@polar-sh/sdk": "catalog:",
         "better-auth": "catalog:",
@@ -19,7 +19,7 @@
         "zod": "catalog:"
     },
     "devDependencies": {
-        "@cartoon/config": "workspace:*",
+        "@bramble/config": "workspace:*",
         "typescript": "catalog:"
     }
 }

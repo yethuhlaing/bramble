@@ -1,4 +1,4 @@
-import { waitlist } from "@cartoon/db/schema/waitlist";
+import { waitlist } from "@bramble/db/schema/waitlist";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 

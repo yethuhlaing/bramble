@@ -18,8 +18,8 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-    title: "cartoon",
-    description: "cartoon",
+    title: "Bramble",
+    description: "Bramble",
 };
 
 export default function RootLayout({

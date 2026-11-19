@@ -18,7 +18,7 @@ import { child, profileVersion } from "./child";
  * A Skeleton version is immutable once live: edits create a new version. The
  * sign-off (reviewed_by/reviewed_at) and the sample-output review are both
  * recorded here so going live is auditable. The Skeleton content itself is
- * jsonb validated by `skeletonSchema` from @cartoon/story at authoring time.
+ * jsonb validated by `skeletonSchema` from @bramble/story at authoring time.
  */
 
 export const scenario = pgTable(
@@ -37,7 +37,7 @@ export const scenario = pgTable(
         sensitive: boolean("sensitive").default(false).notNull(),
         /**
          * Intake questions (S3): 3–6 typed questions, shaped by
-         * `intakeQuestionsSchema` from @cartoon/story and validated in the
+         * `intakeQuestionsSchema` from @bramble/story and validated in the
          * router at authoring time. Null until authored. Answers are given
          * per Story (S4) and validated with `validateIntakeAnswers`.
          */
@@ -65,7 +65,7 @@ export const skeletonVersion = pgTable(
         /** "full" or "short" (ADR 0004: every Scenario needs both). */
         kind: text("kind").notNull(),
         version: integer("version").notNull(),
-        /** The authored Skeleton, shaped by @cartoon/story skeletonSchema. */
+        /** The authored Skeleton, shaped by @bramble/story skeletonSchema. */
         content: jsonb("content").$type<unknown>().notNull(),
         /** "draft" | "live". Live versions are immutable. */
         status: text("status").default("draft").notNull(),
@@ -104,7 +104,7 @@ export type StoryStatus = (typeof STORY_STATUSES)[number];
 /** Typed IntakeAnswers (S3): engine variables keyed by question key. */
 export type StoryIntakeAnswers = Record<string, string | boolean>;
 
-/** The Parent Letter (S6), shaped by `parentLetterSchema` in @cartoon/story. */
+/** The Parent Letter (S6), shaped by `parentLetterSchema` in @bramble/story. */
 export type StoryParentLetter = {
     whatItDoes: string;
     howToUse: string;
@@ -143,7 +143,7 @@ export const story = pgTable(
          */
         title: text("title"),
         dedication: text("dedication"),
-        /** Shaped by `parentLetterSchema` from @cartoon/story. */
+        /** Shaped by `parentLetterSchema` from @bramble/story. */
         parentLetter: jsonb("parent_letter").$type<StoryParentLetter>(),
         /** Validated with `validateIntakeAnswers` before the Story starts. */
         intakeAnswers: jsonb("intake_answers")
@@ -152,7 +152,7 @@ export const story = pgTable(
         /** Guardian-facing reason, set exactly when status is "failed". */
         failureReason: text("failure_reason"),
         /**
-         * Content-addressed `@cartoon/storage` key of the Cover art (S8),
+         * Content-addressed `@bramble/storage` key of the Cover art (S8),
          * in the private bucket. Regeneration points this at a NEW key; the
          * old object is never overwritten.
          */
@@ -194,7 +194,7 @@ export const page = pgTable(
         variantId: text("variant_id").notNull(),
         text: text("text").notNull(),
         /**
-         * Content-addressed `@cartoon/storage` key of this Page's scene art
+         * Content-addressed `@bramble/storage` key of this Page's scene art
          * (S8), in the private bucket. Null until illustrated; regeneration
          * points at a NEW key, never overwrites.
          */

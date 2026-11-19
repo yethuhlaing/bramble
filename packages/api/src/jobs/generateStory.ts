@@ -1,9 +1,9 @@
-import type { Ai } from "@cartoon/ai";
-import type { Cache } from "@cartoon/cache";
-import type { Database } from "@cartoon/db";
-import type { Storage } from "@cartoon/storage";
-import { page, scenario, story } from "@cartoon/db/schema/story";
-import { fanOut, type EventPayload, type StepRunner } from "@cartoon/jobs";
+import type { Ai } from "@bramble/ai";
+import type { Cache } from "@bramble/cache";
+import type { Database } from "@bramble/db";
+import type { Storage } from "@bramble/storage";
+import { page, scenario, story } from "@bramble/db/schema/story";
+import { fanOut, type EventPayload, type StepRunner } from "@bramble/jobs";
 import {
     buildPagePlan,
     checkReadingLevel,
@@ -15,7 +15,7 @@ import {
     type PagePlan,
     type ParentLetter,
     type Sensitivities,
-} from "@cartoon/story";
+} from "@bramble/story";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -44,7 +44,7 @@ export type GenerateStoryServices = {
 /**
  * The Story generation job (S4).
  *
- * The engine (pure, @cartoon/story) owns the plan: Beat order, Variant
+ * The engine (pure, @bramble/story) owns the plan: Beat order, Variant
  * choice, variable interpolation. One Page's text is one model call and one
  * step, per F4's granularity rule; progress is published per step under the
  * Story id, so the Guardian's SSE stream never appears stalled.

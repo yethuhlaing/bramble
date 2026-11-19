@@ -1,5 +1,5 @@
-import type { Database } from "@cartoon/db";
-import { generationEvent } from "@cartoon/db/schema/generation";
+import type { Database } from "@bramble/db";
+import { generationEvent } from "@bramble/db/schema/generation";
 
 /**
  * Writes the one audit row every generation must leave behind (S15).

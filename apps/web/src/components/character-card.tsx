@@ -1,7 +1,7 @@
 import {
     CharacterPortrait,
     portraitTone,
-} from "@cartoon/ui/components/brand/character-portrait";
+} from "@bramble/ui/components/brand/character-portrait";
 import Link from "next/link";
 import type { Route } from "next";
 

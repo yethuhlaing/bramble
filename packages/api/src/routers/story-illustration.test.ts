@@ -1,7 +1,7 @@
-import { generationEvent } from "@cartoon/db/schema/generation";
-import { page, scenario, skeletonVersion, story } from "@cartoon/db/schema/story";
-import type { StepRunner } from "@cartoon/jobs";
-import { HOUSE_STYLE, type Skeleton } from "@cartoon/story";
+import { generationEvent } from "@bramble/db/schema/generation";
+import { page, scenario, skeletonVersion, story } from "@bramble/db/schema/story";
+import type { StepRunner } from "@bramble/jobs";
+import { HOUSE_STYLE, type Skeleton } from "@bramble/story";
 import { and, asc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 

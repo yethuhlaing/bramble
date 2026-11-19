@@ -1,5 +1,5 @@
 {
-    "name": "@cartoon/storage",
+    "name": "@bramble/storage",
     "type": "module",
     "exports": {
         ".": "./src/index.ts",
@@ -13,7 +13,7 @@
         "@aws-sdk/s3-request-presigner": "^3.1172.0"
     },
     "devDependencies": {
-        "@cartoon/config": "workspace:*",
+        "@bramble/config": "workspace:*",
         "typescript": "catalog:"
     }
 }

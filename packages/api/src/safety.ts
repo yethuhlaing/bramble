@@ -1,4 +1,4 @@
-import { AiError, type Ai, type CallContext } from "@cartoon/ai";
+import { AiError, type Ai, type CallContext } from "@bramble/ai";
 import {
     detectCrisis,
     findSensitivityViolations,
@@ -8,11 +8,11 @@ import {
     allowsImprovisation,
     type ResourceLink,
     type Sensitivities,
-} from "@cartoon/story";
+} from "@bramble/story";
 
 /**
  * The safety gates around Story generation (S14). The rules themselves are
- * pure predicates in `@cartoon/story` (safety.ts); this module applies them
+ * pure predicates in `@bramble/story` (safety.ts); this module applies them
  * plus `text.guard` moderation, which needs the `ai` interface.
  *
  * Call contract for the engine (S4):

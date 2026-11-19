@@ -4,12 +4,12 @@ import {
     ChoiceMark,
     NoMark,
     YesMark,
-} from "@cartoon/ui/components/brand/choice-marks";
+} from "@bramble/ui/components/brand/choice-marks";
 import {
     CharacterPortrait,
     portraitTone,
-} from "@cartoon/ui/components/brand/character-portrait";
-import { ScenarioCover } from "@cartoon/ui/components/brand/scenario-cover";
+} from "@bramble/ui/components/brand/character-portrait";
+import { ScenarioCover } from "@bramble/ui/components/brand/scenario-cover";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

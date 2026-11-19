@@ -1,12 +1,12 @@
 "use client";
 
-import { ChildCharacter } from "@cartoon/ui/components/brand/child-character";
+import { ChildCharacter } from "@bramble/ui/components/brand/child-character";
 import {
     FamilyStructureScene,
     familyStructureLabel,
-} from "@cartoon/ui/components/brand/family-structures";
-import { Mascot } from "@cartoon/ui/components/brand/mascot";
-import { WorldIcon } from "@cartoon/ui/components/brand/world-icons";
+} from "@bramble/ui/components/brand/family-structures";
+import { Mascot } from "@bramble/ui/components/brand/mascot";
+import { WorldIcon } from "@bramble/ui/components/brand/world-icons";
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

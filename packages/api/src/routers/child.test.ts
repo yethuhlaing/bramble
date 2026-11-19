@@ -1,4 +1,4 @@
-import { child, guardianship, profileVersion } from "@cartoon/db/schema/child";
+import { child, guardianship, profileVersion } from "@bramble/db/schema/child";
 import { eq, getTableColumns } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 

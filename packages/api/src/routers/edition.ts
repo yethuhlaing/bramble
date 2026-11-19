@@ -1,7 +1,7 @@
-import type { Database } from "@cartoon/db";
-import { book, type BookContent } from "@cartoon/db/schema/book";
-import { edition, EDITION_MEDIA } from "@cartoon/db/schema/edition";
-import type { Storage, StorageKey } from "@cartoon/storage";
+import type { Database } from "@bramble/db";
+import { book, type BookContent } from "@bramble/db/schema/book";
+import { edition, EDITION_MEDIA } from "@bramble/db/schema/edition";
+import type { Storage, StorageKey } from "@bramble/storage";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";

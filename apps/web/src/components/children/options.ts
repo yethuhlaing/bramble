@@ -1,11 +1,11 @@
 import type {
     ComfortIcon,
     PetIcon,
-} from "@cartoon/ui/components/brand/world-icons";
+} from "@bramble/ui/components/brand/world-icons";
 import type {
     HairLength,
     HairTexture,
-} from "@cartoon/ui/components/brand/child-character";
+} from "@bramble/ui/components/brand/child-character";
 
 /**
  * The visual answers the profile builder offers (W4).

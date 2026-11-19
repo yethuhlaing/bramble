@@ -1,4 +1,4 @@
-import { parseStorageKey } from "@cartoon/storage";
+import { parseStorageKey } from "@bramble/storage";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { createHarness, TEST_REQUEST_ID } from "./harness";
@@ -156,9 +156,9 @@ describe("platform wiring", () => {
     });
 
     it("resolves model roles, respecting environment overrides", async () => {
-        const { createFakeAi } = await import("@cartoon/ai");
-        const { createFakeStorage } = await import("@cartoon/storage");
-        const { overridesFromEnv } = await import("@cartoon/ai");
+        const { createFakeAi } = await import("@bramble/ai");
+        const { createFakeStorage } = await import("@bramble/storage");
+        const { overridesFromEnv } = await import("@bramble/ai");
 
         const defaults = createFakeAi({ storage: createFakeStorage() });
         expect(defaults.resolve("text.quality")).toBe("gemini-2.5-pro");

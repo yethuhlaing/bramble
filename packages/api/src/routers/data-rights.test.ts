@@ -1,5 +1,5 @@
-import { profileVersion } from "@cartoon/db/schema/child";
-import { generationEvent } from "@cartoon/db/schema/generation";
+import { profileVersion } from "@bramble/db/schema/child";
+import { generationEvent } from "@bramble/db/schema/generation";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 

@@ -1,6 +1,6 @@
-import { generationEvent } from "@cartoon/db/schema/generation";
-import { scenario, skeletonVersion } from "@cartoon/db/schema/story";
-import type { Skeleton } from "@cartoon/story";
+import { generationEvent } from "@bramble/db/schema/generation";
+import { scenario, skeletonVersion } from "@bramble/db/schema/story";
+import type { Skeleton } from "@bramble/story";
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 

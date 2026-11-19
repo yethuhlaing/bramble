@@ -1,7 +1,7 @@
 "use client";
 
-import type { Tier } from "@cartoon/api/tier";
-import { Button } from "@cartoon/ui/components/button";
+import type { Tier } from "@bramble/api/tier";
+import { Button } from "@bramble/ui/components/button";
 import { useState } from "react";
 import { toast } from "sonner";
 

@@ -15,7 +15,7 @@ import type * as React from "react";
  * heard of.
  */
 
-/** Mirrors SCENARIO_CATEGORIES in @cartoon/story (kept loose: no dependency). */
+/** Mirrors SCENARIO_CATEGORIES in @bramble/story (kept loose: no dependency). */
 export type ScenarioCoverCategory =
     | "family-changes"
     | "fears"

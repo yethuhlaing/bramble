@@ -1,4 +1,4 @@
-import { type Cache, jobIdempotencyKey } from "@cartoon/cache";
+import { type Cache, jobIdempotencyKey } from "@bramble/cache";
 import { Inngest } from "inngest";
 
 import type { JobsConfig } from "./config";
@@ -6,7 +6,7 @@ import { EVENTS, type EventInput, type EventName } from "./events";
 import { serveGuard } from "./serve";
 import type { Jobs, PublishOptions, PublishResult } from "./types";
 
-export const INNGEST_APP_ID = "cartoon";
+export const INNGEST_APP_ID = "bramble";
 
 /** Long enough to cover a retried client submit, short enough to free the key. */
 const DEFAULT_IDEMPOTENCY_WINDOW_SECONDS = 15 * 60;

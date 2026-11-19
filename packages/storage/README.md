@@ -1,4 +1,4 @@
-# `@cartoon/storage`
+# `@bramble/storage`
 
 Cloudflare R2 behind a `Storage` interface, reached over the S3-compatible
 protocol. **Nothing outside this package imports an S3 client.**
@@ -79,4 +79,4 @@ old URL from serving stale content under a new identity.
 
 `createFakeStorage()` implements the same `Storage` interface in memory. It
 adds `keys()` for asserting on layout and `signed` for asserting on signed-URL
-lifetimes. Tests get it through the harness in `@cartoon/api/testing`.
+lifetimes. Tests get it through the harness in `@bramble/api/testing`.

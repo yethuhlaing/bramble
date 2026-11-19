@@ -1,4 +1,4 @@
-import type { AppRouter } from "@cartoon/api/routers/index";
+import type { AppRouter } from "@bramble/api/routers/index";
 import type { inferProcedureOutput } from "@trpc/server";
 
 /**

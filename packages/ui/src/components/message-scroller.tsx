@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@cartoon/ui/components/button";
-import { cn } from "@cartoon/ui/lib/utils";
+import { Button } from "@bramble/ui/components/button";
+import { cn } from "@bramble/ui/lib/utils";
 import {
     MessageScroller as MessageScrollerPrimitive,
     useMessageScroller,

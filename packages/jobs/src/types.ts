@@ -5,7 +5,7 @@ export type PublishOptions = {
     requestId: string;
     /**
      * Caller-supplied idempotency key. A duplicate key within the window is a
-     * no-op. Keys live in `@cartoon/cache`.
+     * no-op. Keys live in `@bramble/cache`.
      */
     idempotencyKey?: string;
     /** Defaults to the factory's configured window. */

@@ -1,6 +1,6 @@
-import type { Session } from "@cartoon/auth";
-import { user } from "@cartoon/db/schema/auth";
-import { AGE_BANDS, type SkeletonKind } from "@cartoon/story";
+import type { Session } from "@bramble/auth";
+import { user } from "@bramble/db/schema/auth";
+import { AGE_BANDS, type SkeletonKind } from "@bramble/story";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import { createHarness, type Harness } from "../testing/harness";

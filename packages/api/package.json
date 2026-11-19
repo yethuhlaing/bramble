@@ -1,5 +1,5 @@
 {
-    "name": "@cartoon/api",
+    "name": "@bramble/api",
     "type": "module",
     "exports": {
         ".": "./src/index.ts",
@@ -9,13 +9,13 @@
         "check-types": "tsc --noEmit"
     },
     "dependencies": {
-        "@cartoon/ai": "workspace:*",
-        "@cartoon/auth": "workspace:*",
-        "@cartoon/cache": "workspace:*",
-        "@cartoon/db": "workspace:*",
-        "@cartoon/jobs": "workspace:*",
-        "@cartoon/storage": "workspace:*",
-        "@cartoon/story": "workspace:*",
+        "@bramble/ai": "workspace:*",
+        "@bramble/auth": "workspace:*",
+        "@bramble/cache": "workspace:*",
+        "@bramble/db": "workspace:*",
+        "@bramble/jobs": "workspace:*",
+        "@bramble/storage": "workspace:*",
+        "@bramble/story": "workspace:*",
         "@trpc/client": "catalog:",
         "@trpc/server": "catalog:",
         "drizzle-orm": "catalog:",
@@ -23,7 +23,7 @@
         "zod": "catalog:"
     },
     "devDependencies": {
-        "@cartoon/config": "workspace:*",
+        "@bramble/config": "workspace:*",
         "typescript": "catalog:"
     }
 }

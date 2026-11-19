@@ -1,4 +1,4 @@
-import { HeroScene } from "@cartoon/ui/components/brand/hero-scene";
+import { HeroScene } from "@bramble/ui/components/brand/hero-scene";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 

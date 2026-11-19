@@ -30,7 +30,7 @@ triggered it, via the request identifier alone** — which matters because a job
 runs in a separate invocation, minutes after the click that caused it, with
 nothing else in common.
 
-`@cartoon/jobs` makes the event field structural: a compile-time guard in
+`@bramble/jobs` makes the event field structural: a compile-time guard in
 `events.ts` rejects a registry entry whose payload lacks `requestId`. A chain
 that depends on everyone remembering is a chain that breaks.
 

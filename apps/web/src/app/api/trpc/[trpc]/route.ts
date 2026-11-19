@@ -1,4 +1,4 @@
-import { appRouter } from "@cartoon/api/routers/index";
+import { appRouter } from "@bramble/api/routers/index";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { NextRequest } from "next/server";
 

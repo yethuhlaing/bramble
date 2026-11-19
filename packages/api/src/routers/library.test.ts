@@ -1,6 +1,6 @@
-import { book, type BookContent } from "@cartoon/db/schema/book";
-import { guardianship } from "@cartoon/db/schema/child";
-import { scenario, skeletonVersion, story } from "@cartoon/db/schema/story";
+import { book, type BookContent } from "@bramble/db/schema/book";
+import { guardianship } from "@bramble/db/schema/child";
+import { scenario, skeletonVersion, story } from "@bramble/db/schema/story";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";

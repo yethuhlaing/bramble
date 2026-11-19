@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@cartoon/ui/components/button";
+import { Button } from "@bramble/ui/components/button";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";

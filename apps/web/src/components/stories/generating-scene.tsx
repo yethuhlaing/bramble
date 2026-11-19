@@ -1,7 +1,7 @@
 "use client";
 
-import { EmptyGeneratingScene } from "@cartoon/ui/components/brand/empty-states";
-import { Mascot } from "@cartoon/ui/components/brand/mascot";
+import { EmptyGeneratingScene } from "@bramble/ui/components/brand/empty-states";
+import { Mascot } from "@bramble/ui/components/brand/mascot";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";

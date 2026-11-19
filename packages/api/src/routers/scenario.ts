@@ -1,12 +1,12 @@
-import type { Database } from "@cartoon/db";
-import { scenario, skeletonVersion } from "@cartoon/db/schema/story";
+import type { Database } from "@bramble/db";
+import { scenario, skeletonVersion } from "@bramble/db/schema/story";
 import {
     intakeQuestionsSchema,
     scenarioCategorySchema,
     scenarioInputSchema,
     sensitiveScenarioNotice,
     skeletonSchema,
-} from "@cartoon/story";
+} from "@bramble/story";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";

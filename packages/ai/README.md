@@ -1,4 +1,4 @@
-# `@cartoon/ai`
+# `@bramble/ai`
 
 Text and image generation behind a **model-role registry**. Callers select a
 role, never a model identifier.
@@ -121,4 +121,4 @@ value)` pins an exact value where a test cares, and `failNext(match, kind)`
   exercised rather than assumed.
 
 It records `textCalls`, `imageCalls` and `records`, so cost accounting is
-assertable. Tests get the fake through the harness in `@cartoon/api/testing`.
+assertable. Tests get the fake through the harness in `@bramble/api/testing`.

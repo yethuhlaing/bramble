@@ -28,14 +28,14 @@ import {
 const VERSION = "v1";
 
 export function newChildDraftKey(): string {
-    return `cartoon.child-draft.${VERSION}.new`;
+    return `bramble.child-draft.${VERSION}.new`;
 }
 
 export function childDraftKey(
     childId: string,
     profileVersionId: string,
 ): string {
-    return `cartoon.child-draft.${VERSION}.${childId}.${profileVersionId}`;
+    return `bramble.child-draft.${VERSION}.${childId}.${profileVersionId}`;
 }
 
 type StoredDraft = {

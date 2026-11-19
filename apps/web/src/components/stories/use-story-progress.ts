@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
  * would be re-subscribed forever.
  */
 
-/** Mirrors `ProgressEvent` from @cartoon/cache, over the wire. */
+/** Mirrors `ProgressEvent` from @bramble/cache, over the wire. */
 export type StoryProgress = {
     id: string;
     jobId: string;

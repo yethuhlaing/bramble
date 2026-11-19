@@ -1,4 +1,4 @@
-import type { Cache } from "@cartoon/cache";
+import type { Cache } from "@bramble/cache";
 import type { Inngest } from "inngest";
 
 import type { JobsConfig } from "./config";

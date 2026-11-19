@@ -1,6 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
-import type { Database } from "@cartoon/db";
-import * as schema from "@cartoon/db/schema/auth";
+import type { Database } from "@bramble/db";
+import * as schema from "@bramble/db/schema/auth";
 import { polar, checkout, portal } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";

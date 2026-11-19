@@ -1,4 +1,4 @@
-import { tenantPrefix, type Storage } from "@cartoon/storage";
+import { tenantPrefix, type Storage } from "@bramble/storage";
 
 /**
  * Every entity type that stores objects under a Child tenant (F2 key layout:

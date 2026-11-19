@@ -1,4 +1,4 @@
-import { Mascot } from "@cartoon/ui/components/brand/mascot";
+import { Mascot } from "@bramble/ui/components/brand/mascot";
 
 /**
  * The frame around `/login` and `/register`. Both are reachable by direct URL

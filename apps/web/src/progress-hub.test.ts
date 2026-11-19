@@ -1,6 +1,6 @@
-import { createFakeCache } from "@cartoon/cache";
-import { createFakeJobs, runProgressDemo } from "@cartoon/jobs";
-import type { ProgressEvent } from "@cartoon/cache";
+import { createFakeCache } from "@bramble/cache";
+import { createFakeJobs, runProgressDemo } from "@bramble/jobs";
+import type { ProgressEvent } from "@bramble/cache";
 import { describe, expect, it } from "vitest";
 
 import { createProgressHub } from "./progress-hub";

@@ -1,5 +1,5 @@
 {
-    "name": "@cartoon/db",
+    "name": "@bramble/db",
     "type": "module",
     "exports": {
         ".": "./src/index.ts",
@@ -19,7 +19,7 @@
         "zod": "catalog:"
     },
     "devDependencies": {
-        "@cartoon/config": "workspace:*",
+        "@bramble/config": "workspace:*",
         "drizzle-kit": "1.0.0-rc.5",
         "typescript": "catalog:",
         "varlock": "catalog:"

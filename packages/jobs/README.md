@@ -1,4 +1,4 @@
-# `@cartoon/jobs`
+# `@bramble/jobs`
 
 Inngest behind a typed event registry. Story generation is minutes of model
 calls and cannot run inside a request.
@@ -75,7 +75,7 @@ user action to its background work and its provider calls.
 
 Caller-supplied. `publish` takes an optional `idempotencyKey`, and a duplicate
 key inside the window is a **no-op** returning `published: false`. Keys live
-in `@cartoon/cache` under `job:idem:`.
+in `@bramble/cache` under `job:idem:`.
 
 Caller-supplied rather than derived, because only the caller knows what makes
 two submissions the same submission.
@@ -101,4 +101,4 @@ iterated expensive work inside one step shows up as one step id instead of N.
 Idempotency goes through the same `Cache` the real implementation uses, so
 tests exercise the real claim semantics rather than a second copy of them.
 
-Tests get the fake through the harness in `@cartoon/api/testing`.
+Tests get the fake through the harness in `@bramble/api/testing`.

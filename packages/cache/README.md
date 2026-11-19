@@ -1,10 +1,10 @@
-# `@cartoon/cache`
+# `@bramble/cache`
 
 Upstash Redis behind a `Cache` interface covering three key namespaces.
 **Nothing outside this package imports an Upstash client.**
 
 ```ts
-import { createCache, cacheKey } from "@cartoon/cache";
+import { createCache, cacheKey } from "@bramble/cache";
 
 const cache = createCache({
     UPSTASH_REDIS_REST_URL: "...",
@@ -73,7 +73,7 @@ appends to a per-job event list (for a client resuming from a cursor).
 Upstash's REST API supports neither pub/sub nor blocking reads, so the SSE
 reader in the web application polls `readProgressSince` with a cursor and
 backs off while a job is quiet. One reader serves every browser tab watching
-the same job; see `@cartoon/api`'s progress hub.
+the same job; see `@bramble/api`'s progress hub.
 
 The free tier's allowance of **500,000 commands per month** (verified against
 Upstash's pricing page, November 2026) is a real design constraint, and it is
@@ -89,5 +89,5 @@ or neither. It adds `setUnreachable()` for exercising the fail-open path,
 `warnings` for asserting on it, and an injectable clock so TTL expiry is
 testable without waiting.
 
-Tests get the fake through the harness in `@cartoon/api/testing`, not by
+Tests get the fake through the harness in `@bramble/api/testing`, not by
 constructing it directly.

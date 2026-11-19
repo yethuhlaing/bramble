@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@cartoon/ui/components/button";
-import { Input } from "@cartoon/ui/components/input";
+import { Button } from "@bramble/ui/components/button";
+import { Input } from "@bramble/ui/components/input";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";

@@ -11,15 +11,15 @@
         "auth:generate": "varlock run -- pnpm dlx auth@latest generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes"
     },
     "dependencies": {
-        "@cartoon/ai": "workspace:*",
-        "@cartoon/api": "workspace:*",
-        "@cartoon/auth": "workspace:*",
-        "@cartoon/cache": "workspace:*",
-        "@cartoon/db": "workspace:*",
-        "@cartoon/jobs": "workspace:*",
-        "@cartoon/storage": "workspace:*",
-        "@cartoon/story": "workspace:*",
-        "@cartoon/ui": "workspace:*",
+        "@bramble/ai": "workspace:*",
+        "@bramble/api": "workspace:*",
+        "@bramble/auth": "workspace:*",
+        "@bramble/cache": "workspace:*",
+        "@bramble/db": "workspace:*",
+        "@bramble/jobs": "workspace:*",
+        "@bramble/storage": "workspace:*",
+        "@bramble/story": "workspace:*",
+        "@bramble/ui": "workspace:*",
         "@polar-sh/better-auth": "catalog:",
         "@polar-sh/sdk": "catalog:",
         "@sentry/nextjs": "^11.14.0",
@@ -44,7 +44,7 @@
         "zod": "catalog:"
     },
     "devDependencies": {
-        "@cartoon/config": "workspace:*",
+        "@bramble/config": "workspace:*",
         "@tailwindcss/postcss": "catalog:",
         "@tanstack/react-query-devtools": "^5.107.1",
         "@types/node": "catalog:",

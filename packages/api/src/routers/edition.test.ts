@@ -1,6 +1,6 @@
-import { book } from "@cartoon/db/schema/book";
-import { scenario, skeletonVersion, story } from "@cartoon/db/schema/story";
-import type { Skeleton } from "@cartoon/story";
+import { book } from "@bramble/db/schema/book";
+import { scenario, skeletonVersion, story } from "@bramble/db/schema/story";
+import type { Skeleton } from "@bramble/story";
 import { eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";

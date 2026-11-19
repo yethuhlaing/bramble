@@ -1,6 +1,6 @@
-import type { Session } from "@cartoon/auth";
-import { user } from "@cartoon/db/schema/auth";
-import { MEDICAL_DISCLAIMER, type Sensitivities } from "@cartoon/story";
+import type { Session } from "@bramble/auth";
+import { user } from "@bramble/db/schema/auth";
+import { MEDICAL_DISCLAIMER, type Sensitivities } from "@bramble/story";
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
 
 import { postGenerationGate, preGenerationGate } from "./safety";

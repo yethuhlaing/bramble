@@ -1,5 +1,5 @@
-import type { AppRouter } from "@cartoon/api/routers/index";
-import type { IntakeQuestion } from "@cartoon/story";
+import type { AppRouter } from "@bramble/api/routers/index";
+import type { IntakeQuestion } from "@bramble/story";
 import type { inferProcedureOutput } from "@trpc/server";
 
 import { FIXTURE_CHILDREN } from "./home";

@@ -75,7 +75,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:packages/config
       '@types/node':
@@ -108,31 +108,31 @@ importers:
 
   apps/web:
     dependencies:
-      '@cartoon/ai':
+      '@bramble/ai':
         specifier: workspace:*
         version: link:../../packages/ai
-      '@cartoon/api':
+      '@bramble/api':
         specifier: workspace:*
         version: link:../../packages/api
-      '@cartoon/auth':
+      '@bramble/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@cartoon/cache':
+      '@bramble/cache':
         specifier: workspace:*
         version: link:../../packages/cache
-      '@cartoon/db':
+      '@bramble/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@cartoon/jobs':
+      '@bramble/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
-      '@cartoon/storage':
+      '@bramble/storage':
         specifier: workspace:*
         version: link:../../packages/storage
-      '@cartoon/story':
+      '@bramble/story':
         specifier: workspace:*
         version: link:../../packages/story
-      '@cartoon/ui':
+      '@bramble/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@polar-sh/better-auth':
@@ -202,7 +202,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../../packages/config
       '@tailwindcss/postcss':
@@ -232,7 +232,7 @@ importers:
       '@ai-sdk/google':
         specifier: ^4.0.122
         version: 4.0.122(zod@4.6.7)
-      '@cartoon/storage':
+      '@bramble/storage':
         specifier: workspace:*
         version: link:../storage
       '@fal-ai/client':
@@ -245,7 +245,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../config
       typescript:
@@ -254,25 +254,25 @@ importers:
 
   packages/api:
     dependencies:
-      '@cartoon/ai':
+      '@bramble/ai':
         specifier: workspace:*
         version: link:../ai
-      '@cartoon/auth':
+      '@bramble/auth':
         specifier: workspace:*
         version: link:../auth
-      '@cartoon/cache':
+      '@bramble/cache':
         specifier: workspace:*
         version: link:../cache
-      '@cartoon/db':
+      '@bramble/db':
         specifier: workspace:*
         version: link:../db
-      '@cartoon/jobs':
+      '@bramble/jobs':
         specifier: workspace:*
         version: link:../jobs
-      '@cartoon/storage':
+      '@bramble/storage':
         specifier: workspace:*
         version: link:../storage
-      '@cartoon/story':
+      '@bramble/story':
         specifier: workspace:*
         version: link:../story
       '@trpc/client':
@@ -291,7 +291,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../config
       typescript:
@@ -306,7 +306,7 @@ importers:
       '@better-auth/drizzle-adapter':
         specifier: 1.7.22
         version: 1.7.22(@better-auth/core@1.7.22(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.5(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(drizzle-orm@1.0.0-rc.5(@neondatabase/serverless@1.2.1)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(@upstash/redis@1.41.0)(pg@8.23.1)(zod@4.6.7))
-      '@cartoon/db':
+      '@bramble/db':
         specifier: workspace:*
         version: link:../db
       '@polar-sh/better-auth':
@@ -325,7 +325,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../config
       typescript:
@@ -338,7 +338,7 @@ importers:
         specifier: ^1.41.0
         version: 1.41.0
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../config
       typescript:
@@ -359,7 +359,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../config
       drizzle-kit:
@@ -374,7 +374,7 @@ importers:
 
   packages/jobs:
     dependencies:
-      '@cartoon/cache':
+      '@bramble/cache':
         specifier: workspace:*
         version: link:../cache
       inngest:
@@ -384,7 +384,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../config
       typescript:
@@ -400,7 +400,7 @@ importers:
         specifier: ^3.1172.0
         version: 3.1172.0
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../config
       typescript:
@@ -413,7 +413,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../config
       typescript:
@@ -453,7 +453,7 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
     devDependencies:
-      '@cartoon/config':
+      '@bramble/config':
         specifier: workspace:*
         version: link:../config
       '@tailwindcss/postcss':

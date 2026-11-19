@@ -1,12 +1,12 @@
-import type { Database } from "@cartoon/db";
+import type { Database } from "@bramble/db";
 import {
     child,
     guardianship,
     profileVersion,
     type ChildSensitivities,
     type ChildWorldDetails,
-} from "@cartoon/db/schema/child";
-import { ageBandSchema, READING_LEVELS } from "@cartoon/story";
+} from "@bramble/db/schema/child";
+import { ageBandSchema, READING_LEVELS } from "@bramble/story";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -28,16 +28,16 @@ import { purgeChildStorage } from "../purge";
 
 /**
  * ADR 0003: Age Band picks the Skeleton and how the Hero is drawn.
- * The canonical values live in @cartoon/story (AGE_BANDS/ageBandSchema);
+ * The canonical values live in @bramble/story (AGE_BANDS/ageBandSchema);
  * this router validates against that single source.
  */
-export { AGE_BANDS, ageBandSchema } from "@cartoon/story";
+export { AGE_BANDS, ageBandSchema } from "@bramble/story";
 
 /**
  * ADR 0003: Reading Level is a generation parameter, independent of age.
- * Canonical in @cartoon/story (S5), like AGE_BANDS; re-exported here.
+ * Canonical in @bramble/story (S5), like AGE_BANDS; re-exported here.
  */
-export { READING_LEVELS, readingLevelSchema } from "@cartoon/story";
+export { READING_LEVELS, readingLevelSchema } from "@bramble/story";
 
 /** Drives the Supporting Cast. Never assumes a mother and a father. */
 export const FAMILY_STRUCTURES = [

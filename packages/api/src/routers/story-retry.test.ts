@@ -4,14 +4,14 @@ import {
     skeletonVersion,
     story,
     type StoryStatus,
-} from "@cartoon/db/schema/story";
+} from "@bramble/db/schema/story";
 import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 
-import type { Skeleton } from "@cartoon/story";
+import type { Skeleton } from "@bramble/story";
 
 /**
  * S9: single-Page illustration retry. One test per acceptance criterion, at

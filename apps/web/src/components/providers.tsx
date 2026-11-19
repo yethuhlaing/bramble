@@ -1,6 +1,6 @@
 "use client";
 
-import { Toaster } from "@cartoon/ui/components/sonner";
+import { Toaster } from "@bramble/ui/components/sonner";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { useState } from "react";

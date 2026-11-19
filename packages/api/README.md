@@ -1,4 +1,4 @@
-# `@cartoon/api`
+# `@bramble/api`
 
 The tRPC router, and the `Context` type that is the dependency contract for
 the entire API surface.
@@ -51,7 +51,7 @@ config objects and never read `process.env` themselves.
 
 ## Testing
 
-`@cartoon/api/testing` assembles a `Context` from a real test Postgres plus
+`@bramble/api/testing` assembles a `Context` from a real test Postgres plus
 the fakes exported by the platform packages, and returns a caller. It is the
 only way tests construct a context. See `src/testing/README` and the
 reference test.

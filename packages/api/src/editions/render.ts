@@ -1,6 +1,6 @@
-import type { BookContent } from "@cartoon/db/schema/book";
-import type { EditionMedium } from "@cartoon/db/schema/edition";
-import type { Storage, StorageKey } from "@cartoon/storage";
+import type { BookContent } from "@bramble/db/schema/book";
+import type { EditionMedium } from "@bramble/db/schema/edition";
+import type { Storage, StorageKey } from "@bramble/storage";
 import {
     degrees,
     PDFDocument,

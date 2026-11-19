@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@cartoon/ui/components/button";
-import { Input } from "@cartoon/ui/components/input";
-import { Textarea } from "@cartoon/ui/components/textarea";
-import { cn } from "@cartoon/ui/lib/utils";
+import { Button } from "@bramble/ui/components/button";
+import { Input } from "@bramble/ui/components/input";
+import { Textarea } from "@bramble/ui/components/textarea";
+import { cn } from "@bramble/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 

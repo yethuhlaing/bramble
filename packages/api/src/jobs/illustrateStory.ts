@@ -1,9 +1,9 @@
-import type { Ai } from "@cartoon/ai";
-import type { Database } from "@cartoon/db";
-import { characterSheet } from "@cartoon/db/schema/character-sheet";
-import { page, scenario, story } from "@cartoon/db/schema/story";
-import type { Storage, StorageKey } from "@cartoon/storage";
-import { HOUSE_STYLE } from "@cartoon/story";
+import type { Ai } from "@bramble/ai";
+import type { Database } from "@bramble/db";
+import { characterSheet } from "@bramble/db/schema/character-sheet";
+import { page, scenario, story } from "@bramble/db/schema/story";
+import type { Storage, StorageKey } from "@bramble/storage";
+import { HOUSE_STYLE } from "@bramble/story";
 import { and, eq } from "drizzle-orm";
 
 import { recordGenerationEvent } from "../generation-events";

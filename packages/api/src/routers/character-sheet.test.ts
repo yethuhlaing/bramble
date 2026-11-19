@@ -1,5 +1,5 @@
-import { characterSheet } from "@cartoon/db/schema/character-sheet";
-import { HOUSE_STYLE } from "@cartoon/story";
+import { characterSheet } from "@bramble/db/schema/character-sheet";
+import { HOUSE_STYLE } from "@bramble/story";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 

@@ -1,6 +1,6 @@
-import type { Session } from "@cartoon/auth";
-import type { Database } from "@cartoon/db";
-import { user } from "@cartoon/db/schema/auth";
+import type { Session } from "@bramble/auth";
+import type { Database } from "@bramble/db";
+import { user } from "@bramble/db/schema/auth";
 
 import { createHarness, type Harness, type HarnessOptions } from "./harness";
 
