@@ -34,6 +34,13 @@ import { generateCover, illustratePage } from "./illustrateStory";
 /** Job progress outlives the run by enough margin for a client to reconnect. */
 const PROGRESS_TTL_SECONDS = 60 * 60;
 
+/**
+ * How many times one Page's text may be asked for before a Reading Level
+ * violation fails the Story. Small: each attempt is a paid model call, and a
+ * level the model cannot hit in three tries will not be hit in ten.
+ */
+const READING_LEVEL_ATTEMPTS = 3;
+
 /** What the job needs. Injected, so the fake runner exercises this code. */
 export type GenerateStoryServices = {
     db: Database;
@@ -183,25 +190,41 @@ export async function runGenerateStory(
                         ]),
                     ),
                 );
-                const { value } = await ai.text.generate(
-                    {
-                        role: "text.bulk",
-                        schema,
-                        prompt: planned.prompt,
-                    },
-                    { requestId },
-                );
-                const text = renderPageText(planned, value);
                 // S5: Reading Level is measured on the output, never assumed
-                // from the template (ADR 0003). A violation discards the Page
-                // and fails the Story with the concrete rule it broke.
+                // from the template (ADR 0003). A violating draft is discarded
+                // and asked for again with the rules it broke quoted back, because
+                // one over-long sentence is a model slip, not a reason to lose the
+                // Story. Only an exhausted budget fails, with the concrete rule.
                 const level = loaded!.profile.readingLevel;
-                const readingReport = checkReadingLevel(text, level);
-                if (!readingReport.ok) {
-                    throw new ReadingLevelViolationError(
-                        level,
-                        readingReport.violations,
+                let text = "";
+                let violations: string[] = [];
+                for (
+                    let attempt = 1;
+                    attempt <= READING_LEVEL_ATTEMPTS;
+                    attempt += 1
+                ) {
+                    const { value } = await ai.text.generate(
+                        {
+                            role: "text.bulk",
+                            schema,
+                            prompt:
+                                violations.length === 0
+                                    ? planned.prompt
+                                    : `${planned.prompt}\n\nYour previous attempt broke the reading level: ` +
+                                      `${violations.join("; ")}. Rewrite it so every rule holds.`,
+                        },
+                        { requestId },
                     );
+                    text = renderPageText(planned, value);
+                    const readingReport = checkReadingLevel(text, level);
+                    if (readingReport.ok) {
+                        violations = [];
+                        break;
+                    }
+                    violations = readingReport.violations;
+                }
+                if (violations.length > 0) {
+                    throw new ReadingLevelViolationError(level, violations);
                 }
                 // S14 gate 2: a not-ok output is discarded, never persisted.
                 const verdict = await postGenerationGate(

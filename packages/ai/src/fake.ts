@@ -46,8 +46,13 @@ export type FakeAi = Ai & {
     readonly imageCalls: readonly FakeImageCall[];
     /** Every record the fake emitted, mirroring the real cost accounting. */
     readonly records: readonly ModelCallRecord[];
-    /** Pins the next text result whose prompt contains `match`. */
-    stubText(match: string, value: unknown): void;
+    /**
+     * Pins the next text result whose prompt contains `match`. `times` pins
+     * that many consecutive matches, for a caller that regenerates — a page
+     * the Reading Level keeps rejecting, say — where a one-shot stub would
+     * silently hand the retry a synthesised value instead.
+     */
+    stubText(match: string, value: unknown, options?: { times?: number }): void;
     /** Makes the next matching call fail with a given failure kind. */
     failNext(match: string, kind: FailureKind, message?: string): void;
     reset(): void;
@@ -70,7 +75,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
     const textCalls: FakeTextCall[] = [];
     const imageCalls: FakeImageCall[] = [];
     const records: ModelCallRecord[] = [];
-    const stubs = new Map<string, unknown>();
+    const stubs = new Map<string, { value: unknown; remaining: number }>();
     const failures = new Map<string, { kind: FailureKind; message?: string }>();
 
     function takeFailure(prompt: string): void {
@@ -86,10 +91,11 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
     }
 
     function takeStub(prompt: string): { found: boolean; value: unknown } {
-        for (const [match, value] of stubs) {
+        for (const [match, stub] of stubs) {
             if (prompt.includes(match)) {
-                stubs.delete(match);
-                return { found: true, value };
+                stub.remaining -= 1;
+                if (stub.remaining <= 0) stubs.delete(match);
+                return { found: true, value: stub.value };
             }
         }
         return { found: false, value: undefined };
@@ -123,8 +129,8 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
             return records;
         },
 
-        stubText(match: string, value: unknown) {
-            stubs.set(match, value);
+        stubText(match: string, value: unknown, options?: { times?: number }) {
+            stubs.set(match, { value, remaining: options?.times ?? 1 });
         },
 
         failNext(match: string, kind: FailureKind, message?: string) {

@@ -89,6 +89,14 @@ const INTAKE_QUESTIONS = [
     },
 ];
 
+/**
+ * The retry budget in generateStory, and the marker its retry prompt carries.
+ * Duplicated deliberately: a test that reads the production constant cannot
+ * notice it changing.
+ */
+const READING_LEVEL_ATTEMPTS = 3;
+const RETRY_KEY = "previous attempt broke the reading level";
+
 const PROFILE = {
     name: "Ayla",
     ageBand: "5-7",
@@ -458,14 +466,51 @@ describe("story router (S4 skeleton engine)", () => {
         ).toBeUndefined();
     });
 
-    it("fails loudly when a Page violates the Reading Level, measured on the output (S5)", async () => {
+    it("regenerates a Page that violates the Reading Level instead of losing the Story (S5)", async () => {
         const child = await createChild(); // early_reader: max 12 words/sentence
         const story = await startStory(child.id);
         stubSafeGeneration();
-        // Overwrite the opening narration with a sentence over the cap.
+        // The first draft of the opening breaks the cap; the second obeys.
         const tooLong =
             "She thinks about all of the things she will see when she gets there";
         h.ai.stubText("wakes up. {{slot:", { narration: tooLong });
+        h.ai.stubText(RETRY_KEY, { narration: "She is ready." });
+        h.ai.stubText("She is ready.", ALLOW);
+
+        await h.caller.story.generate({
+            childId: child.id,
+            storyId: story.id,
+        });
+
+        const after = await h.caller.story.get({
+            childId: child.id,
+            storyId: story.id,
+        });
+        expect(after.status).toBe("ready_for_review");
+        const opening = after.pages.find((p) => p.beatId === "opening");
+        expect(opening?.text).toContain("She is ready.");
+        expect(opening?.text).not.toContain(tooLong);
+        // The retry names the rule that was broken, so the model is told what
+        // to fix rather than asked again and hoped at.
+        const retryPrompt = h.ai.textCalls.find((call) =>
+            call.prompt.includes(RETRY_KEY),
+        )?.prompt;
+        expect(retryPrompt).toContain(tooLong);
+        expect(retryPrompt).toContain("early_reader");
+    });
+
+    it("fails loudly when a Page cannot meet the Reading Level, measured on the output (S5)", async () => {
+        const child = await createChild(); // early_reader: max 12 words/sentence
+        const story = await startStory(child.id);
+        stubSafeGeneration();
+        // Every attempt comes back over the cap, so the budget runs out.
+        const tooLong =
+            "She thinks about all of the things she will see when she gets there";
+        h.ai.stubText(
+            "wakes up. {{slot:",
+            { narration: tooLong },
+            { times: READING_LEVEL_ATTEMPTS },
+        );
 
         await h.caller.story.generate({
             childId: child.id,
@@ -481,6 +526,10 @@ describe("story router (S4 skeleton engine)", () => {
         expect(after.failureReason).toMatch(/early_reader/);
         // The violating Page never ships.
         expect(after.pages.find((p) => p.beatId === "opening")).toBeUndefined();
+        // Bounded: the budget is spent, not looped on.
+        expect(
+            h.ai.textCalls.filter((call) => call.prompt.includes(RETRY_KEY)),
+        ).toHaveLength(READING_LEVEL_ATTEMPTS - 1);
     });
 
     // S6: title, dedication and Parent Letter.

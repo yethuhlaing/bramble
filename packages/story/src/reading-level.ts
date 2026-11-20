@@ -89,9 +89,27 @@ function wordsOf(sentence: string): string[] {
         .filter((word) => word.length > 0);
 }
 
-/** Vowel-group heuristic: good enough for a hard upper bound, and deterministic. */
+/**
+ * Vowel-group heuristic, with the two silent endings English spells but does
+ * not say. Counting groups alone makes "favourite" four syllables and "home"
+ * two, which fails text a Guardian would read aloud without stumbling:
+ *
+ *  - a final "e" is silent ("home", "favourite") unless a consonant + "le"
+ *    carries it ("little", "puzzle");
+ *  - a final "-ed" is silent ("arrived", "wished") unless it follows t or d,
+ *    where it is pronounced ("wanted", "landed").
+ *
+ * Both are mechanical, so a verdict stays deterministic and explainable.
+ */
 function syllablesOf(word: string): number {
-    const groups = word.toLowerCase().match(/[aeiouy]+/g);
+    let stem = word.toLowerCase().replace(/'/g, "");
+    if (/[a-z]{2}ed$/.test(stem) && !/[td]ed$/.test(stem)) {
+        stem = stem.slice(0, -2);
+    }
+    if (stem.length > 2 && stem.endsWith("e") && !/[^aeiouy]le$/.test(stem)) {
+        stem = stem.slice(0, -1);
+    }
+    const groups = stem.match(/[aeiouy]+/g);
     return Math.max(1, groups?.length ?? 0);
 }
 

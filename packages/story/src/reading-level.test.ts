@@ -120,4 +120,29 @@ describe("reading level (S5)", () => {
             true,
         );
     });
+
+    it("does not count the silent endings English spells but does not say", () => {
+        // "favourite" has four vowel groups and three spoken syllables.
+        // Counting groups alone rejects a page an early reader reads fine.
+        expect(
+            checkReadingLevel("Hlaing held a favourite pillow.", "early_reader")
+                .ok,
+        ).toBe(true);
+
+        // Silent "e" and silent "-ed", at the strictest level.
+        expect(checkReadingLevel("She arrived home.", "pre_reader").ok).toBe(
+            true,
+        );
+
+        // A spoken "-ed" after t or d still counts.
+        expect(checkReadingLevel("She wanted it.", "pre_reader").ok).toBe(true);
+        expect(checkReadingLevel("Ayla celebrated it.", "pre_reader").ok).toBe(
+            false,
+        );
+
+        // The correction is not a licence: a genuinely long word still fails.
+        expect(
+            checkReadingLevel("The caterpillar wandered.", "early_reader").ok,
+        ).toBe(false);
+    });
 });
