@@ -272,24 +272,45 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
-            if (existing.status !== "draft") {
+            // A failed Story resumes instead of starting over: the job skips
+            // every Page already written, so this fills the gaps and cannot
+            // overwrite a Page a Guardian has since edited.
+            if (existing.status !== "draft" && existing.status !== "failed") {
                 throw new TRPCError({
                     code: "CONFLICT",
                     message: `A Story in "${existing.status}" cannot start generating`,
                 });
             }
+            // The one failure that does not resume: a safety gate will give
+            // the same answer to the same Story, at the same cost.
+            if (existing.failureCode === "refused") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This Story was stopped by a safety check, so it cannot be carried on",
+                });
+            }
 
-            await ctx.db
+            const [updated] = await ctx.db
                 .update(story)
-                .set({ status: "generating", failureReason: null })
-                .where(eq(story.id, existing.id));
+                .set({
+                    status: "generating",
+                    failureReason: null,
+                    failureCode: null,
+                })
+                .where(eq(story.id, existing.id))
+                .returning();
 
             const result = await ctx.jobs.publish(
                 "story/generate",
                 { storyId: existing.id },
                 {
                     requestId: ctx.requestId,
-                    idempotencyKey: `story-generate-${existing.id}`,
+                    // Per start, not per Story: a resume is a new submission,
+                    // while a double-click inside one is still suppressed.
+                    idempotencyKey: `story-generate-${existing.id}-${
+                        updated?.updatedAt.getTime() ?? 0
+                    }`,
                 },
             );
 

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import GeneratingScene from "@/components/stories/generating-scene";
 import StoryPreview from "@/components/stories/story-preview";
+import UnfinishedScene from "@/components/stories/unfinished-scene";
 import { FIXTURE_STORY } from "@/fixtures/stories";
 import { createCaller, requireSession } from "@/server/session";
 
@@ -70,7 +71,26 @@ export default async function StoryPage({
     }
 
     if (story.status === "failed") {
-        return <Stopped reason={story.failureReason} />;
+        // A safety refusal is a full stop: nothing half-made is offered, and
+        // `story.generate` would refuse to carry it on anyway. Any other stop
+        // keeps the Pages that were written — each passed the same gate — and
+        // offers to finish the rest.
+        const refused = story.failureCode === "refused";
+        if (refused || story.pages.length === 0) {
+            return <Stopped reason={story.failureReason} />;
+        }
+        return (
+            <UnfinishedScene
+                childId={childId}
+                storyId={story.id}
+                title={story.title}
+                reason={story.failureReason}
+                pages={story.pages.map((page) => ({
+                    pageNumber: page.pageNumber,
+                    text: page.text,
+                }))}
+            />
+        );
     }
 
     if (story.status === "finalised") {

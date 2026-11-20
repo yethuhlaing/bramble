@@ -1,4 +1,15 @@
 /**
+ * The runner's "stop, retrying cannot help" signal, re-exported so a job
+ * package reaches for it without taking a direct Inngest dependency.
+ *
+ * A step that throws is retried five times with growing backoff. That is
+ * right for a busy provider and wrong for a safety refusal or a Reading
+ * Level violation, where every retry is a paid call producing the same no
+ * while a Guardian watches a spinner. Those throw this instead.
+ */
+export { NonRetriableError } from "inngest";
+
+/**
  * Step helpers.
  *
  * Inngest executes each step as a separate invocation of our own function, so

@@ -1,694 +1,636 @@
 {
-  "type": "diff",
-  "version": "9",
-  "dialect": "postgres",
-  "id": "a5a8eedf-f603-4532-9157-3b883f9cd965",
-  "prevIds": [
-    "6c817729-c2bf-498a-bbff-5fc30b1420c3"
-  ],
-  "footprints": [
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "page"
-      ],
-      "writes": [
-        "s|tbl|public.page",
-        "n|tbl|public.page",
-        "e|tbl|public.page",
-        "n|rel|public.page",
-        "n|type|public.page",
-        "n|rel|public.page_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "story"
-      ],
-      "writes": [
-        "s|tbl|public.story",
-        "n|tbl|public.story",
-        "e|tbl|public.story",
-        "n|rel|public.story",
-        "n|type|public.story",
-        "n|rel|public.story_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "page",
-        "page_storyId_pageNumber_idx"
-      ],
-      "writes": [
-        "s|idx|public.page_storyId_pageNumber_idx",
-        "n|idx|public.page_storyId_pageNumber_idx",
-        "e|idx|public.page_storyId_pageNumber_idx",
-        "n|rel|public.page_storyId_pageNumber_idx"
-      ],
-      "reads": [
-        "n|tbl|public.page",
-        "n|sch|public",
-        "n|col|public.page.story_id",
-        "n|col|public.page.page_number"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "story",
-        "story_childId_idx"
-      ],
-      "writes": [
-        "s|idx|public.story_childId_idx",
-        "n|idx|public.story_childId_idx",
-        "e|idx|public.story_childId_idx",
-        "n|rel|public.story_childId_idx"
-      ],
-      "reads": [
-        "n|tbl|public.story",
-        "n|sch|public",
-        "n|col|public.story.child_id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "page"
-      ],
-      "writes": [
-        "s|fk|public.page.page_story_id_story_id_fkey",
-        "n|fk|public.page.page_story_id_story_id_fkey",
-        "e|fk|public.page.page_story_id_story_id_fkey",
-        "n|con|public.page.page_story_id_story_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.page",
-        "n|sch|public",
-        "n|tbl|public.story",
-        "n|sch|public",
-        "n|col|public.page.story_id",
-        "n|col|public.story.id",
-        "e|uniqueness|public.story.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "story"
-      ],
-      "writes": [
-        "s|fk|public.story.story_child_id_child_id_fkey",
-        "n|fk|public.story.story_child_id_child_id_fkey",
-        "e|fk|public.story.story_child_id_child_id_fkey",
-        "n|con|public.story.story_child_id_child_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.story",
-        "n|sch|public",
-        "n|tbl|public.child",
-        "n|sch|public",
-        "n|col|public.story.child_id",
-        "n|col|public.child.id",
-        "e|uniqueness|public.child.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "story"
-      ],
-      "writes": [
-        "s|fk|public.story.story_scenario_id_scenario_id_fkey",
-        "n|fk|public.story.story_scenario_id_scenario_id_fkey",
-        "e|fk|public.story.story_scenario_id_scenario_id_fkey",
-        "n|con|public.story.story_scenario_id_scenario_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.story",
-        "n|sch|public",
-        "n|tbl|public.scenario",
-        "n|sch|public",
-        "n|col|public.story.scenario_id",
-        "n|col|public.scenario.id",
-        "e|uniqueness|public.scenario.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "story"
-      ],
-      "writes": [
-        "s|fk|public.story.story_skeleton_version_id_skeleton_version_id_fkey",
-        "n|fk|public.story.story_skeleton_version_id_skeleton_version_id_fkey",
-        "e|fk|public.story.story_skeleton_version_id_skeleton_version_id_fkey",
-        "n|con|public.story.story_skeleton_version_id_skeleton_version_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.story",
-        "n|sch|public",
-        "n|tbl|public.skeleton_version",
-        "n|sch|public",
-        "n|col|public.story.skeleton_version_id",
-        "n|col|public.skeleton_version.id",
-        "e|uniqueness|public.skeleton_version.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "story"
-      ],
-      "writes": [
-        "s|fk|public.story.story_profile_version_id_profile_version_id_fkey",
-        "n|fk|public.story.story_profile_version_id_profile_version_id_fkey",
-        "e|fk|public.story.story_profile_version_id_profile_version_id_fkey",
-        "n|con|public.story.story_profile_version_id_profile_version_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.story",
-        "n|sch|public",
-        "n|tbl|public.profile_version",
-        "n|sch|public",
-        "n|col|public.story.profile_version_id",
-        "n|col|public.profile_version.id",
-        "e|uniqueness|public.profile_version.id"
-      ]
-    }
-  ],
-  "deltas": [
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "name": "page",
-        "isRlsEnabled": false,
-        "entityType": "tables"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "name": "story",
-        "isRlsEnabled": false,
-        "entityType": "tables"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "story_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "page_number",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "beat_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "variant_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "text",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "created_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "updated_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "child_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "scenario_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "skeleton_version_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "profile_version_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "status",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "'draft'",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "intake_answers",
-        "type": "jsonb",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "failure_reason",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "created_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "updated_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "page_storyId_pageNumber_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "story_id",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "page_number",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": true,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "story_childId_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "child_id",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "page_story_id_story_id_fkey",
-        "nameExplicit": false,
-        "columns": [
-          "story_id"
-        ],
-        "schemaTo": "public",
-        "tableTo": "story",
-        "columnsTo": [
-          "id"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "story_child_id_child_id_fkey",
-        "nameExplicit": false,
-        "columns": [
-          "child_id"
-        ],
-        "schemaTo": "public",
-        "tableTo": "child",
-        "columnsTo": [
-          "id"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "story_scenario_id_scenario_id_fkey",
-        "nameExplicit": false,
-        "columns": [
-          "scenario_id"
-        ],
-        "schemaTo": "public",
-        "tableTo": "scenario",
-        "columnsTo": [
-          "id"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "NO ACTION",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "story_skeleton_version_id_skeleton_version_id_fkey",
-        "nameExplicit": false,
-        "columns": [
-          "skeleton_version_id"
-        ],
-        "schemaTo": "public",
-        "tableTo": "skeleton_version",
-        "columnsTo": [
-          "id"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "NO ACTION",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "story_profile_version_id_profile_version_id_fkey",
-        "nameExplicit": false,
-        "columns": [
-          "profile_version_id"
-        ],
-        "schemaTo": "public",
-        "tableTo": "profile_version",
-        "columnsTo": [
-          "id"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "NO ACTION",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "page_pkey",
-        "columns": [
-          "id"
-        ],
-        "nameExplicit": false,
-        "entityType": "pks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "story_pkey",
-        "columns": [
-          "id"
-        ],
-        "nameExplicit": false,
-        "entityType": "pks"
-      }
-    }
-  ]
+    "type": "diff",
+    "version": "9",
+    "dialect": "postgres",
+    "id": "a5a8eedf-f603-4532-9157-3b883f9cd965",
+    "prevIds": ["6c817729-c2bf-498a-bbff-5fc30b1420c3"],
+    "footprints": [
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "page"],
+            "writes": [
+                "s|tbl|public.page",
+                "n|tbl|public.page",
+                "e|tbl|public.page",
+                "n|rel|public.page",
+                "n|type|public.page",
+                "n|rel|public.page_pkey"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "story"],
+            "writes": [
+                "s|tbl|public.story",
+                "n|tbl|public.story",
+                "e|tbl|public.story",
+                "n|rel|public.story",
+                "n|type|public.story",
+                "n|rel|public.story_pkey"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_index",
+            "statementTarget": [
+                "index",
+                "public",
+                "page",
+                "page_storyId_pageNumber_idx"
+            ],
+            "writes": [
+                "s|idx|public.page_storyId_pageNumber_idx",
+                "n|idx|public.page_storyId_pageNumber_idx",
+                "e|idx|public.page_storyId_pageNumber_idx",
+                "n|rel|public.page_storyId_pageNumber_idx"
+            ],
+            "reads": [
+                "n|tbl|public.page",
+                "n|sch|public",
+                "n|col|public.page.story_id",
+                "n|col|public.page.page_number"
+            ]
+        },
+        {
+            "statementType": "create_index",
+            "statementTarget": [
+                "index",
+                "public",
+                "story",
+                "story_childId_idx"
+            ],
+            "writes": [
+                "s|idx|public.story_childId_idx",
+                "n|idx|public.story_childId_idx",
+                "e|idx|public.story_childId_idx",
+                "n|rel|public.story_childId_idx"
+            ],
+            "reads": [
+                "n|tbl|public.story",
+                "n|sch|public",
+                "n|col|public.story.child_id"
+            ]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "page"],
+            "writes": [
+                "s|fk|public.page.page_story_id_story_id_fkey",
+                "n|fk|public.page.page_story_id_story_id_fkey",
+                "e|fk|public.page.page_story_id_story_id_fkey",
+                "n|con|public.page.page_story_id_story_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.page",
+                "n|sch|public",
+                "n|tbl|public.story",
+                "n|sch|public",
+                "n|col|public.page.story_id",
+                "n|col|public.story.id",
+                "e|uniqueness|public.story.id"
+            ]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "story"],
+            "writes": [
+                "s|fk|public.story.story_child_id_child_id_fkey",
+                "n|fk|public.story.story_child_id_child_id_fkey",
+                "e|fk|public.story.story_child_id_child_id_fkey",
+                "n|con|public.story.story_child_id_child_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.story",
+                "n|sch|public",
+                "n|tbl|public.child",
+                "n|sch|public",
+                "n|col|public.story.child_id",
+                "n|col|public.child.id",
+                "e|uniqueness|public.child.id"
+            ]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "story"],
+            "writes": [
+                "s|fk|public.story.story_scenario_id_scenario_id_fkey",
+                "n|fk|public.story.story_scenario_id_scenario_id_fkey",
+                "e|fk|public.story.story_scenario_id_scenario_id_fkey",
+                "n|con|public.story.story_scenario_id_scenario_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.story",
+                "n|sch|public",
+                "n|tbl|public.scenario",
+                "n|sch|public",
+                "n|col|public.story.scenario_id",
+                "n|col|public.scenario.id",
+                "e|uniqueness|public.scenario.id"
+            ]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "story"],
+            "writes": [
+                "s|fk|public.story.story_skeleton_version_id_skeleton_version_id_fkey",
+                "n|fk|public.story.story_skeleton_version_id_skeleton_version_id_fkey",
+                "e|fk|public.story.story_skeleton_version_id_skeleton_version_id_fkey",
+                "n|con|public.story.story_skeleton_version_id_skeleton_version_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.story",
+                "n|sch|public",
+                "n|tbl|public.skeleton_version",
+                "n|sch|public",
+                "n|col|public.story.skeleton_version_id",
+                "n|col|public.skeleton_version.id",
+                "e|uniqueness|public.skeleton_version.id"
+            ]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "story"],
+            "writes": [
+                "s|fk|public.story.story_profile_version_id_profile_version_id_fkey",
+                "n|fk|public.story.story_profile_version_id_profile_version_id_fkey",
+                "e|fk|public.story.story_profile_version_id_profile_version_id_fkey",
+                "n|con|public.story.story_profile_version_id_profile_version_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.story",
+                "n|sch|public",
+                "n|tbl|public.profile_version",
+                "n|sch|public",
+                "n|col|public.story.profile_version_id",
+                "n|col|public.profile_version.id",
+                "e|uniqueness|public.profile_version.id"
+            ]
+        }
+    ],
+    "deltas": [
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "name": "page",
+                "isRlsEnabled": false,
+                "entityType": "tables"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "name": "story",
+                "isRlsEnabled": false,
+                "entityType": "tables"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "story_id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "page_number",
+                "type": "integer",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "beat_id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "variant_id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "text",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "created_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "now()",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "updated_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "now()",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "child_id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "scenario_id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "skeleton_version_id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "profile_version_id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "status",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "'draft'",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "intake_answers",
+                "type": "jsonb",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "failure_reason",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "created_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "now()",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "updated_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "now()",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "page_storyId_pageNumber_idx",
+                "nameExplicit": true,
+                "columns": [
+                    {
+                        "value": "story_id",
+                        "isExpression": false,
+                        "asc": true,
+                        "nullsFirst": false,
+                        "opclass": null
+                    },
+                    {
+                        "value": "page_number",
+                        "isExpression": false,
+                        "asc": true,
+                        "nullsFirst": false,
+                        "opclass": null
+                    }
+                ],
+                "isUnique": true,
+                "where": null,
+                "with": "",
+                "method": "btree",
+                "concurrently": false,
+                "entityType": "indexes"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "story_childId_idx",
+                "nameExplicit": true,
+                "columns": [
+                    {
+                        "value": "child_id",
+                        "isExpression": false,
+                        "asc": true,
+                        "nullsFirst": false,
+                        "opclass": null
+                    }
+                ],
+                "isUnique": false,
+                "where": null,
+                "with": "",
+                "method": "btree",
+                "concurrently": false,
+                "entityType": "indexes"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "page_story_id_story_id_fkey",
+                "nameExplicit": false,
+                "columns": ["story_id"],
+                "schemaTo": "public",
+                "tableTo": "story",
+                "columnsTo": ["id"],
+                "onUpdate": "NO ACTION",
+                "onDelete": "CASCADE",
+                "entityType": "fks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "story_child_id_child_id_fkey",
+                "nameExplicit": false,
+                "columns": ["child_id"],
+                "schemaTo": "public",
+                "tableTo": "child",
+                "columnsTo": ["id"],
+                "onUpdate": "NO ACTION",
+                "onDelete": "CASCADE",
+                "entityType": "fks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "story_scenario_id_scenario_id_fkey",
+                "nameExplicit": false,
+                "columns": ["scenario_id"],
+                "schemaTo": "public",
+                "tableTo": "scenario",
+                "columnsTo": ["id"],
+                "onUpdate": "NO ACTION",
+                "onDelete": "NO ACTION",
+                "entityType": "fks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "story_skeleton_version_id_skeleton_version_id_fkey",
+                "nameExplicit": false,
+                "columns": ["skeleton_version_id"],
+                "schemaTo": "public",
+                "tableTo": "skeleton_version",
+                "columnsTo": ["id"],
+                "onUpdate": "NO ACTION",
+                "onDelete": "NO ACTION",
+                "entityType": "fks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "story_profile_version_id_profile_version_id_fkey",
+                "nameExplicit": false,
+                "columns": ["profile_version_id"],
+                "schemaTo": "public",
+                "tableTo": "profile_version",
+                "columnsTo": ["id"],
+                "onUpdate": "NO ACTION",
+                "onDelete": "NO ACTION",
+                "entityType": "fks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "page_pkey",
+                "columns": ["id"],
+                "nameExplicit": false,
+                "entityType": "pks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "story_pkey",
+                "columns": ["id"],
+                "nameExplicit": false,
+                "entityType": "pks"
+            }
+        }
+    ]
 }

@@ -1,47 +1,42 @@
 {
-  "type": "diff",
-  "version": "9",
-  "dialect": "postgres",
-  "id": "b2b5cd9e-2abb-4e8f-a715-e327d5783b60",
-  "prevIds": [
-    "3cf1e770-0afc-4d3b-8907-f5739fc7d9d4"
-  ],
-  "footprints": [
-    {
-      "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "story",
-        "illustration_retry_count"
-      ],
-      "writes": [
-        "s|col|public.story.illustration_retry_count",
-        "n|col|public.story.illustration_retry_count",
-        "e|col|public.story.illustration_retry_count"
-      ],
-      "reads": [
-        "n|tbl|public.story",
-        "n|sch|public"
-      ]
-    }
-  ],
-  "deltas": [
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "illustration_retry_count",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "0",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    }
-  ]
+    "type": "diff",
+    "version": "9",
+    "dialect": "postgres",
+    "id": "b2b5cd9e-2abb-4e8f-a715-e327d5783b60",
+    "prevIds": ["3cf1e770-0afc-4d3b-8907-f5739fc7d9d4"],
+    "footprints": [
+        {
+            "statementType": "add_column",
+            "statementTarget": [
+                "column",
+                "public",
+                "story",
+                "illustration_retry_count"
+            ],
+            "writes": [
+                "s|col|public.story.illustration_retry_count",
+                "n|col|public.story.illustration_retry_count",
+                "e|col|public.story.illustration_retry_count"
+            ],
+            "reads": ["n|tbl|public.story", "n|sch|public"]
+        }
+    ],
+    "deltas": [
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "illustration_retry_count",
+                "type": "integer",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "0",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        }
+    ]
 }

@@ -461,9 +461,82 @@ describe("story router (S4 skeleton engine)", () => {
         });
         expect(afterBlocked.status).toBe("failed");
         expect(afterBlocked.failureReason).toContain("sensitivity_blocklist");
+        expect(afterBlocked.failureCode).toBe("refused");
         expect(
             afterBlocked.pages.find((p) => p.beatId === "opening"),
         ).toBeUndefined();
+
+        // A refusal is the one failure that does not carry on: the same
+        // Story put to the same gate gets the same answer.
+        await expect(
+            h.caller.story.generate({
+                childId: guarded.id,
+                storyId: blockedStory.id,
+            }),
+        ).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    it("keeps the Pages it managed and finishes the rest when asked again (S4)", async () => {
+        const child = await createChild();
+        const story = await startStory(child.id);
+        stubSafeGeneration();
+        // The last Beat will not meet the Reading Level, however often asked.
+        const tooLong =
+            "She thinks about all of the things she will see when she gets there";
+        h.ai.stubText(
+            "sleeps. {{slot:",
+            { narration: tooLong },
+            { times: READING_LEVEL_ATTEMPTS },
+        );
+
+        await h.caller.story.generate({
+            childId: child.id,
+            storyId: story.id,
+        });
+
+        const stopped = await h.caller.story.get({
+            childId: child.id,
+            storyId: story.id,
+        });
+        expect(stopped.status).toBe("failed");
+        // Not "refused": a Reading Level miss is safe to show, a gate is not.
+        expect(stopped.failureCode).toBe("reading_level");
+        // What was written survives the failure.
+        expect(stopped.pages.find((p) => p.beatId === "opening")).toBeDefined();
+        expect(stopped.pages.find((p) => p.beatId === "close")).toBeUndefined();
+
+        // Asking again carries on from there rather than starting over.
+        const before = h.ai.textCalls.length;
+        // The pre-gate runs again on the resumed Story, as it must.
+        h.ai.stubText("the first day at a new school", ALLOW);
+        h.ai.stubText("sleeps. {{slot:", { narration: "She sleeps well." });
+        h.ai.stubText("She sleeps well.", ALLOW);
+
+        await h.caller.story.generate({
+            childId: child.id,
+            storyId: story.id,
+        });
+
+        const finished = await h.caller.story.get({
+            childId: child.id,
+            storyId: story.id,
+        });
+        expect(finished.status).toBe("ready_for_review");
+        expect(finished.pages).toHaveLength(SKELETON.beats.length);
+
+        const resumePrompts = h.ai.textCalls
+            .slice(before)
+            .map((call) => call.prompt);
+        // The missing Page was written; the kept ones were not paid for twice.
+        expect(resumePrompts.some((p) => p.includes("sleeps. {{slot:"))).toBe(
+            true,
+        );
+        expect(resumePrompts.some((p) => p.includes("wakes up. {{slot:"))).toBe(
+            false,
+        );
+        expect(finished.pages.find((p) => p.beatId === "opening")?.text).toBe(
+            stopped.pages.find((p) => p.beatId === "opening")?.text,
+        );
     });
 
     it("regenerates a Page that violates the Reading Level instead of losing the Story (S5)", async () => {

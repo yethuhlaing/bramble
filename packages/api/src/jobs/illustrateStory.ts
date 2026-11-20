@@ -102,9 +102,7 @@ export async function illustratePage(
         )
         .limit(1);
     if (!pageRow) {
-        throw new Error(
-            `Story ${args.storyId} has no page ${args.pageNumber}`,
-        );
+        throw new Error(`Story ${args.storyId} has no page ${args.pageNumber}`);
     }
 
     const generated = await ai.image.generate(

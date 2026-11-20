@@ -1,653 +1,625 @@
 {
-  "type": "diff",
-  "version": "9",
-  "dialect": "postgres",
-  "id": "030694c4-cb33-4537-ba8f-63f08ff40471",
-  "prevIds": [
-    "0be5943a-ab56-426c-8968-d2f29a8826be"
-  ],
-  "footprints": [
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "scenario"
-      ],
-      "writes": [
-        "s|tbl|public.scenario",
-        "n|tbl|public.scenario",
-        "e|tbl|public.scenario",
-        "n|rel|public.scenario",
-        "n|type|public.scenario",
-        "n|rel|public.scenario_pkey",
-        "n|rel|public.scenario_slug_key"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "skeleton_version"
-      ],
-      "writes": [
-        "s|tbl|public.skeleton_version",
-        "n|tbl|public.skeleton_version",
-        "e|tbl|public.skeleton_version",
-        "n|rel|public.skeleton_version",
-        "n|type|public.skeleton_version",
-        "n|rel|public.skeleton_version_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "scenario",
-        "scenario_category_idx"
-      ],
-      "writes": [
-        "s|idx|public.scenario_category_idx",
-        "n|idx|public.scenario_category_idx",
-        "e|idx|public.scenario_category_idx",
-        "n|rel|public.scenario_category_idx"
-      ],
-      "reads": [
-        "n|tbl|public.scenario",
-        "n|sch|public",
-        "n|col|public.scenario.category"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "skeleton_version",
-        "skeleton_version_scenarioId_idx"
-      ],
-      "writes": [
-        "s|idx|public.skeleton_version_scenarioId_idx",
-        "n|idx|public.skeleton_version_scenarioId_idx",
-        "e|idx|public.skeleton_version_scenarioId_idx",
-        "n|rel|public.skeleton_version_scenarioId_idx"
-      ],
-      "reads": [
-        "n|tbl|public.skeleton_version",
-        "n|sch|public",
-        "n|col|public.skeleton_version.scenario_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "skeleton_version",
-        "skeleton_version_scenarioId_kind_version_idx"
-      ],
-      "writes": [
-        "s|idx|public.skeleton_version_scenarioId_kind_version_idx",
-        "n|idx|public.skeleton_version_scenarioId_kind_version_idx",
-        "e|idx|public.skeleton_version_scenarioId_kind_version_idx",
-        "n|rel|public.skeleton_version_scenarioId_kind_version_idx"
-      ],
-      "reads": [
-        "n|tbl|public.skeleton_version",
-        "n|sch|public",
-        "n|col|public.skeleton_version.scenario_id",
-        "n|col|public.skeleton_version.kind",
-        "n|col|public.skeleton_version.version"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "skeleton_version"
-      ],
-      "writes": [
-        "s|fk|public.skeleton_version.skeleton_version_scenario_id_scenario_id_fkey",
-        "n|fk|public.skeleton_version.skeleton_version_scenario_id_scenario_id_fkey",
-        "e|fk|public.skeleton_version.skeleton_version_scenario_id_scenario_id_fkey",
-        "n|con|public.skeleton_version.skeleton_version_scenario_id_scenario_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.skeleton_version",
-        "n|sch|public",
-        "n|tbl|public.scenario",
-        "n|sch|public",
-        "n|col|public.skeleton_version.scenario_id",
-        "n|col|public.scenario.id",
-        "e|uniqueness|public.scenario.id"
-      ]
-    }
-  ],
-  "deltas": [
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "name": "scenario",
-        "isRlsEnabled": false,
-        "entityType": "tables"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "name": "skeleton_version",
-        "isRlsEnabled": false,
-        "entityType": "tables"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "slug",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "category",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "title",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "blurb",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "age_bands",
-        "type": "jsonb",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "sensitive",
-        "type": "boolean",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "false",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "live_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "created_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "updated_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "scenario_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "kind",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "version",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "content",
-        "type": "jsonb",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "status",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "'draft'",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "reviewed_by",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "reviewed_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "sample_approved_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "sample_notes",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "created_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "updated_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "scenario_category_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "category",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "skeleton_version_scenarioId_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "scenario_id",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "skeleton_version_scenarioId_kind_version_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "scenario_id",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "kind",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "version",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": true,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "skeleton_version_scenario_id_scenario_id_fkey",
-        "nameExplicit": false,
-        "columns": [
-          "scenario_id"
-        ],
-        "schemaTo": "public",
-        "tableTo": "scenario",
-        "columnsTo": [
-          "id"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "scenario_pkey",
-        "columns": [
-          "id"
-        ],
-        "nameExplicit": false,
-        "entityType": "pks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "skeleton_version",
-        "name": "skeleton_version_pkey",
-        "columns": [
-          "id"
-        ],
-        "nameExplicit": false,
-        "entityType": "pks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "scenario",
-        "name": "scenario_slug_key",
-        "nameExplicit": false,
-        "columns": [
-          "slug"
-        ],
-        "nullsNotDistinct": false,
-        "entityType": "uniques"
-      }
-    }
-  ]
+    "type": "diff",
+    "version": "9",
+    "dialect": "postgres",
+    "id": "030694c4-cb33-4537-ba8f-63f08ff40471",
+    "prevIds": ["0be5943a-ab56-426c-8968-d2f29a8826be"],
+    "footprints": [
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "scenario"],
+            "writes": [
+                "s|tbl|public.scenario",
+                "n|tbl|public.scenario",
+                "e|tbl|public.scenario",
+                "n|rel|public.scenario",
+                "n|type|public.scenario",
+                "n|rel|public.scenario_pkey",
+                "n|rel|public.scenario_slug_key"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "skeleton_version"],
+            "writes": [
+                "s|tbl|public.skeleton_version",
+                "n|tbl|public.skeleton_version",
+                "e|tbl|public.skeleton_version",
+                "n|rel|public.skeleton_version",
+                "n|type|public.skeleton_version",
+                "n|rel|public.skeleton_version_pkey"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_index",
+            "statementTarget": [
+                "index",
+                "public",
+                "scenario",
+                "scenario_category_idx"
+            ],
+            "writes": [
+                "s|idx|public.scenario_category_idx",
+                "n|idx|public.scenario_category_idx",
+                "e|idx|public.scenario_category_idx",
+                "n|rel|public.scenario_category_idx"
+            ],
+            "reads": [
+                "n|tbl|public.scenario",
+                "n|sch|public",
+                "n|col|public.scenario.category"
+            ]
+        },
+        {
+            "statementType": "create_index",
+            "statementTarget": [
+                "index",
+                "public",
+                "skeleton_version",
+                "skeleton_version_scenarioId_idx"
+            ],
+            "writes": [
+                "s|idx|public.skeleton_version_scenarioId_idx",
+                "n|idx|public.skeleton_version_scenarioId_idx",
+                "e|idx|public.skeleton_version_scenarioId_idx",
+                "n|rel|public.skeleton_version_scenarioId_idx"
+            ],
+            "reads": [
+                "n|tbl|public.skeleton_version",
+                "n|sch|public",
+                "n|col|public.skeleton_version.scenario_id"
+            ]
+        },
+        {
+            "statementType": "create_index",
+            "statementTarget": [
+                "index",
+                "public",
+                "skeleton_version",
+                "skeleton_version_scenarioId_kind_version_idx"
+            ],
+            "writes": [
+                "s|idx|public.skeleton_version_scenarioId_kind_version_idx",
+                "n|idx|public.skeleton_version_scenarioId_kind_version_idx",
+                "e|idx|public.skeleton_version_scenarioId_kind_version_idx",
+                "n|rel|public.skeleton_version_scenarioId_kind_version_idx"
+            ],
+            "reads": [
+                "n|tbl|public.skeleton_version",
+                "n|sch|public",
+                "n|col|public.skeleton_version.scenario_id",
+                "n|col|public.skeleton_version.kind",
+                "n|col|public.skeleton_version.version"
+            ]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "skeleton_version"],
+            "writes": [
+                "s|fk|public.skeleton_version.skeleton_version_scenario_id_scenario_id_fkey",
+                "n|fk|public.skeleton_version.skeleton_version_scenario_id_scenario_id_fkey",
+                "e|fk|public.skeleton_version.skeleton_version_scenario_id_scenario_id_fkey",
+                "n|con|public.skeleton_version.skeleton_version_scenario_id_scenario_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.skeleton_version",
+                "n|sch|public",
+                "n|tbl|public.scenario",
+                "n|sch|public",
+                "n|col|public.skeleton_version.scenario_id",
+                "n|col|public.scenario.id",
+                "e|uniqueness|public.scenario.id"
+            ]
+        }
+    ],
+    "deltas": [
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "name": "scenario",
+                "isRlsEnabled": false,
+                "entityType": "tables"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "name": "skeleton_version",
+                "isRlsEnabled": false,
+                "entityType": "tables"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "slug",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "category",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "title",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "blurb",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "age_bands",
+                "type": "jsonb",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "sensitive",
+                "type": "boolean",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "false",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "live_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "created_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "now()",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "updated_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "now()",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "scenario_id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "kind",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "version",
+                "type": "integer",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "content",
+                "type": "jsonb",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "status",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "'draft'",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "reviewed_by",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "reviewed_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "sample_approved_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "sample_notes",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "created_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "now()",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "updated_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "now()",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "scenario_category_idx",
+                "nameExplicit": true,
+                "columns": [
+                    {
+                        "value": "category",
+                        "isExpression": false,
+                        "asc": true,
+                        "nullsFirst": false,
+                        "opclass": null
+                    }
+                ],
+                "isUnique": false,
+                "where": null,
+                "with": "",
+                "method": "btree",
+                "concurrently": false,
+                "entityType": "indexes"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "skeleton_version_scenarioId_idx",
+                "nameExplicit": true,
+                "columns": [
+                    {
+                        "value": "scenario_id",
+                        "isExpression": false,
+                        "asc": true,
+                        "nullsFirst": false,
+                        "opclass": null
+                    }
+                ],
+                "isUnique": false,
+                "where": null,
+                "with": "",
+                "method": "btree",
+                "concurrently": false,
+                "entityType": "indexes"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "skeleton_version_scenarioId_kind_version_idx",
+                "nameExplicit": true,
+                "columns": [
+                    {
+                        "value": "scenario_id",
+                        "isExpression": false,
+                        "asc": true,
+                        "nullsFirst": false,
+                        "opclass": null
+                    },
+                    {
+                        "value": "kind",
+                        "isExpression": false,
+                        "asc": true,
+                        "nullsFirst": false,
+                        "opclass": null
+                    },
+                    {
+                        "value": "version",
+                        "isExpression": false,
+                        "asc": true,
+                        "nullsFirst": false,
+                        "opclass": null
+                    }
+                ],
+                "isUnique": true,
+                "where": null,
+                "with": "",
+                "method": "btree",
+                "concurrently": false,
+                "entityType": "indexes"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "skeleton_version_scenario_id_scenario_id_fkey",
+                "nameExplicit": false,
+                "columns": ["scenario_id"],
+                "schemaTo": "public",
+                "tableTo": "scenario",
+                "columnsTo": ["id"],
+                "onUpdate": "NO ACTION",
+                "onDelete": "CASCADE",
+                "entityType": "fks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "scenario_pkey",
+                "columns": ["id"],
+                "nameExplicit": false,
+                "entityType": "pks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "skeleton_version",
+                "name": "skeleton_version_pkey",
+                "columns": ["id"],
+                "nameExplicit": false,
+                "entityType": "pks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "scenario",
+                "name": "scenario_slug_key",
+                "nameExplicit": false,
+                "columns": ["slug"],
+                "nullsNotDistinct": false,
+                "entityType": "uniques"
+            }
+        }
+    ]
 }

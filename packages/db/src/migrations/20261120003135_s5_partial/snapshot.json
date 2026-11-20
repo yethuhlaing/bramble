@@ -1,0 +1,37 @@
+{
+    "type": "diff",
+    "version": "9",
+    "dialect": "postgres",
+    "id": "52e8de7a-a487-41e1-8f2c-7e90d82b4512",
+    "prevIds": ["452c8c19-18ce-44bf-a229-2cda212849c1"],
+    "footprints": [
+        {
+            "statementType": "add_column",
+            "statementTarget": ["column", "public", "story", "failure_code"],
+            "writes": [
+                "s|col|public.story.failure_code",
+                "n|col|public.story.failure_code",
+                "e|col|public.story.failure_code"
+            ],
+            "reads": ["n|tbl|public.story", "n|sch|public"]
+        }
+    ],
+    "deltas": [
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "failure_code",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        }
+    ]
+}

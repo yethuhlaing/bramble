@@ -1,4 +1,5 @@
 import { AiError, type FailureKind } from "@bramble/ai";
+import { NonRetriableError } from "@bramble/jobs";
 
 /**
  * One place that decides what a failure *says*.
@@ -13,7 +14,7 @@ export type Failure = {
     /** Guardian-facing. Never a provider message. */
     reason: string;
     /** Stable code for logs, metrics, and the audit row. */
-    code: FailureKind | "refused" | "internal";
+    code: FailureKind | GuardianFacingCode | "internal";
     /** Whether trying the same thing again could plausibly work. */
     retryable: boolean;
     /** Server-side only: the original message, with its failure kind. */
@@ -25,7 +26,25 @@ export type Failure = {
  * refusal, a Reading Level violation. Those messages pass through unchanged;
  * everything else is translated.
  */
-export class GuardianFacingError extends Error {}
+export type GuardianFacingCode =
+    /** A safety gate said no. Asking again gets the same answer. */
+    | "refused"
+    /** Generated text missed the Reading Level after its retries. */
+    | "reading_level";
+
+export class GuardianFacingError extends NonRetriableError {
+    /**
+     * Which kind of no this is. The two are not interchangeable: a refusal
+     * means nothing half-made may be offered, while a Reading Level miss
+     * leaves the Pages that passed perfectly safe to show.
+     */
+    readonly code: GuardianFacingCode;
+
+    constructor(message: string, code: GuardianFacingCode = "refused") {
+        super(message);
+        this.code = code;
+    }
+}
 
 /** Guardian-facing text per failure kind. Short, warm, never diagnostic. */
 const REASON: Record<FailureKind, string> = {
@@ -41,10 +60,20 @@ const REASON: Record<FailureKind, string> = {
 };
 
 export function describeFailure(error: unknown): Failure {
+    // A failure wrapped to stop the runner retrying still has to say what it
+    // actually was, so the Guardian-facing reason survives the wrapping.
+    if (
+        error instanceof NonRetriableError &&
+        !(error instanceof GuardianFacingError) &&
+        error.cause !== undefined
+    ) {
+        return describeFailure(error.cause);
+    }
+
     if (error instanceof GuardianFacingError) {
         return {
             reason: error.message,
-            code: "refused",
+            code: error.code,
             retryable: false,
             detail: error.message,
         };

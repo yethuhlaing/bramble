@@ -42,7 +42,9 @@ const SKELETON: Skeleton = {
         {
             id: "comfort",
             requiredVariables: ["childName"],
-            variants: bands("{{childName}} breathes deeply. {{slot:narration}}"),
+            variants: bands(
+                "{{childName}} breathes deeply. {{slot:narration}}",
+            ),
         },
         {
             id: "try",

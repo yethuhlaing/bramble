@@ -36,8 +36,8 @@ function ChildNotFound() {
         <main className="mx-auto flex min-h-svh max-w-xl flex-col justify-center gap-4 px-6 py-16">
             <h1 className="text-3xl">We can't find that character</h1>
             <p className="text-muted-foreground">
-                They may have been deleted, or they belong to another
-                guardian's room.
+                They may have been deleted, or they belong to another guardian's
+                room.
             </p>
             <Link
                 href="/home"

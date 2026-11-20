@@ -27,5 +27,10 @@ export {
     type RecordedEvent,
 } from "./fake";
 export { serveGuard, type ServeGuardResult } from "./serve";
-export { fanOut, type FanOutOptions, type StepRunner } from "./steps";
+export {
+    NonRetriableError,
+    fanOut,
+    type FanOutOptions,
+    type StepRunner,
+} from "./steps";
 export type { Jobs, PublishOptions, PublishResult } from "./types";

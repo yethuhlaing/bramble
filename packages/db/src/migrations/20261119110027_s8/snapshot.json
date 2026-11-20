@@ -1,81 +1,63 @@
 {
-  "type": "diff",
-  "version": "9",
-  "dialect": "postgres",
-  "id": "3cf1e770-0afc-4d3b-8907-f5739fc7d9d4",
-  "prevIds": [
-    "ee9a7ace-3c2f-480b-957c-8c5b9823f991"
-  ],
-  "footprints": [
-    {
-      "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "page",
-        "art_key"
-      ],
-      "writes": [
-        "s|col|public.page.art_key",
-        "n|col|public.page.art_key",
-        "e|col|public.page.art_key"
-      ],
-      "reads": [
-        "n|tbl|public.page",
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "story",
-        "cover_key"
-      ],
-      "writes": [
-        "s|col|public.story.cover_key",
-        "n|col|public.story.cover_key",
-        "e|col|public.story.cover_key"
-      ],
-      "reads": [
-        "n|tbl|public.story",
-        "n|sch|public"
-      ]
-    }
-  ],
-  "deltas": [
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "page",
-        "name": "art_key",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "story",
-        "name": "cover_key",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    }
-  ]
+    "type": "diff",
+    "version": "9",
+    "dialect": "postgres",
+    "id": "3cf1e770-0afc-4d3b-8907-f5739fc7d9d4",
+    "prevIds": ["ee9a7ace-3c2f-480b-957c-8c5b9823f991"],
+    "footprints": [
+        {
+            "statementType": "add_column",
+            "statementTarget": ["column", "public", "page", "art_key"],
+            "writes": [
+                "s|col|public.page.art_key",
+                "n|col|public.page.art_key",
+                "e|col|public.page.art_key"
+            ],
+            "reads": ["n|tbl|public.page", "n|sch|public"]
+        },
+        {
+            "statementType": "add_column",
+            "statementTarget": ["column", "public", "story", "cover_key"],
+            "writes": [
+                "s|col|public.story.cover_key",
+                "n|col|public.story.cover_key",
+                "e|col|public.story.cover_key"
+            ],
+            "reads": ["n|tbl|public.story", "n|sch|public"]
+        }
+    ],
+    "deltas": [
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "page",
+                "name": "art_key",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "story",
+                "name": "cover_key",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        }
+    ]
 }

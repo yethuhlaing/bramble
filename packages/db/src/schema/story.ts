@@ -152,6 +152,13 @@ export const story = pgTable(
         /** Guardian-facing reason, set exactly when status is "failed". */
         failureReason: text("failure_reason"),
         /**
+         * Stable code for that reason (`describeFailure` in @bramble/api).
+         * The Story screen reads it rather than the prose: a safety refusal
+         * shows nothing half-made, while any other failure may offer the
+         * Pages that did come out and a way to finish the rest.
+         */
+        failureCode: text("failure_code"),
+        /**
          * Content-addressed `@bramble/storage` key of the Cover art (S8),
          * in the private bucket. Regeneration points this at a NEW key; the
          * old object is never overwritten.

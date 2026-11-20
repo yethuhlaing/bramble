@@ -1,177 +1,159 @@
 {
-  "type": "diff",
-  "version": "9",
-  "dialect": "postgres",
-  "id": "18777c52-af4a-4520-b740-c2333ef5b3d4",
-  "prevIds": [
-    "fc895dfa-d86f-4197-897f-c57dfff61902"
-  ],
-  "footprints": [
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "edition"
-      ],
-      "writes": [
-        "s|tbl|public.edition",
-        "n|tbl|public.edition",
-        "e|tbl|public.edition",
-        "n|rel|public.edition",
-        "n|type|public.edition",
-        "n|rel|public.edition_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "edition"
-      ],
-      "writes": [
-        "s|fk|public.edition.edition_book_id_book_id_fkey",
-        "n|fk|public.edition.edition_book_id_book_id_fkey",
-        "e|fk|public.edition.edition_book_id_book_id_fkey",
-        "n|con|public.edition.edition_book_id_book_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.edition",
-        "n|sch|public",
-        "n|tbl|public.book",
-        "n|sch|public",
-        "n|col|public.edition.book_id",
-        "n|col|public.book.id",
-        "e|uniqueness|public.book.id"
-      ]
-    }
-  ],
-  "deltas": [
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "name": "edition",
-        "isRlsEnabled": false,
-        "entityType": "tables"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "edition",
-        "name": "id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "edition",
-        "name": "book_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "edition",
-        "name": "medium",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "edition",
-        "name": "storage_key",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "edition",
-        "name": "created_at",
-        "type": "timestamp",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "edition",
-        "name": "edition_book_id_book_id_fkey",
-        "nameExplicit": false,
-        "columns": [
-          "book_id"
-        ],
-        "schemaTo": "public",
-        "tableTo": "book",
-        "columnsTo": [
-          "id"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "edition",
-        "name": "edition_pkey",
-        "columns": [
-          "id"
-        ],
-        "nameExplicit": false,
-        "entityType": "pks"
-      }
-    }
-  ]
+    "type": "diff",
+    "version": "9",
+    "dialect": "postgres",
+    "id": "18777c52-af4a-4520-b740-c2333ef5b3d4",
+    "prevIds": ["fc895dfa-d86f-4197-897f-c57dfff61902"],
+    "footprints": [
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "edition"],
+            "writes": [
+                "s|tbl|public.edition",
+                "n|tbl|public.edition",
+                "e|tbl|public.edition",
+                "n|rel|public.edition",
+                "n|type|public.edition",
+                "n|rel|public.edition_pkey"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "edition"],
+            "writes": [
+                "s|fk|public.edition.edition_book_id_book_id_fkey",
+                "n|fk|public.edition.edition_book_id_book_id_fkey",
+                "e|fk|public.edition.edition_book_id_book_id_fkey",
+                "n|con|public.edition.edition_book_id_book_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.edition",
+                "n|sch|public",
+                "n|tbl|public.book",
+                "n|sch|public",
+                "n|col|public.edition.book_id",
+                "n|col|public.book.id",
+                "e|uniqueness|public.book.id"
+            ]
+        }
+    ],
+    "deltas": [
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "name": "edition",
+                "isRlsEnabled": false,
+                "entityType": "tables"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "edition",
+                "name": "id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "edition",
+                "name": "book_id",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "edition",
+                "name": "medium",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "edition",
+                "name": "storage_key",
+                "type": "text",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "edition",
+                "name": "created_at",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": true,
+                "dimensions": 0,
+                "default": "now()",
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "edition",
+                "name": "edition_book_id_book_id_fkey",
+                "nameExplicit": false,
+                "columns": ["book_id"],
+                "schemaTo": "public",
+                "tableTo": "book",
+                "columnsTo": ["id"],
+                "onUpdate": "NO ACTION",
+                "onDelete": "CASCADE",
+                "entityType": "fks"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "edition",
+                "name": "edition_pkey",
+                "columns": ["id"],
+                "nameExplicit": false,
+                "entityType": "pks"
+            }
+        }
+    ]
 }

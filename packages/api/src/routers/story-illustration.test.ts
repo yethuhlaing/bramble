@@ -1,5 +1,10 @@
 import { generationEvent } from "@bramble/db/schema/generation";
-import { page, scenario, skeletonVersion, story } from "@bramble/db/schema/story";
+import {
+    page,
+    scenario,
+    skeletonVersion,
+    story,
+} from "@bramble/db/schema/story";
 import type { StepRunner } from "@bramble/jobs";
 import { HOUSE_STYLE, type Skeleton } from "@bramble/story";
 import { and, asc, eq } from "drizzle-orm";
@@ -42,7 +47,9 @@ const SKELETON: Skeleton = {
         {
             id: "comfort",
             requiredVariables: ["childName"],
-            variants: bands("{{childName}} breathes deeply. {{slot:narration}}"),
+            variants: bands(
+                "{{childName}} breathes deeply. {{slot:narration}}",
+            ),
         },
         {
             id: "try",

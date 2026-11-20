@@ -3,7 +3,12 @@ import type { Cache } from "@bramble/cache";
 import type { Database } from "@bramble/db";
 import type { Storage } from "@bramble/storage";
 import { page, scenario, story } from "@bramble/db/schema/story";
-import { fanOut, type EventPayload, type StepRunner } from "@bramble/jobs";
+import {
+    NonRetriableError,
+    fanOut,
+    type EventPayload,
+    type StepRunner,
+} from "@bramble/jobs";
 import {
     buildPagePlan,
     checkReadingLevel,
@@ -65,11 +70,36 @@ export type GenerateStoryServices = {
 export async function runGenerateStory(
     services: GenerateStoryServices,
     payload: EventPayload<"story/generate">,
-    step: StepRunner,
+    runnerStep: StepRunner,
     concurrency: number,
 ): Promise<{ storyId: string; status: "ready_for_review" | "failed" }> {
     const { db, ai, cache } = services;
     const { storyId, requestId } = payload;
+
+    /**
+     * Every step, with the pointless retries taken out.
+     *
+     * A thrown step is retried five times with growing backoff. For a busy
+     * provider that is the right answer; for a safety refusal, a Reading
+     * Level the model keeps missing, or a bug, it buys the same no five
+     * times over while a Guardian watches a spinner for minutes. So a
+     * failure nothing can fix stops the run on the first attempt, and only
+     * a genuinely transient one is handed back for the runner to retry.
+     */
+    const step: StepRunner = {
+        run: (id, handler) =>
+            runnerStep.run(id, async () => {
+                try {
+                    return await handler();
+                } catch (error) {
+                    if (describeFailure(error).retryable) throw error;
+                    if (error instanceof NonRetriableError) throw error;
+                    throw new NonRetriableError(describeFailure(error).detail, {
+                        cause: error,
+                    });
+                }
+            }),
+    };
 
     type Loaded = {
         skeleton: unknown;
@@ -82,6 +112,16 @@ export async function runGenerateStory(
         sensitivities: Sensitivities;
         /** The Child's name with its pronunciation, for the Parent Letter. */
         displayName: string;
+        /**
+         * What a previous run already produced. A failed Story keeps every
+         * Page it managed, so resuming generates the gaps and leaves the
+         * rest — including any Guardian edit — exactly as it is.
+         */
+        donePageNumbers: number[];
+        illustratedPageNumbers: number[];
+        hasTitle: boolean;
+        hasParentLetter: boolean;
+        hasCover: boolean;
     };
     let loaded: Loaded | undefined;
 
@@ -108,6 +148,10 @@ export async function runGenerateStory(
             if (!row || !row.skeletonVersion || !row.profileVersion) {
                 throw new Error(`Story ${storyId} not found`);
             }
+            const existingPages = await db
+                .select({ pageNumber: page.pageNumber, artKey: page.artKey })
+                .from(page)
+                .where(eq(page.storyId, storyId));
             const [scenarioRow] = await db
                 .select({
                     sensitive: scenario.sensitive,
@@ -141,6 +185,13 @@ export async function runGenerateStory(
                     row.profileVersion.name,
                     row.profileVersion.namePronunciation,
                 ),
+                donePageNumbers: existingPages.map((p) => p.pageNumber),
+                illustratedPageNumbers: existingPages
+                    .filter((p) => p.artKey !== null)
+                    .map((p) => p.pageNumber),
+                hasTitle: row.title !== null && row.dedication !== null,
+                hasParentLetter: row.parentLetter !== null,
+                hasCover: row.coverKey !== null,
             };
         })) as Loaded;
 
@@ -176,12 +227,20 @@ export async function runGenerateStory(
         // per Page, plus the Cover.
         const totalUnits = plan.pageCount * 2 + 1;
 
+        const donePages = new Set(loaded.donePageNumbers);
+        const illustratedPages = new Set(loaded.illustratedPageNumbers);
+
         // One Page's text = one model call = one step.
         await fanOut(
             step,
             plan.pages,
             { concurrency, stepId: (p) => `page-${p.pageNumber}` },
             async (planned) => {
+                // Already written by an earlier run, and possibly edited
+                // since: generating it again would overwrite a Guardian.
+                if (donePages.has(planned.pageNumber)) {
+                    return planned.pageNumber;
+                }
                 const schema = z.object(
                     Object.fromEntries(
                         planned.slots.map((slot) => [
@@ -261,6 +320,7 @@ export async function runGenerateStory(
         // Story row, not on a Page, so a later Page regeneration (S10) can
         // never touch them or a Guardian's edits to them.
         await step.run("title-dedication", async () => {
+            if (loaded!.hasTitle) return;
             const { value } = await ai.text.generate(
                 {
                     role: "text.bulk",
@@ -295,6 +355,7 @@ export async function runGenerateStory(
         });
 
         await step.run("parent-letter", async () => {
+            if (loaded!.hasParentLetter) return;
             const { value } = await ai.text.generate(
                 {
                     role: "text.bulk",
@@ -355,6 +416,7 @@ export async function runGenerateStory(
             plan.pages,
             { concurrency, stepId: (p) => `illustration-${p.pageNumber}` },
             async (planned) => {
+                if (illustratedPages.has(planned.pageNumber)) return null;
                 const { artKey } = await illustratePage(
                     services,
                     { storyId, pageNumber: planned.pageNumber },
@@ -377,6 +439,7 @@ export async function runGenerateStory(
 
         // The Cover (title + Hero art) is its own step for the same reason.
         await step.run("cover", async () => {
+            if (loaded!.hasCover) return;
             const { coverKey } = await generateCover(
                 services,
                 { storyId },
@@ -419,7 +482,11 @@ export async function runGenerateStory(
         await step.run("mark-failed", async () => {
             await db
                 .update(story)
-                .set({ status: "failed", failureReason: failure.reason })
+                .set({
+                    status: "failed",
+                    failureReason: failure.reason,
+                    failureCode: failure.code,
+                })
                 .where(eq(story.id, storyId));
             await audit(refused ? "refused" : "failed", {
                 code: failure.code,
@@ -443,7 +510,7 @@ export async function runGenerateStory(
 /** A safety gate said no: the outcome is "refused", not an error. */
 class GateRejectedError extends GuardianFacingError {
     constructor(reason: string) {
-        super(`Blocked by a safety gate: ${reason}`);
+        super(`Blocked by a safety gate: ${reason}`, "refused");
         this.name = "GateRejectedError";
     }
 }
@@ -456,6 +523,7 @@ class ReadingLevelViolationError extends GuardianFacingError {
     constructor(level: string, violations: string[]) {
         super(
             `Generated text violates the ${level} Reading Level: ${violations.join("; ")}`,
+            "reading_level",
         );
         this.name = "ReadingLevelViolationError";
     }
