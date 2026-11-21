@@ -33,17 +33,17 @@ export default async function ChildProfilePage({
 
 function ChildNotFound() {
     return (
-        <main className="mx-auto flex min-h-svh max-w-xl flex-col justify-center gap-4 px-6 py-16">
+        <main className="mx-auto flex max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
             <h1 className="text-3xl">We can't find that character</h1>
             <p className="text-muted-foreground">
                 They may have been deleted, or they belong to another guardian's
                 room.
             </p>
             <Link
-                href="/home"
+                href="/children"
                 className="font-display text-lg text-primary underline underline-offset-4"
             >
-                Back to the room
+                Back to the characters
             </Link>
         </main>
     );

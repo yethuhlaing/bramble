@@ -1,7 +1,7 @@
 import { resolveTier, type Tier } from "@bramble/api/tier";
-import Link from "next/link";
 
 import BillingPanel from "@/components/account/billing-panel";
+import { PageHeading, PageShell } from "@/components/chrome/page";
 import ChildDataRights, {
     type ChildDataSummary,
 } from "@/components/account/child-data-rights";
@@ -30,17 +30,13 @@ export default async function AccountPage() {
     const { tier, children } = await loadAccount(session);
 
     return (
-        <main className="mx-auto w-full max-w-2xl px-5 py-10 md:px-8 md:py-16">
-            <Link
-                href="/home"
-                className="font-semibold text-base text-primary underline underline-offset-4"
-            >
-                ← Back to your storybook room
-            </Link>
+        <PageShell width="prose">
+            <PageHeading
+                title="Account"
+                note="What you pay for, what we hold, and how to leave."
+            />
 
-            <h1 className="mt-6 text-3xl md:text-4xl">Account</h1>
-
-            <div className="mt-8 space-y-6">
+            <div className="space-y-6">
                 <Section title="You">
                     <p className="text-base">
                         Signed in as{" "}
@@ -97,7 +93,7 @@ export default async function AccountPage() {
                     <ChildDataRights children={children} />
                 </Section>
             </div>
-        </main>
+        </PageShell>
     );
 }
 

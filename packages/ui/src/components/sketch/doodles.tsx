@@ -95,6 +95,55 @@ export const SparkMark = mark(
     <path d="M12 3.4c.9 4.7 2.9 7.1 8.6 8.6-5.7 1.5-7.7 3.9-8.6 8.6-.9-4.7-2.9-7.1-8.6-8.6 5.7-1.5 7.7-3.9 8.6-8.6z" />,
 );
 
+/** Home: a house with a chimney, drawn in two pulls. */
+export const HouseMark = mark(
+    <>
+        <path d="M3.4 11.2 12 4.1l8.6 7.1" />
+        <path d="M5.6 10.2v9.6h12.8v-9.6" />
+        <path d="M9.8 19.8v-5.2h4.4v5.2" />
+    </>,
+);
+
+/** A child: a round head and two shoulders, the way a child draws a person. */
+export const FaceMark = mark(
+    <>
+        <circle cx="12" cy="8.2" r="4.1" />
+        <path d="M4.6 20.2c.6-4 3.6-6 7.4-6s6.8 2 7.4 6" />
+    </>,
+);
+
+/** Writing: a pencil held at an angle, with the nib left open. */
+export const PencilMark = mark(
+    <>
+        <path d="M4.3 19.9 5.1 16l10-10a2 2 0 0 1 2.9.1l.9.9a2 2 0 0 1 .1 2.9l-10 10z" />
+        <path d="M13.6 7.4 16.8 10.6" />
+        <path d="M5.1 16l2.9 3" />
+    </>,
+);
+
+/** The menu, on a small screen: three lines, none of them straight. */
+export const MenuMark = mark(
+    <path d="M4.2 7.2c5.3-.5 10.6-.5 15.8-.1M4.2 12.1c5.3-.4 10.6-.4 15.8 0M4.2 17c5.3-.5 10.6-.4 15.8 0" />,
+);
+
+/** Close: two strokes crossed past each other, the way a hand crosses out. */
+export const CrossMark = mark(
+    <path d="M5.6 5.4c4.4 4.2 8.6 8.6 12.8 13.2M18.4 5.4C14.2 9.8 9.8 14 5.4 18.6" />,
+);
+
+/** Fold the sidebar away: a page with its edge pushed in. */
+export const PanelMark = mark(
+    <>
+        <rect x="3.4" y="4.4" width="17.2" height="15.2" rx="2.2" />
+        <path d="M9.6 4.6v14.8" />
+    </>,
+);
+
+/** Pointing on: one small chevron, for a breadcrumb or a row's tail. */
+export const ChevronMark = mark(
+    <path d="M9.4 5.6c2.3 2.2 4.4 4.3 6.4 6.5-2 2.2-4.1 4.3-6.4 6.4" />,
+);
+
 /**
  * A rule drawn rather than ruled: one wobbling line across the page. Use in
  * place of <hr> where a divider should look pulled by hand.

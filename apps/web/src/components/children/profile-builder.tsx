@@ -157,8 +157,8 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
     const displayName = draft.name.trim() || "your character";
 
     return (
-        <main className="min-h-svh bg-cream">
-            <div className="mx-auto w-full max-w-5xl px-5 pt-5 pb-40 md:px-8 md:pb-16">
+        <main className="flex-1">
+            <div className="mx-auto w-full max-w-4xl px-5 pt-6 pb-40 md:px-7 md:pb-16">
                 <div className="flex items-center justify-between">
                     <Link
                         href="/home"
@@ -196,9 +196,9 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
 
             <nav
                 aria-label="Builder navigation"
-                className="fixed inset-x-0 bottom-0 border-t-2 border-ink bg-paper/95 px-5 py-3 backdrop-blur md:static md:mx-auto md:max-w-5xl md:border-0 md:bg-transparent md:px-8 md:pb-10"
+                className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-ink bg-paper/95 px-5 py-3 backdrop-blur md:static md:mx-auto md:max-w-4xl md:border-0 md:bg-transparent md:px-7 md:pb-10"
             >
-                <div className="mx-auto flex w-full max-w-5xl items-center gap-3">
+                <div className="mx-auto flex w-full max-w-4xl items-center gap-3">
                     <button
                         type="button"
                         onClick={() => {

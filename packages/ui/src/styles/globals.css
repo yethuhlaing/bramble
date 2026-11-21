@@ -386,3 +386,98 @@
         }
     }
 }
+
+@layer components {
+    /* ------------------------------------------------------- the workbench */
+
+    /*
+     * The signed-in app is a workbench, not a poster: a sidebar of tabs down
+     * one side, a thin top line, and a wide page to work on. Everything below
+     * is the same pen as the classes above — the layout changed, the hand did
+     * not. These classes are only ever used inside the signed-in shell; the
+     * landing page keeps the loud drawing.
+     */
+
+    /* A tab in the sidebar. Resting it is just a word; hovered it picks up a
+       wash of ink; selected it is a card pressed onto the strip with the
+       marker showing under it, tilted a hair so the strip never looks
+       printed. */
+    .sketch-nav {
+        @apply relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold;
+        border: var(--stroke) solid transparent;
+        transition:
+            background-color var(--motion-duration-fast)
+                var(--motion-ease-gentle),
+            translate var(--motion-duration-fast) var(--motion-ease-bounce),
+            box-shadow var(--motion-duration-fast) var(--motion-ease-bounce);
+    }
+    .sketch-nav:hover {
+        background-color: color-mix(in oklab, var(--ink) 7%, transparent);
+        translate: 1px 0;
+    }
+    .sketch-nav[data-active="true"] {
+        @apply bg-card;
+        border-color: var(--ink);
+        box-shadow: 3px 3px 0 0 var(--coral);
+        rotate: -0.5deg;
+    }
+    .sketch-nav[data-active="true"]:hover {
+        translate: 0 -1px;
+        box-shadow: 3px 4px 0 0 var(--coral);
+    }
+
+    /* A number on the page: paper, ink edge, flat ink shadow. Same body as
+       .sketch-panel but it never tilts — a figure you are reading should sit
+       straight. */
+    .sketch-tile {
+        @apply bg-card text-card-foreground rounded-lg p-4;
+        border: var(--stroke) solid var(--ink);
+        box-shadow: 3px 3px 0 0 var(--ink);
+    }
+
+    /* A row in a drawn list (recent stories, shelves). No border of its own —
+       the dashed rule between rows does that job — so a long list reads as
+       ruled paper rather than a stack of boxes. */
+    .sketch-row {
+        @apply flex items-center gap-4 rounded-md px-3 py-3;
+        transition: background-color var(--motion-duration-fast)
+            var(--motion-ease-gentle);
+    }
+    .sketch-row:hover {
+        background-color: color-mix(in oklab, var(--ink) 6%, transparent);
+    }
+
+    /* ------------------------------------------------------------ the hop */
+
+    /* Pip's bounce when you poke it: one squash, one lift, one settle. */
+    @keyframes pip-hop {
+        0% {
+            translate: 0 0;
+            scale: 1 1;
+        }
+        18% {
+            translate: 0 2px;
+            scale: 1.06 0.92;
+        }
+        48% {
+            translate: 0 -12px;
+            scale: 0.95 1.07;
+        }
+        74% {
+            translate: 0 0;
+            scale: 1.04 0.95;
+        }
+        100% {
+            translate: 0 0;
+            scale: 1 1;
+        }
+    }
+    .pip-hop {
+        animation: pip-hop 620ms var(--motion-ease-bounce);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .pip-hop {
+            animation: none !important;
+        }
+    }
+}

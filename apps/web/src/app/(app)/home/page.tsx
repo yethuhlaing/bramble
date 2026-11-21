@@ -1,4 +1,4 @@
-import HomeScene from "@/components/home/home-scene";
+import Dashboard from "@/components/home/dashboard";
 import { FIXTURE_HOME, type HomeBook, type HomeData } from "@/fixtures/home";
 import { createCaller, requireSession } from "@/server/session";
 
@@ -51,5 +51,5 @@ export default async function HomePage({
     const { demo } = await searchParams;
     const home = demo === "1" ? FIXTURE_HOME : await loadHome();
 
-    return <HomeScene {...home} />;
+    return <Dashboard {...home} />;
 }

@@ -41,7 +41,7 @@ export default function GeneratingScene({
     const ratio = latest?.ratio ?? 0;
 
     return (
-        <main className="relative flex min-h-svh flex-col items-center justify-center gap-7 overflow-hidden bg-cream px-5 py-14 text-center">
+        <main className="relative flex flex-1 flex-col items-center justify-center gap-7 overflow-hidden px-5 py-14 text-center">
             <EmptyGeneratingScene
                 aria-hidden
                 role={undefined}

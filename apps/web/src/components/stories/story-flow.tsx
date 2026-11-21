@@ -184,7 +184,7 @@ export default function StoryFlow({
 /* --------------------------------------------------------------- the frame */
 
 const SHELL =
-    "relative mx-auto flex min-h-svh w-full max-w-3xl flex-col gap-8 px-5 pt-8 pb-32 sm:px-8";
+    "relative mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-5 pt-8 pb-32 sm:px-8";
 
 const TILE =
     "group block w-full rounded-xl border-2 border-ink bg-paper text-left " +

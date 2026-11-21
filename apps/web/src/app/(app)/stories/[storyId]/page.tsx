@@ -117,7 +117,7 @@ export default async function StoryPage({
 /* ---------------------------------------------------------- the other ends */
 
 const SHELL =
-    "mx-auto flex min-h-svh max-w-xl flex-col items-center justify-center gap-5 px-6 py-16 text-center";
+    "mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-5 px-6 py-16 text-center";
 
 const PRIMARY =
     "inline-flex items-center justify-center rounded-xl border-2 border-ink " +

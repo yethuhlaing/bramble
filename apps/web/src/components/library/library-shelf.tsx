@@ -7,6 +7,7 @@ import {
     CharacterCard,
     HOTSPOT,
 } from "@/components/character-card";
+import { PageHeading, PageShell } from "@/components/chrome/page";
 import type { Shelf, ShelfBook } from "@/server/library";
 
 /**
@@ -30,56 +31,43 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
     const { child, children, books, bookCounts, isFixture } = shelf;
 
     return (
-        <main className="min-h-svh bg-cream">
-            <div className="mx-auto w-full max-w-5xl px-5 pt-8 pb-16 md:px-10">
-                <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-                    <div>
-                        <h1 className="text-3xl md:text-4xl">
-                            {child ? `${child.name}'s shelf` : "The Library"}
-                        </h1>
-                        <p className="mt-1 text-muted-foreground">
-                            {books.length === 0
-                                ? "Nothing on this shelf yet."
-                                : `${bookCountLabel(books.length)}, oldest first.`}
-                            {isFixture ? " (Showing an example shelf.)" : null}
-                        </p>
-                    </div>
-                    <Link
-                        href="/home"
-                        className="font-display text-lg text-primary underline underline-offset-4"
-                    >
-                        Back to the room
-                    </Link>
-                </header>
+        <PageShell>
+            <PageHeading
+                title={child ? `${child.name}'s shelf` : "The Library"}
+                note={
+                    books.length === 0
+                        ? "Nothing on this shelf yet."
+                        : `${bookCountLabel(books.length)}, oldest first.${isFixture ? " (Showing an example shelf.)" : ""}`
+                }
+            />
 
-                {children.length > 1 ? (
-                    <nav aria-label="Choose a shelf" className="mt-6">
-                        <ul className="flex flex-wrap gap-3">
-                            {children.map((other) => (
-                                <li key={other.id}>
-                                    <CharacterCard
-                                        child={other}
-                                        variant="chip"
-                                        selected={other.id === child?.id}
-                                        href={`/library/${other.id}` as Route}
-                                        caption={bookCountLabel(
-                                            bookCounts[other.id] ?? 0,
-                                        )}
-                                        ariaLabel={`Show ${other.name}'s shelf — ${bookCountLabel(bookCounts[other.id] ?? 0).toLowerCase()}`}
-                                    />
-                                </li>
-                            ))}
-                        </ul>
-                    </nav>
-                ) : null}
+            {children.length > 1 ? (
+                <nav aria-label="Choose a shelf" className="mb-6">
+                    <ul className="flex flex-wrap gap-3">
+                        {children.map((other) => (
+                            <li key={other.id}>
+                                <CharacterCard
+                                    child={other}
+                                    variant="chip"
+                                    selected={other.id === child?.id}
+                                    href={`/library/${other.id}` as Route}
+                                    caption={bookCountLabel(
+                                        bookCounts[other.id] ?? 0,
+                                    )}
+                                    ariaLabel={`Show ${other.name}'s shelf — ${bookCountLabel(bookCounts[other.id] ?? 0).toLowerCase()}`}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                </nav>
+            ) : null}
 
-                {books.length === 0 || !child ? (
-                    <EmptyShelf childName={child?.name ?? null} />
-                ) : (
-                    <Shelves books={books} childId={child.id} />
-                )}
-            </div>
-        </main>
+            {books.length === 0 || !child ? (
+                <EmptyShelf childName={child?.name ?? null} />
+            ) : (
+                <Shelves books={books} childId={child.id} />
+            )}
+        </PageShell>
     );
 }
 
@@ -88,7 +76,7 @@ function Shelves({ books, childId }: { books: ShelfBook[]; childId: string }) {
     return (
         <section
             aria-label="Bookshelf"
-            className="mt-8 -mx-5 overflow-x-auto overscroll-x-contain px-5 md:-mx-10 md:px-10"
+            className="-mx-5 overflow-x-auto overscroll-x-contain px-5 md:-mx-7 md:px-7"
         >
             <div className="inline-flex min-w-full flex-col">
                 <ol className="flex snap-x items-end gap-5 pt-6">

@@ -51,7 +51,7 @@ export default function UnfinishedScene({
     );
 
     return (
-        <main className="mx-auto flex min-h-svh max-w-2xl flex-col items-center gap-6 px-6 py-16 text-center">
+        <main className="mx-auto flex max-w-2xl flex-1 flex-col items-center justify-center gap-6 px-6 py-16 text-center">
             <Mascot
                 aria-hidden
                 role={undefined}
