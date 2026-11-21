@@ -285,3 +285,28 @@ export function renderPageText(
     }
     return text.trim();
 }
+
+/**
+ * The part of a Page this generation actually wrote: the slot fills alone.
+ *
+ * Reading Level (S5) is measured on this, not on the rendered Page. The text
+ * around the slots is engine-owned and chosen by Age Band (ADR 0003), and the
+ * prompt tells the model it is fixed — so a cap it breaks is a Skeleton
+ * authoring fact, identical on every attempt. Counting it would burn the whole
+ * retry budget re-reading the same sentence and then lose the Story over text
+ * no retry could ever change.
+ */
+export function authoredText(
+    page: Pick<PlannedPage, "slots">,
+    slotFills: Record<string, string>,
+): string {
+    return page.slots
+        .map((slot) => {
+            const fill = slotFills[slot.name];
+            if (fill === undefined) {
+                throw new EngineError(`Slot "${slot.name}" was not filled`);
+            }
+            return fill.trim();
+        })
+        .join(" ");
+}

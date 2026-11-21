@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { IntakeAnswers } from "./intake";
-import { buildPagePlan, type EngineProfile } from "./engine";
+import {
+    authoredText,
+    buildPagePlan,
+    renderPageText,
+    type EngineProfile,
+} from "./engine";
 import { checkReadingLevel } from "./reading-level";
 import type { Skeleton } from "./skeleton";
 
@@ -54,6 +59,10 @@ const SKELETON: Skeleton = {
 };
 
 const intake: IntakeAnswers = {};
+
+const SHORT = "{{childName}} held on. {{slot:narration}}";
+const LONG_FIXED =
+    "{{childName}} held on to a favourite pillow and wished the whole thing would slow down. {{slot:narration}}";
 
 describe("reading level (S5)", () => {
     it("varies independently of Age Band: each axis changes only its own part of the plan", () => {
@@ -143,6 +152,57 @@ describe("reading level (S5)", () => {
         // The correction is not a licence: a genuinely long word still fails.
         expect(
             checkReadingLevel("The caterpillar wandered.", "early_reader").ok,
+        ).toBe(false);
+    });
+
+    it("measures the slot fills, not the engine's fixed template text", () => {
+        // A Skeleton written for the Age Band, read by a Child whose Reading
+        // Level is lower: the fixed sentence is over the cap and the model is
+        // told it may not touch it (ADR 0003). Only what the model wrote is
+        // measured, so a retry can succeed instead of breaking identically
+        // three times and losing the Story.
+        const skeleton: Skeleton = {
+            kind: "full",
+            beats: [
+                {
+                    id: "wobble",
+                    requiredVariables: ["childName"],
+                    variants: {
+                        "2-4": [{ id: "v24", guidance: SHORT }],
+                        "5-7": [{ id: "v57", guidance: LONG_FIXED }],
+                        "8-10": [{ id: "v810", guidance: SHORT }],
+                    },
+                },
+            ],
+        };
+        const plan = buildPagePlan(skeleton, profile(), intake);
+        const planned = plan.pages[0];
+        if (!planned) throw new Error("no page");
+        const fills = { narration: "She held it tight." };
+
+        // The rendered Page does break the cap, because the template does.
+        expect(
+            checkReadingLevel(
+                renderPageText(planned, fills),
+                "early_reader",
+            ).ok,
+        ).toBe(false);
+
+        // What the model wrote obeys it, and that is what is judged.
+        expect(
+            checkReadingLevel(authoredText(planned, fills), "early_reader").ok,
+        ).toBe(true);
+
+        // A fill of its own that breaks the cap still fails: the relaxation
+        // is about ownership of the text, not about dropping the rule.
+        expect(
+            checkReadingLevel(
+                authoredText(planned, {
+                    narration:
+                        "She held on to the pillow and wished the whole thing would slow right down.",
+                }),
+                "early_reader",
+            ).ok,
         ).toBe(false);
     });
 });

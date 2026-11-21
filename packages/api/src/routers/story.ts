@@ -11,6 +11,7 @@ import {
     type StoryStatus,
 } from "@bramble/db/schema/story";
 import {
+    authoredText,
     buildPagePlan,
     checkReadingLevel,
     EngineError,
@@ -689,9 +690,11 @@ export const storyRouter = router({
                 );
                 const text = renderPageText(planned, value);
 
-                // S5: measured on the output, exactly as in the job.
+                // S5: measured on what the model wrote, exactly as in the
+                // job — the fixed template around the slots is the engine's,
+                // chosen by Age Band, and no regeneration can shorten it.
                 const report = checkReadingLevel(
-                    text,
+                    authoredText(planned, value),
                     engineProfile.readingLevel,
                 );
                 if (!report.ok) {

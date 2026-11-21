@@ -10,6 +10,7 @@ import {
     type StepRunner,
 } from "@bramble/jobs";
 import {
+    authoredText,
     buildPagePlan,
     checkReadingLevel,
     childDisplayName,
@@ -275,7 +276,14 @@ export async function runGenerateStory(
                         { requestId },
                     );
                     text = renderPageText(planned, value);
-                    const readingReport = checkReadingLevel(text, level);
+                    // Measured on what the model wrote, not on the rendered
+                    // Page: the template around the slots is fixed and chosen
+                    // by Age Band, so a cap it breaks repeats identically on
+                    // every attempt and would lose the Story (ADR 0003).
+                    const readingReport = checkReadingLevel(
+                        authoredText(planned, value),
+                        level,
+                    );
                     if (readingReport.ok) {
                         violations = [];
                         break;
