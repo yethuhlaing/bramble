@@ -82,6 +82,18 @@ export default function StoryFlow({
             }
           : null;
 
+    /**
+     * The Character Sheet is the Hero's likeness, and every Page is drawn
+     * from it — so a Story cannot be started without one, and `story.start`
+     * refuses outright. It is minted once per Profile Version and this call
+     * returns the existing row when there is one, so the cost is paid on the
+     * first Story after a Profile is written or edited, and never again.
+     */
+    const ensureSheet = useMutation(
+        trpc.characterSheet.generate.mutationOptions({
+            onError: (error) => toast.error(error.message),
+        }),
+    );
     const start = useMutation(
         trpc.story.start.mutationOptions({
             onError: (error) => toast.error(error.message),
@@ -92,10 +104,12 @@ export default function StoryFlow({
             onError: (error) => toast.error(error.message),
         }),
     );
-    const working = start.isPending || generate.isPending;
+    const working =
+        ensureSheet.isPending || start.isPending || generate.isPending;
 
     async function begin(finalAnswers: Answers) {
         if (!childId || !detail) return;
+        await ensureSheet.mutateAsync({ childId });
         const story = await start.mutateAsync({
             childId,
             scenarioId: detail.id,

@@ -249,6 +249,22 @@ describe("story router (S4 skeleton engine)", () => {
         ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
 
+    it("refuses to start a Story before the Character Sheet exists (S8)", async () => {
+        // Without it there is nothing to draw the Hero from, and the job
+        // would only discover that after the whole text pass was paid for.
+        const bare = await h.caller.child.create({
+            ...PROFILE,
+            worldDetails: {},
+        });
+        await expect(startStory(bare.id)).rejects.toMatchObject({
+            code: "PRECONDITION_FAILED",
+        });
+        await h.caller.characterSheet.generate({ childId: bare.id });
+        await expect(startStory(bare.id)).resolves.toMatchObject({
+            status: "draft",
+        });
+    });
+
     it("generates one Page per Beat and lands in ready_for_review", async () => {
         const child = await createChild({
             pets: [{ name: "Biscuit", species: "dog" }],
@@ -449,6 +465,9 @@ describe("story router (S4 skeleton engine)", () => {
                 knownTriggers: [],
             },
         });
+        // S8: a Story cannot start without the Character Sheet of its
+        // pinned Profile Version.
+        await h.caller.characterSheet.generate({ childId: guarded.id });
         const blockedStory = await startStory(guarded.id);
         stubSafeGeneration();
         await h.caller.story.generate({
@@ -693,6 +712,9 @@ describe("story router (S4 skeleton engine)", () => {
             namePronunciation: "AY-lah",
             worldDetails: {},
         });
+        // S8: a Story cannot start without the Character Sheet of its
+        // pinned Profile Version.
+        await h.caller.characterSheet.generate({ childId: child.id });
         const after = await generateStoryForChild(child.id);
         const letterCall = h.ai.textCalls.find((call) =>
             call.prompt.includes(PARENT_LETTER_KEY),
@@ -711,6 +733,9 @@ describe("story router (S4 skeleton engine)", () => {
                 knownTriggers: [],
             },
         });
+        // S8: a Story cannot start without the Character Sheet of its
+        // pinned Profile Version.
+        await h.caller.characterSheet.generate({ childId: guarded.id });
         const story = await startStory(guarded.id);
         stubSafeGeneration();
         await h.caller.story.generate({

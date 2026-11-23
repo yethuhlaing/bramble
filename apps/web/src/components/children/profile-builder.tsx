@@ -95,10 +95,22 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
         forget,
     } = useProfileDraft(key, initial, child ? "review" : "name");
 
+    /**
+     * A Profile write mints a new Profile Version, and the Character Sheet
+     * is bound to the version it was drawn for — so a save always leaves the
+     * Child without one. Drawing it here, best-effort, means the first Story
+     * does not have to wait on it; the Story flow asks for it again anyway,
+     * so a failure here costs nothing but the head start.
+     */
+    const warmSheet = useMutation(
+        trpc.characterSheet.generate.mutationOptions(),
+    );
+
     const createChild = useMutation(
         trpc.child.create.mutationOptions({
             onSuccess: (created) => {
                 forget();
+                warmSheet.mutate({ childId: created.id });
                 toast.success(`${created.name} is ready for their first story`);
                 router.push("/home");
             },
@@ -110,6 +122,7 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
         trpc.child.update.mutationOptions({
             onSuccess: (updated) => {
                 forget();
+                warmSheet.mutate({ childId: updated.id });
                 toast.success(`${updated.name}'s character is saved`);
                 router.push("/home");
             },

@@ -1,5 +1,6 @@
 import type { Database } from "@bramble/db";
 import { book, type BookContent } from "@bramble/db/schema/book";
+import { characterSheet } from "@bramble/db/schema/character-sheet";
 import { profileVersion } from "@bramble/db/schema/child";
 import type { StorageKey } from "@bramble/storage";
 import {
@@ -75,6 +76,34 @@ async function getStoryOrThrow(db: Database, storyId: string, childId: string) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Story not found" });
     }
     return row;
+}
+
+/**
+ * The Character Sheet is the Hero's likeness anchor, and every Page's art is
+ * drawn from it (F3). It is minted per Profile Version, so a Profile edit
+ * leaves the new version without one until it is generated again.
+ *
+ * Illustration cannot proceed without it, and the job's failure there is
+ * non-retriable and arrives only after the whole text pass has been paid
+ * for. So the check is made here, at the surface, where it is still a
+ * Guardian-fixable precondition rather than a dead Story.
+ */
+async function assertCharacterSheetExists(
+    db: Database,
+    profileVersionId: string,
+): Promise<void> {
+    const [sheet] = await db
+        .select({ id: characterSheet.id })
+        .from(characterSheet)
+        .where(eq(characterSheet.profileVersionId, profileVersionId))
+        .limit(1);
+    if (!sheet) {
+        throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message:
+                "This character has no Character Sheet yet, so their stories cannot be drawn",
+        });
+    }
 }
 
 /** Parses, validates and returns the answers, or throws BAD_REQUEST (S3). */
@@ -203,6 +232,9 @@ export const storyRouter = router({
                 throw error;
             }
 
+            // Fail before the text pass is paid for, not after it.
+            await assertCharacterSheetExists(ctx.db, profileVersionId);
+
             const [row] = await ctx.db
                 .insert(story)
                 .values({
@@ -291,6 +323,11 @@ export const storyRouter = router({
                         "This Story was stopped by a safety check, so it cannot be carried on",
                 });
             }
+
+            // Checked against the Story's PINNED version, not the Child's
+            // current one: a resume must find the same sheet the Story was
+            // started against.
+            await assertCharacterSheetExists(ctx.db, existing.profileVersionId);
 
             const [updated] = await ctx.db
                 .update(story)
