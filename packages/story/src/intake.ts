@@ -88,7 +88,12 @@ export type IntakeValidationResult =
     | { ok: true; answers: IntakeAnswers }
     | { ok: false; errors: IntakeAnswerError[] };
 
-function checkAnswer(
+/**
+ * Why one value is not an answer to one question, or undefined when it is.
+ * The single typed rule, shared by validation and by pre-fill (E17.4): an
+ * answer the model proposed from a Situation must pass exactly this.
+ */
+export function intakeAnswerProblem(
     question: IntakeQuestion,
     value: unknown,
 ): string | undefined {
@@ -158,7 +163,7 @@ export function validateIntakeAnswers(
             }
             continue;
         }
-        const message = checkAnswer(question, value);
+        const message = intakeAnswerProblem(question, value);
         if (message) {
             errors.push({ key: question.key, message });
         } else {

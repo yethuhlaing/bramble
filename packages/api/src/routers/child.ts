@@ -1,3 +1,4 @@
+import type { Ai } from "@bramble/ai";
 import type { Database } from "@bramble/db";
 import {
     child,
@@ -6,7 +7,12 @@ import {
     type ChildSensitivities,
     type ChildWorldDetails,
 } from "@bramble/db/schema/child";
-import { ageBandSchema, READING_LEVELS } from "@bramble/story";
+import {
+    ageBandSchema,
+    lexiconSchema,
+    READING_LEVELS,
+    type LexiconTerm,
+} from "@bramble/story";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -14,6 +20,7 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../index";
 import { childProcedure } from "../procedures/child";
 import { purgeChildStorage } from "../purge";
+import { moderateInput } from "../safety";
 
 /**
  * The Child's Profile, as a Guardian builds it once and never again.
@@ -111,7 +118,37 @@ export const ProfileInput = z.strictObject({
     worldDetails: WorldDetailsSchema.default(EMPTY_WORLD),
     familyStructure: z.enum(FAMILY_STRUCTURES),
     sensitivities: SensitivitiesSchema.default(EMPTY_SENSITIVITIES),
+    /**
+     * The Lexicon (E18.1). Never asked at sign-up (ADR 0008): it defaults to
+     * empty and is offered later, on the Blueprint. Accepted here so the
+     * builder can carry it through an edit.
+     */
+    lexicon: lexiconSchema.default([]),
 });
+
+/**
+ * The Lexicon is Guardian-authored free text written verbatim into a Child's
+ * Book, so it is moderated on entry and on every edit (18.8) — the same
+ * `text.guard` input gate as Intake (12.1). Empty needs no call.
+ */
+async function assertLexiconAllowed(
+    ai: Ai,
+    lexicon: readonly LexiconTerm[],
+    requestId: string,
+): Promise<void> {
+    if (lexicon.length === 0) return;
+    const text = lexicon
+        .map((term) => `${term.canonical} → ${term.family}`)
+        .join("\n");
+    const allowed = await moderateInput(ai, text, { requestId });
+    if (!allowed) {
+        throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+                "One of those family words is not something we can write into a child's book",
+        });
+    }
+}
 
 type ChildRow = typeof child.$inferSelect;
 type ProfileVersionRow = typeof profileVersion.$inferSelect;
@@ -130,6 +167,7 @@ function toChildView(childRow: ChildRow, version: ProfileVersionRow) {
         worldDetails: version.worldDetails,
         familyStructure: version.familyStructure,
         sensitivities: version.sensitivities,
+        lexicon: version.lexicon,
         createdAt: childRow.createdAt,
     };
 }
@@ -158,6 +196,8 @@ export const childRouter = router({
     create: protectedProcedure
         .input(ProfileInput)
         .mutation(async ({ ctx, input }) => {
+            await assertLexiconAllowed(ctx.ai, input.lexicon, ctx.requestId);
+
             // neon-http has no interactive transactions; db.batch is one
             // HTTP transaction, so ids are generated up front.
             const childId = crypto.randomUUID();
@@ -222,6 +262,14 @@ export const childRouter = router({
                     next[key] = value;
                 }
             }
+            // Every edit, not only the first entry (18.8).
+            if (patch.lexicon !== undefined) {
+                await assertLexiconAllowed(
+                    ctx.ai,
+                    patch.lexicon,
+                    ctx.requestId,
+                );
+            }
 
             const versionId = crypto.randomUUID();
             await ctx.db.batch([
@@ -237,6 +285,7 @@ export const childRouter = router({
                     worldDetails: current.worldDetails,
                     familyStructure: current.familyStructure,
                     sensitivities: current.sensitivities,
+                    lexicon: current.lexicon,
                     ...next,
                 }),
                 ctx.db

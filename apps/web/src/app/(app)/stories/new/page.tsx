@@ -40,12 +40,17 @@ async function loadFlow(): Promise<FlowData> {
     }
 }
 
+/**
+ * `?situation=` carries what a Guardian typed into the Composer on the Home
+ * (E17.1): the two front doors are one door, and the flow picks up the words
+ * rather than asking for them twice.
+ */
 export default async function NewStoryPage({
     searchParams,
 }: {
-    searchParams: Promise<{ demo?: string }>;
+    searchParams: Promise<{ demo?: string; situation?: string }>;
 }) {
-    const { demo } = await searchParams;
+    const { demo, situation } = await searchParams;
     const data =
         demo === "1"
             ? {
@@ -55,5 +60,5 @@ export default async function NewStoryPage({
               }
             : await loadFlow();
 
-    return <StoryFlow {...data} />;
+    return <StoryFlow {...data} initialSituation={situation ?? ""} />;
 }

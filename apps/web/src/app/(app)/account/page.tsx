@@ -79,10 +79,12 @@ export default async function AccountPage() {
                         Everything we keep about a child, we keep because you
                         typed it: their name and how to say it, their age band
                         and reading level, pronouns, how they look, the pets and
-                        comfort objects and family around them, and the topics
-                        you told us to stay away from. From that we make
-                        stories, books and illustrations, and we count how many
-                        times each book has been read. That is the whole list.
+                        comfort objects and family around them, the words your
+                        family uses for things, what you typed about what they
+                        are facing, and the topics you told us to stay away
+                        from. From that we make stories, books and
+                        illustrations, and we count how many times each book has
+                        been read. That is the whole list.
                     </p>
                     <p className="text-muted-foreground">
                         Deletion is per child, and it is complete: the profile

@@ -1,4 +1,5 @@
 import type { IntakeAnswers } from "./intake";
+import { applyLexicon, lexiconGuidance, type LexiconTerm } from "./lexicon";
 import { readingLevelGuidance, type ReadingLevel } from "./reading-level";
 import type { AgeBand, Beat, Skeleton, Variant } from "./skeleton";
 
@@ -39,6 +40,13 @@ export type EngineProfile = {
         favouriteAnimal?: string;
         favouriteFood?: string;
     };
+    /**
+     * The family's own words (E18.1), declared on the Profile Version. Told
+     * to the model for the slots it fills and applied to the rendered page,
+     * so they are used verbatim by construction. Optional: a Profile written
+     * before the Lexicon existed is still a complete Profile.
+     */
+    lexicon?: LexiconTerm[];
 };
 
 export class EngineError extends Error {
@@ -69,6 +77,8 @@ export type PlannedPage = {
     slots: PageSlot[];
     /** The resolved variable values this Beat declared. */
     variables: Record<string, string>;
+    /** The family words `renderPageText` writes into the page, verbatim. */
+    lexicon: LexiconTerm[];
 };
 
 export type PagePlan = {
@@ -183,6 +193,7 @@ function buildPrompt(
     slots: PageSlot[],
     variables: Record<string, string>,
     readingLevel: ReadingLevel,
+    lexicon: readonly LexiconTerm[],
 ): string {
     const variableLines = Object.entries(variables)
         .map(([name, value]) => `- ${name}: ${value}`)
@@ -190,6 +201,7 @@ function buildPrompt(
     const slotLines = slots
         .map((slot) => `- ${slot.name}: ${slot.instruction}`)
         .join("\n");
+    const words = lexiconGuidance(lexicon);
     return [
         "You are writing one page of a therapeutic picture book for a child.",
         "The page text below is fixed. Fill ONLY the named slots; do not add, remove or reorder anything else.",
@@ -200,6 +212,7 @@ function buildPrompt(
         "",
         `Slots to fill:\n${slotLines}`,
         "",
+        ...(words ? [words, ""] : []),
         readingLevelGuidance(readingLevel),
     ].join("\n");
 }
@@ -216,6 +229,7 @@ export function buildPagePlan(
     intake: IntakeAnswers,
 ): PagePlan {
     const available = deriveVariables(profile, intake);
+    const lexicon = profile.lexicon ?? [];
 
     const pages = skeleton.beats.map((beat, index): PlannedPage => {
         const variant = chooseVariant(beat, profile.ageBand, available);
@@ -251,10 +265,12 @@ export function buildPagePlan(
                 slots,
                 variables,
                 profile.readingLevel,
+                lexicon,
             ),
             template,
             slots,
             variables,
+            lexicon,
         };
     });
 
@@ -269,10 +285,13 @@ export function buildPagePlan(
 /**
  * Composes the final Page text from the engine's template and the model's
  * slot fills. The engine owns everything outside the slots, which is what
- * guarantees every declared variable appears in the output.
+ * guarantees every declared variable appears in the output. The family's
+ * words (E18.1) are written in last, over the whole page, for the same
+ * reason: verbatim by construction, not by model obedience.
  */
 export function renderPageText(
-    page: Pick<PlannedPage, "template" | "slots">,
+    page: Pick<PlannedPage, "template" | "slots"> &
+        Partial<Pick<PlannedPage, "lexicon">>,
     slotFills: Record<string, string>,
 ): string {
     let text = page.template;
@@ -283,7 +302,7 @@ export function renderPageText(
         }
         text = text.replaceAll(`{{slot:${slot.name}}}`, fill);
     }
-    return text.trim();
+    return applyLexicon(text.trim(), page.lexicon ?? []);
 }
 
 /**

@@ -50,8 +50,7 @@ export default function Dashboard({
                     kicker="Welcome to your workshop —"
                     title={
                         <>
-                            Tell us about{" "}
-                            <SquiggleWord>your kid</SquiggleWord>.
+                            Tell us about <SquiggleWord>your kid</SquiggleWord>.
                         </>
                     }
                     note="Everything you make here starts with them."
@@ -79,8 +78,7 @@ export default function Dashboard({
                 kicker="Back at the desk —"
                 title={
                     <>
-                        What will you{" "}
-                        <SquiggleWord>make today</SquiggleWord>?
+                        What will you <SquiggleWord>make today</SquiggleWord>?
                     </>
                 }
                 note={
@@ -96,6 +94,15 @@ export default function Dashboard({
                         <BookMark className="size-5" />
                         New story
                     </Link>
+                }
+            />
+
+            {/* The Composer (E17.1): the front door, in the Guardian's own
+                words. A plain form, because the Home is a server component
+                and the story flow is where the words are read. */}
+            <Composer
+                childName={
+                    children.length === 1 ? children[0]?.name : undefined
                 }
             />
 
@@ -262,6 +269,47 @@ export default function Dashboard({
                 </ul>
             </Section>
         </PageShell>
+    );
+}
+
+/**
+ * One free-text entry, above everything else on the Home: what is going on
+ * tonight, in the Guardian's own words. The shelf of Scenarios is still
+ * there, one tap away in the flow, as examples of what this box accepts.
+ */
+function Composer({ childName }: { childName?: string }) {
+    return (
+        <form
+            action="/stories/new"
+            method="get"
+            className="sketch-panel mb-8 flex flex-col gap-4 px-5 py-5 md:px-7"
+        >
+            <label htmlFor="home-situation" className="text-2xl md:text-3xl">
+                What&rsquo;s going on with{" "}
+                <SquiggleWord>{childName ?? "your kid"}</SquiggleWord> tonight?
+            </label>
+            <textarea
+                id="home-situation"
+                name="situation"
+                rows={2}
+                maxLength={600}
+                placeholder="She's frightened of the hand dryer in public toilets…"
+                className="sketch-line bg-card w-full rounded-2xl px-5 py-4 font-display text-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <div className="flex flex-wrap items-center gap-4">
+                <button
+                    type="submit"
+                    className="sketch-btn sketch-btn-solid h-12 gap-2 px-5 text-base"
+                >
+                    <SparkMark className="size-5" />
+                    Find the story
+                </button>
+                <p className="text-muted-foreground text-sm">
+                    In your words. We&rsquo;ll match it to one of our stories,
+                    and show you the plan before anything is made.
+                </p>
+            </div>
+        </form>
     );
 }
 
@@ -474,8 +522,8 @@ function FirstProfileInvitation() {
             <div className="max-w-md">
                 <h2 className="text-2xl">Start with your kid</h2>
                 <p className="text-muted-foreground mt-1">
-                    Their name, their people, what they are into right now.
-                    That is all you need to start making stories for them.
+                    Their name, their people, what they are into right now. That
+                    is all you need to start making stories for them.
                 </p>
             </div>
             <Link

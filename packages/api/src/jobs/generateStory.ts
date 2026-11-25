@@ -126,6 +126,8 @@ export async function runGenerateStory(
         skeleton: unknown;
         profile: EngineProfile;
         intake: IntakeAnswers;
+        /** What the Guardian typed into the Composer (E17.1), if anything. */
+        situation: string | null;
         childId: string;
         skeletonVersionId: string;
         scenarioSensitive: boolean;
@@ -194,6 +196,7 @@ export async function runGenerateStory(
                 readingLevel: row.profileVersion.readingLevel,
                 familyStructure: row.profileVersion.familyStructure,
                 worldDetails: row.profileVersion.worldDetails,
+                lexicon: row.profileVersion.lexicon,
             } as EngineProfile;
             // The plan is pure and deterministic, so building it here costs
             // nothing and lets the first progress event carry the Story's
@@ -225,15 +228,9 @@ export async function runGenerateStory(
             return {
                 skeleton: row.skeletonVersion.content,
                 pageCount,
-                profile: {
-                    name: row.profileVersion.name,
-                    pronouns: row.profileVersion.pronouns,
-                    ageBand: row.profileVersion.ageBand,
-                    readingLevel: row.profileVersion.readingLevel,
-                    familyStructure: row.profileVersion.familyStructure,
-                    worldDetails: row.profileVersion.worldDetails,
-                } as EngineProfile,
+                profile: loadedProfile,
                 intake: row.intakeAnswers as IntakeAnswers,
+                situation: row.situationText,
                 childId: row.childId,
                 skeletonVersionId: row.skeletonVersionId,
                 scenarioSensitive: scenarioRow?.sensitive ?? false,
@@ -253,9 +250,15 @@ export async function runGenerateStory(
 
         // S14 gate 1: before the first generation model call. A crisis halts
         // here with zero model calls; the reason is the surfaced failure.
-        const intakeText = Object.entries(loaded.intake)
-            .map(([key, value]) => `${key}: ${String(value)}`)
-            .join("\n");
+        // The Situation was gated at the Composer (18.7) and is gated again
+        // here with the answers: the Story is what generates, so the Story's
+        // whole input is what the gate reads.
+        const intakeText = [
+            ...(loaded.situation ? [`situation: ${loaded.situation}`] : []),
+            ...Object.entries(loaded.intake).map(
+                ([key, value]) => `${key}: ${String(value)}`,
+            ),
+        ].join("\n");
         const gate = (await step.run("pre-gate", () =>
             preGenerationGate(
                 ai,

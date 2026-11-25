@@ -6,3 +6,7 @@ export * from "./intake";
 export * from "./reading-level";
 export * from "./house-style";
 export * from "./parent-letter";
+export * from "./lexicon";
+export * from "./mapping";
+export * from "./prefill";
+export * from "./blueprint";

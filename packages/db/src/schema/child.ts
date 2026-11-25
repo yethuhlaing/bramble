@@ -1,4 +1,4 @@
-import { defineRelationsPart } from "drizzle-orm";
+import { defineRelationsPart, sql } from "drizzle-orm";
 import {
     index,
     jsonb,
@@ -48,6 +48,16 @@ export type ChildWorldDetails = {
     favouriteColour?: string;
     favouriteAnimal?: string;
     favouriteFood?: string;
+};
+
+/**
+ * One family word (E18.1): what a Story would say → what this family says.
+ * Shaped and bounded by `lexiconSchema` in @bramble/story; moderated on
+ * entry and on every edit in the router (18.8), never here.
+ */
+export type ChildLexiconTerm = {
+    canonical: string;
+    family: string;
 };
 
 /** Stored here; enforced at generation time (S14). */
@@ -121,6 +131,15 @@ export const profileVersion = pgTable(
         familyStructure: text("family_structure").notNull(),
         sensitivities: jsonb("sensitivities")
             .$type<ChildSensitivities>()
+            .notNull(),
+        /**
+         * The Lexicon (E18.1): declared by a Guardian, so versioned with the
+         * rest of the Profile (ADR 0007). Defaults to empty so every Profile
+         * Version written before it existed stays a complete Profile.
+         */
+        lexicon: jsonb("lexicon")
+            .$type<ChildLexiconTerm[]>()
+            .default(sql`'[]'::jsonb`)
             .notNull(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
     },

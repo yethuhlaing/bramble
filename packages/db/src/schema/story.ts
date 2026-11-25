@@ -5,6 +5,7 @@ import {
     integer,
     jsonb,
     pgTable,
+    real,
     text,
     timestamp,
     uniqueIndex,
@@ -112,6 +113,43 @@ export type StoryParentLetter = {
 };
 
 /**
+ * How a Story's Scenario was reached (E17.2): the Mapping from a Situation,
+ * at what confidence, and whether a Guardian overrode what the Composer
+ * proposed. Shaped by `storyMappingSchema` in @bramble/story.
+ */
+export type StoryMapping = {
+    source: "composer" | "catalogue";
+    scenarioId: string;
+    slug: string;
+    confidence: number | null;
+    overridden: boolean;
+    proposedSlug: string | null;
+};
+
+/**
+ * The Blueprint (E17.5) as confirmed before generation, frozen at `generate`.
+ * Rendered by `buildBlueprint` in @bramble/story from the pinned Skeleton
+ * version, Profile Version and Intake; this is the record of what the
+ * Guardian was shown, for the audit log (12.9).
+ */
+export type StoryBlueprint = {
+    kind: string;
+    scenario: {
+        id: string;
+        slug: string;
+        title: string;
+        source: "composer" | "catalogue";
+        confidence: number | null;
+        overridden: boolean;
+    };
+    cast: string[];
+    arc: Array<{ beatId: string; label: string; line: string }>;
+    doing: string;
+    lexicon: Array<{ canonical: string; family: string }>;
+    answers: Array<{ key: string; label: string; value: string | boolean }>;
+};
+
+/**
  * A Story is mutable (ADR 0002) and pins its Skeleton version and Profile
  * Version at creation: a later Profile edit never alters it. The Child is the
  * root (ADR 0001), so deletion cascades from `child`, never from an owner.
@@ -149,6 +187,16 @@ export const story = pgTable(
         intakeAnswers: jsonb("intake_answers")
             .$type<StoryIntakeAnswers>()
             .notNull(),
+        /**
+         * The Situation (E17.1): what the Guardian typed into the Composer,
+         * verbatim. The audit record of what was asked for. Null when the
+         * Story began from a catalogue tap with nothing typed.
+         */
+        situationText: text("situation_text"),
+        /** How the Scenario was reached (E17.2). Null for Stories older than the Composer. */
+        mapping: jsonb("mapping").$type<StoryMapping>(),
+        /** What was shown and confirmed before generation, frozen at `generate` (E17.5). */
+        blueprint: jsonb("blueprint").$type<StoryBlueprint>(),
         /** Guardian-facing reason, set exactly when status is "failed". */
         failureReason: text("failure_reason"),
         /**
@@ -219,6 +267,27 @@ export const page = pgTable(
         ),
     ],
 );
+
+/**
+ * An unmapped Situation (E17.8): what a Guardian typed when no Scenario fit
+ * at acceptable confidence, kept verbatim as a content-ops signal — the
+ * catalogue's gaps, in the Guardians' own words. Like the Waitlist, it has no
+ * Child reference and no relations: a signal about the catalogue, not a
+ * record about a child. Append-only; read with SQL when the coverage gate
+ * (20.0) is reported.
+ */
+export const situationSignal = pgTable("situation_signal", {
+    id: text("id")
+        .primaryKey()
+        .$defaultFn(() => crypto.randomUUID()),
+    situationText: text("situation_text").notNull(),
+    /** The Age Band the Composer was mapping for; which shelf had the gap. */
+    ageBand: text("age_band"),
+    /** The nearest Scenario the Composer could offer, and how near it was. */
+    nearestSlug: text("nearest_slug"),
+    confidence: real("confidence"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+});
 
 export const storyRelations = defineRelationsPart(
     { scenario, skeletonVersion, story, page, child, profileVersion },

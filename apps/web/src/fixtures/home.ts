@@ -93,6 +93,10 @@ export const FIXTURE_CHILDREN: HomeChild[] = [
             wordsToAvoid: [],
             knownTriggers: [],
         },
+        lexicon: [
+            { canonical: "blanket", family: "Patchy" },
+            { canonical: "scared", family: "wobbly" },
+        ],
         createdAt: at(0),
     },
     {
@@ -128,6 +132,7 @@ export const FIXTURE_CHILDREN: HomeChild[] = [
             wordsToAvoid: [],
             knownTriggers: [],
         },
+        lexicon: [],
         createdAt: at(12),
     },
 ];

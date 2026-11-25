@@ -61,6 +61,19 @@ async function moderate(
     }
 }
 
+/**
+ * Input moderation on its own (12.1), for Guardian-authored text that lands
+ * in a Child's Book without passing through a Story's pre-gate: the Lexicon
+ * (18.8), on entry and on every edit. True means allowed.
+ */
+export async function moderateInput(
+    ai: Ai,
+    text: string,
+    ctx: CallContext,
+): Promise<boolean> {
+    return moderate(ai, "input", text, ctx);
+}
+
 export type PreGenerationInput = {
     /** The Guardian's Intake answers, as text. */
     intakeText: string;

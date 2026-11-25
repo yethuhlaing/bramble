@@ -70,6 +70,32 @@ Topics, words and triggers a Guardian has declared off-limits for one Child.
 A hard constraint on generation, distinct from platform-wide safety rules.
 _Avoid_: blocklist, filters, preferences
 
+**Lexicon**:
+The family's own words, reused verbatim in a Story: each term pairs what we
+would say with what this family says — "Baba", not "Dad"; "Wubbie", not "the
+blanket". At most six. Declared by a Guardian, so part of the Profile and
+versioned with it; moderated on entry and on every edit, because it is
+written straight into a Child's Book.
+_Avoid_: vocabulary (that is Reading Level), glossary, nicknames
+
+**Temperament**:
+A Guardian's declared account of how their Child copes — approach or avoid,
+self-soothes or needs an adult, whether humour helps. Part of a Profile, in
+plain language, never a clinical label or a score. Selects the Variant of a
+Beat. Not yet captured (E18, R2).
+_Avoid_: personality, assessment, profile type
+
+**Observation**:
+Something the product inferred rather than was told, carrying its source and
+the Story it came from. Append-only, never written into a Profile Version
+(ADR 0007), always correctable, never a diagnosis. Not yet recorded (E18,
+R2).
+
+**Guardian State**:
+How much capacity the adult has for tonight's reading. Sets a Story's length
+within the Age Band's range and the register of the Parent Letter. Per
+Story, never stored on the Child. Not yet asked (E18, R2).
+
 **Age Band**:
 The developmental range a Skeleton is written for. Chooses the Skeleton and
 decides how the Hero is drawn. Taken from the Child's actual age.
@@ -111,9 +137,34 @@ The short set of questions answered once per Story, specific to its Scenario —
 the new baby's name, the due date, how the Child is reacting. Distinct from a
 Profile: an Intake is about this moment, a Profile is about the Child.
 
+**Situation**:
+What a Guardian types into the Composer, in their own words, before anything
+is resolved. A Situation is theirs; a Scenario is ours.
+_Avoid_: prompt, request, query
+
+**Composer**:
+The open text entry a Guardian meets first, on the Home and at the head of
+the story flow, with the catalogue beneath it as examples. The front door —
+never an author: what is typed is mapped to an authored Skeleton, and the
+model never invents or reorders an arc (ADR 0006).
+
+**Mapping**:
+Resolving a Situation to a Scenario, with a confidence and a record of any
+Guardian override. Below the acceptable confidence the nearest two Scenarios
+are offered and the Situation is kept as a content-ops signal.
+
+**Blueprint**:
+The plan shown before generation — the Scenario and how it was reached, the
+Cast, the arc in the pinned Skeleton's own words, what the Story is doing,
+and the Lexicon it will use. Confirmed or corrected by a Guardian without
+spending a Credit, then frozen on the Story at generation as the record of
+what was understood.
+_Avoid_: plan, preview (Preview is reading the Story itself)
+
 **Crisis Routing**:
 Halting generation and surfacing real-world resources when an input signals
-abuse, self-harm or severe risk. Never a story, never a soft landing.
+abuse, self-harm or severe risk. Never a story, never a soft landing. Runs on
+a Situation before Mapping: a routed Situation never reaches a Skeleton.
 
 **Medical Disclaimer**:
 The statement that a Story is not therapy and not diagnosis, shown on
@@ -219,6 +270,18 @@ can refer back to how brave the Child was at the dentist.
 **Milestone Prompt**:
 A nudge to make a new Story, triggered by a birthday, the start of school or a
 season.
+
+**Outcome**:
+A Guardian's answer to whether a Book helped — yes, no, or not sure — asked at
+most once per Book and never required. Append-only; an input to the next
+Story for that Child. Not yet asked (E19, R3).
+_Avoid_: feedback, rating, review
+
+**Beat Library** / **Composition Grammar** / **Composed Skeleton**:
+E20 only, gated on the coverage of Mapping. The decomposition of Skeletons
+into separately signed-off Beats, the rules a valid assembly must satisfy,
+and one such assembly pinned to a Story. How a Composed Skeleton is pinned is
+ADR 0009, required before any E20 work starts.
 
 **Credit**:
 The unit a Guardian spends to generate. What one Credit buys, and whether

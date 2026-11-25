@@ -1,8 +1,8 @@
 import type { AppRouter } from "@bramble/api/routers/index";
 import type { IntakeQuestion } from "@bramble/story";
-import type { inferProcedureOutput } from "@trpc/server";
+import type { inferProcedureInput, inferProcedureOutput } from "@trpc/server";
 
-import { FIXTURE_CHILDREN } from "./home";
+import { FIXTURE_CHILDREN, type HomeChild } from "./home";
 
 /**
  * Seeded fixture content for the story creation flow (W5), alongside the
@@ -22,6 +22,35 @@ import { FIXTURE_CHILDREN } from "./home";
 type ScenarioListOutput = inferProcedureOutput<AppRouter["scenario"]["list"]>;
 type ScenarioGetOutput = inferProcedureOutput<AppRouter["scenario"]["get"]>;
 type StoryGetOutput = inferProcedureOutput<AppRouter["story"]["get"]>;
+type StoryBlueprintOutput = inferProcedureOutput<
+    AppRouter["story"]["blueprint"]
+>;
+type StoryStartInput = inferProcedureInput<AppRouter["story"]["start"]>;
+
+/** How a Story reached its Scenario, as `story.start` records it. */
+export type StoryMappingInput = NonNullable<StoryStartInput["mapping"]>;
+
+/**
+ * What the Composer answers when a Situation maps to a Scenario (E17.2), as
+ * the browser sees it. Written by hand rather than inferred, because the
+ * HTTP client serialises the row's dates and the flow never reads them: this
+ * is the slice the screens use, and the real answer is assignable to it.
+ */
+export type ComposeMapped = {
+    outcome: "mapped";
+    confident: boolean;
+    confidence: number;
+    scenario: GalleryScenario & {
+        safety: ScenarioDetail["safety"];
+        intakeQuestions?: unknown;
+    };
+    alternatives: Array<GalleryScenario & { confidence: number }>;
+    prefill: Record<string, string | boolean>;
+    mapping: StoryMappingInput;
+};
+
+/** The Blueprint as the screen renders it (E17.5), with the safety notice. */
+export type BlueprintView = StoryBlueprintOutput;
 
 /** One Scenario as the gallery needs it (the full `scenario.list` row). */
 export type GalleryScenario = ScenarioListOutput[number];
@@ -187,6 +216,9 @@ export const FIXTURE_STORY: StoryGetOutput = {
     illustrationRetryCount: 0,
     coverKey: null,
     coverUrl: null,
+    situationText: null,
+    mapping: null,
+    blueprint: null,
     createdAt: new Date("2026-01-20T08:00:00.000Z"),
     updatedAt: new Date("2026-01-20T08:06:00.000Z"),
     pages: [
@@ -209,3 +241,67 @@ export const FIXTURE_STORY: StoryGetOutput = {
         updatedAt: new Date("2026-01-20T08:05:00.000Z"),
     })),
 };
+
+/**
+ * A Blueprint for a fixture Scenario, so the plan screen can be designed
+ * before the real catalogue answers. The real one is rendered from the pinned
+ * Skeleton by `story.blueprint`; this only has the shape, and says so.
+ */
+export function fixtureBlueprint(
+    detail: ScenarioDetail,
+    child: Pick<
+        HomeChild,
+        "name" | "familyStructure" | "worldDetails" | "lexicon"
+    >,
+    answers: Record<string, string | boolean>,
+    mapping: StoryMappingInput | null,
+): BlueprintView {
+    const labels = new Map(
+        detail.intakeQuestions.map((question) => [
+            question.key,
+            question.label,
+        ]),
+    );
+    return {
+        blueprint: {
+            kind: "short",
+            scenario: {
+                id: detail.id,
+                slug: detail.slug,
+                title: detail.title,
+                source: mapping?.source ?? "catalogue",
+                confidence: mapping?.confidence ?? null,
+                overridden: mapping?.overridden ?? false,
+            },
+            cast: [
+                child.name,
+                `their ${child.familyStructure.replace(/_/g, " ")}`,
+                ...(child.worldDetails.pets ?? []).map(
+                    (pet) => `${pet.name} (${pet.species})`,
+                ),
+            ],
+            arc: [
+                "meets-the-worry",
+                "it-feels-too-big",
+                "someone-notices",
+                "a-tool-to-try",
+                "tries-it-alone",
+                "steady-ending",
+            ].map((beatId, index) => ({
+                beatId,
+                label: beatId
+                    .replace(/-/g, " ")
+                    .replace(/^./, (c) => c.toUpperCase()),
+                line: `${child.name} ${["meets the worry.", "feels it get too big.", "is noticed.", "is shown a tool.", "tries it alone.", "is still exactly themselves."][index]}`,
+            })),
+            doing: detail.blurb,
+            lexicon: child.lexicon,
+            answers: Object.entries(answers).map(([key, value]) => ({
+                key,
+                label: labels.get(key) ?? key,
+                value,
+            })),
+        },
+        safety: detail.safety,
+    };
+}
