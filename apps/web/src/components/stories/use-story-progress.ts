@@ -1,5 +1,6 @@
 "use client";
 
+import type { StoryProgressData } from "@bramble/api/jobs/generateStory";
 import { useEffect, useState } from "react";
 
 /**
@@ -22,6 +23,8 @@ export type StoryProgress = {
     state: string;
     ratio: number | null;
     message?: string;
+    /** The job's own cumulative account of what is done (S4). */
+    data?: StoryProgressData;
     terminal: boolean;
     at: number;
 };

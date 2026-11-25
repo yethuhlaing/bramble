@@ -12,7 +12,7 @@ import Link from "next/link";
 
 import { bookCountLabel, CharacterCard } from "@/components/character-card";
 import { PageHeading, PageShell } from "@/components/chrome/page";
-import type { HomeBook, HomeChild, HomeData } from "@/fixtures/home";
+import type { HomeBook, HomeChild, HomeData, HomeStory } from "@/fixtures/home";
 
 /**
  * Tonight — the first screen of the workbench.
@@ -29,7 +29,12 @@ import type { HomeBook, HomeChild, HomeData } from "@/fixtures/home";
  * rules, pencil in the margins — but it is laid out as a dashboard, because
  * that is what it is.
  */
-export default function Dashboard({ children, books, isFixture }: HomeData) {
+export default function Dashboard({
+    children,
+    books,
+    unfinished,
+    isFixture,
+}: HomeData) {
     const hasChildren = children.length > 0;
 
     if (!hasChildren) {
@@ -104,6 +109,41 @@ export default function Dashboard({ children, books, isFixture }: HomeData) {
                     note={newest?.title ?? "nothing written yet"}
                 />
             </dl>
+
+            {unfinished.length > 0 ? (
+                <Section
+                    title="On the desk"
+                    note="Started, not finished. Pick one up where you left it."
+                >
+                    <ul className="sketch-panel divide-rule divide-y divide-dashed p-2">
+                        {unfinished.map((story) => (
+                            <li key={story.id}>
+                                <Link
+                                    href={
+                                        `/stories/${story.id}?child=${story.childId}` as Route
+                                    }
+                                    className="sketch-row"
+                                >
+                                    <Spine title={story.title} />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate font-semibold">
+                                            {story.title ?? "Untitled story"}
+                                        </span>
+                                        <span className="hand text-muted-foreground block text-base leading-tight">
+                                            for{" "}
+                                            {byChild.get(story.childId)?.name ??
+                                                "someone"}{" "}
+                                            · {sinceLabel(story.updatedAt)}
+                                        </span>
+                                    </span>
+                                    <StatusBadge status={story.status} />
+                                    <ArrowMark className="text-muted-foreground size-5 shrink-0" />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </Section>
+            ) : null}
 
             {favourites.length > 0 ? (
                 <Section
@@ -310,6 +350,28 @@ function Spine({ title }: { title: string | null }) {
             className="border-ink bg-secondary block h-10 w-3 shrink-0 rounded-[2px] border-2"
             style={{ rotate: `${lean * 3}deg` }}
         />
+    );
+}
+
+/**
+ * What a Story on the desk is waiting for. Three words at most: the row is a
+ * way back into the work, not a status report.
+ */
+const STATUS_BADGE: Record<string, { label: string; tone: string }> = {
+    generating: { label: "Being drawn", tone: "bg-secondary" },
+    ready_for_review: { label: "Ready to look over", tone: "bg-primary/20" },
+    failed: { label: "Stopped", tone: "bg-coral/20" },
+};
+
+function StatusBadge({ status }: { status: HomeStory["status"] }) {
+    const badge = STATUS_BADGE[status];
+    if (!badge) return null;
+    return (
+        <span
+            className={`border-ink hand hidden shrink-0 rounded-full border-2 px-2.5 py-0.5 text-base sm:inline-flex ${badge.tone}`}
+        >
+            {badge.label}
+        </span>
     );
 }
 

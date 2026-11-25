@@ -24,6 +24,7 @@ type ChildListOutput = inferProcedureOutput<AppRouter["child"]["list"]>;
 type LibraryListOutput = inferProcedureOutput<
     AppRouter["library"]["listForChild"]
 >;
+type StoryListOutput = inferProcedureOutput<AppRouter["story"]["listForChild"]>;
 
 /** One Child as the Home scene needs it (the full `child.list` row). */
 export type HomeChild = ChildListOutput[number];
@@ -33,10 +34,20 @@ export type HomeBook = LibraryListOutput[number] & {
     childId: string;
 };
 
+/**
+ * One Story that is not a Book yet — still being drawn, waiting to be looked
+ * over, or stopped partway. A Book is finished and lives on the shelf; these
+ * are the ones that still want something from the Guardian, and until they
+ * are listed somewhere the only way back to one is a URL nobody kept.
+ */
+export type HomeStory = StoryListOutput[number];
+
 /** What the Home scene renders, from fixtures or from the real routers. */
 export type HomeData = {
     children: HomeChild[];
     books: HomeBook[];
+    /** Stories still in flight: generating, in review, or stopped. */
+    unfinished: HomeStory[];
     /** True when the rows below are made up, so the scene can say so. */
     isFixture: boolean;
 };
@@ -151,5 +162,6 @@ export const FIXTURE_BOOKS: HomeBook[] = [
 export const FIXTURE_HOME: HomeData = {
     children: FIXTURE_CHILDREN,
     books: FIXTURE_BOOKS,
+    unfinished: [],
     isFixture: true,
 };

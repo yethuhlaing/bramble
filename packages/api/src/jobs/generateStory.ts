@@ -47,6 +47,26 @@ const PROGRESS_TTL_SECONDS = 60 * 60;
  */
 const READING_LEVEL_ATTEMPTS = 3;
 
+/**
+ * The structured half of a progress event (`ProgressEvent.data`).
+ *
+ * The Guardian watches the Story being made page by page, so progress has to
+ * say *which* Pages are done, not just how far along the job is. Every event
+ * carries the whole picture rather than a delta: the Pages fan out and
+ * finish out of order, and a client that connects late is handed only the
+ * latest snapshot, so a cumulative payload is the only one it can draw from.
+ */
+export type StoryProgressData = {
+    /** Total Pages this Story will have, known once the plan is built. */
+    pageCount: number;
+    /** Page numbers whose text is written, ascending. */
+    written: number[];
+    /** Page numbers whose illustration is painted, ascending. */
+    illustrated: number[];
+    /** Whether the Cover is painted. */
+    cover: boolean;
+};
+
 /** What the job needs. Injected, so the fake runner exercises this code. */
 export type GenerateStoryServices = {
     db: Database;
@@ -123,6 +143,12 @@ export async function runGenerateStory(
         hasTitle: boolean;
         hasParentLetter: boolean;
         hasCover: boolean;
+        /**
+         * How many Pages the plan will have. Computed inside the load step so
+         * the very first progress event can already size the Story; the plan
+         * itself is rebuilt outside, identically, from the same pinned inputs.
+         */
+        pageCount: number;
     };
     let loaded: Loaded | undefined;
 
@@ -161,13 +187,44 @@ export async function runGenerateStory(
                 .from(scenario)
                 .where(eq(scenario.id, row.scenarioId))
                 .limit(1);
+            const loadedProfile = {
+                name: row.profileVersion.name,
+                pronouns: row.profileVersion.pronouns,
+                ageBand: row.profileVersion.ageBand,
+                readingLevel: row.profileVersion.readingLevel,
+                familyStructure: row.profileVersion.familyStructure,
+                worldDetails: row.profileVersion.worldDetails,
+            } as EngineProfile;
+            // The plan is pure and deterministic, so building it here costs
+            // nothing and lets the first progress event carry the Story's
+            // size — the Guardian sees six empty Pages, not an empty screen.
+            const pageCount = buildPagePlan(
+                parseSkeleton(row.skeletonVersion.content),
+                loadedProfile,
+                row.intakeAnswers as IntakeAnswers,
+            ).pages.length;
+            const written = existingPages.map((p) => p.pageNumber);
+            const illustrated = existingPages
+                .filter((p) => p.artKey !== null)
+                .map((p) => p.pageNumber);
             await cache.publishProgress(
                 storyId,
-                { state: "started", ratio: 0, terminal: false },
+                {
+                    state: "started",
+                    ratio: 0,
+                    terminal: false,
+                    data: {
+                        pageCount,
+                        written: [...written].sort((a, b) => a - b),
+                        illustrated: [...illustrated].sort((a, b) => a - b),
+                        cover: row.coverKey !== null,
+                    } satisfies StoryProgressData,
+                },
                 PROGRESS_TTL_SECONDS,
             );
             return {
                 skeleton: row.skeletonVersion.content,
+                pageCount,
                 profile: {
                     name: row.profileVersion.name,
                     pronouns: row.profileVersion.pronouns,
@@ -186,10 +243,8 @@ export async function runGenerateStory(
                     row.profileVersion.name,
                     row.profileVersion.namePronunciation,
                 ),
-                donePageNumbers: existingPages.map((p) => p.pageNumber),
-                illustratedPageNumbers: existingPages
-                    .filter((p) => p.artKey !== null)
-                    .map((p) => p.pageNumber),
+                donePageNumbers: written,
+                illustratedPageNumbers: illustrated,
                 hasTitle: row.title !== null && row.dedication !== null,
                 hasParentLetter: row.parentLetter !== null,
                 hasCover: row.coverKey !== null,
@@ -230,6 +285,19 @@ export async function runGenerateStory(
 
         const donePages = new Set(loaded.donePageNumbers);
         const illustratedPages = new Set(loaded.illustratedPageNumbers);
+        let coverPainted = loaded.hasCover;
+
+        /**
+         * The whole picture, as of now. Cumulative rather than incremental
+         * because a Guardian who opens the page late is handed one snapshot,
+         * never the stream, and has to be able to draw the Story from it.
+         */
+        const units = (): StoryProgressData => ({
+            pageCount: plan.pageCount,
+            written: [...donePages].sort((a, b) => a - b),
+            illustrated: [...illustratedPages].sort((a, b) => a - b),
+            cover: coverPainted,
+        });
 
         // One Page's text = one model call = one step.
         await fanOut(
@@ -309,6 +377,7 @@ export async function runGenerateStory(
                     variantId: planned.variantId,
                     text,
                 });
+                donePages.add(planned.pageNumber);
                 await cache.publishProgress(
                     storyId,
                     {
@@ -316,6 +385,7 @@ export async function runGenerateStory(
                         ratio: planned.pageNumber / totalUnits,
                         message: `page ${planned.pageNumber} of ${plan.pageCount}`,
                         terminal: false,
+                        data: units(),
                     },
                     PROGRESS_TTL_SECONDS,
                 );
@@ -430,6 +500,7 @@ export async function runGenerateStory(
                     { storyId, pageNumber: planned.pageNumber },
                     { requestId },
                 );
+                illustratedPages.add(planned.pageNumber);
                 await cache.publishProgress(
                     storyId,
                     {
@@ -438,6 +509,7 @@ export async function runGenerateStory(
                             (plan.pageCount + planned.pageNumber) / totalUnits,
                         message: `illustration ${planned.pageNumber} of ${plan.pageCount}`,
                         terminal: false,
+                        data: units(),
                     },
                     PROGRESS_TTL_SECONDS,
                 );
@@ -453,6 +525,7 @@ export async function runGenerateStory(
                 { storyId },
                 { requestId },
             );
+            coverPainted = true;
             await cache.publishProgress(
                 storyId,
                 {
@@ -460,6 +533,7 @@ export async function runGenerateStory(
                     ratio: (plan.pageCount * 2 + 1) / totalUnits,
                     message: "cover",
                     terminal: false,
+                    data: units(),
                 },
                 PROGRESS_TTL_SECONDS,
             );
@@ -474,7 +548,12 @@ export async function runGenerateStory(
             await audit("succeeded", { pageCount: plan.pageCount });
             await cache.publishProgress(
                 storyId,
-                { state: "completed", ratio: 1, terminal: true },
+                {
+                    state: "completed",
+                    ratio: 1,
+                    terminal: true,
+                    data: units(),
+                },
                 PROGRESS_TTL_SECONDS,
             );
         });

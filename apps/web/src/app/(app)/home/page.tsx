@@ -1,10 +1,22 @@
 import Dashboard from "@/components/home/dashboard";
-import { FIXTURE_HOME, type HomeBook, type HomeData } from "@/fixtures/home";
+import {
+    FIXTURE_HOME,
+    type HomeBook,
+    type HomeData,
+    type HomeStory,
+} from "@/fixtures/home";
 import { createCaller, requireSession } from "@/server/session";
 
 export const metadata = {
     title: "Home",
 };
+
+/**
+ * Statuses that still want something from the Guardian. `draft` is left out
+ * because an unsent Story belongs to `/stories/new`, and `finalised` because
+ * that is a Book and the Library already has it.
+ */
+const UNFINISHED = new Set(["generating", "ready_for_review", "failed"]);
 
 /**
  * Reads the real routers (`child.list`, `library.listForChild`), and falls
@@ -35,7 +47,21 @@ async function loadHome(): Promise<HomeData> {
             // the whole list travels so the per-Child tallies stay honest.
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
-        return { children, books, isFixture: false };
+        // Everything that is not a Book yet. Without this the only route
+        // back to a Story being drawn is the tab it was started in: the
+        // Library holds finalised Books alone, so a closed laptop lost it.
+        const unfinished: HomeStory[] = (
+            await Promise.all(
+                children.map((child) =>
+                    caller.story.listForChild({ childId: child.id }),
+                ),
+            )
+        )
+            .flat()
+            .filter((story) => UNFINISHED.has(story.status))
+            .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+
+        return { children, books, unfinished, isFixture: false };
     } catch {
         // The Home must render even when the domain behind it is unreachable;
         // a signed-in Guardian staring at a stack trace is the worse failure.

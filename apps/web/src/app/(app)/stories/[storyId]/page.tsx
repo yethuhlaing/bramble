@@ -66,6 +66,16 @@ export default async function StoryPage({
                 storyId={story.id}
                 childId={childId}
                 title={story.title}
+                // What the Story already has, so a reload mid-generation
+                // draws the Pages that exist instead of an empty desk while
+                // it waits for the first event off the stream.
+                initial={{
+                    written: story.pages.map((page) => page.pageNumber),
+                    illustrated: story.pages
+                        .filter((page) => page.artKey !== null)
+                        .map((page) => page.pageNumber),
+                    cover: story.coverKey !== null,
+                }}
             />
         );
     }

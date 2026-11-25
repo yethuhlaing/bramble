@@ -1,7 +1,11 @@
 "use client";
 
-import { EmptyGeneratingScene } from "@bramble/ui/components/brand/empty-states";
 import { Mascot } from "@bramble/ui/components/brand/mascot";
+import {
+    PencilMark,
+    SparkMark,
+    TickMark,
+} from "@bramble/ui/components/sketch/doodles";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -17,18 +21,33 @@ import { useStoryProgress } from "./use-story-progress";
  * timer — an honest "illustration 3 of 6" is worth more than a smooth bar
  * that lies.
  *
+ * What is drawn is the book itself, not a bar over it: one tile per Page,
+ * each going blank → written → painted as the job reports it, and the Cover
+ * last, the way a real book is made. A percentage is a number about the
+ * work; this *is* the work, so a Guardian can see which Pages exist, see
+ * that something is still moving, and see a stall for what it is.
+ *
  * When the stream turns terminal the page refreshes: the server component
  * re-reads `story.get` and hands over to the Preview or to the failure.
  */
+
+/** What the server already knows, so the grid is right on first paint. */
+export type GeneratingInitialState = {
+    written: number[];
+    illustrated: number[];
+    cover: boolean;
+};
 
 export default function GeneratingScene({
     storyId,
     childId,
     title,
+    initial,
 }: {
     storyId: string;
     childId: string;
     title: string | null;
+    initial: GeneratingInitialState;
 }) {
     const router = useRouter();
     const { latest, finished } = useStoryProgress(storyId);
@@ -38,25 +57,29 @@ export default function GeneratingScene({
     }, [finished, router]);
 
     const failed = latest?.state === "failed";
-    const ratio = latest?.ratio ?? 0;
+
+    // The job's own account wins the moment it arrives; until then the
+    // server's read of the Story stands in, so a reload mid-generation never
+    // shows an empty desk for the Pages that are already written.
+    const written = new Set(latest?.data?.written ?? initial.written);
+    const illustrated = new Set(
+        latest?.data?.illustrated ?? initial.illustrated,
+    );
+    const cover = latest?.data?.cover ?? initial.cover;
+    const pageCount =
+        latest?.data?.pageCount ??
+        Math.max(initial.written.length, written.size);
 
     return (
-        <main className="relative flex flex-1 flex-col items-center justify-center gap-7 overflow-hidden px-5 py-14 text-center">
-            <EmptyGeneratingScene
-                aria-hidden
-                role={undefined}
-                aria-label={undefined}
-                className="pointer-events-none absolute inset-x-0 top-0 h-auto w-full max-w-3xl self-center opacity-30"
-            />
-
+        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center gap-7 px-5 py-14 text-center">
             <Mascot
                 aria-hidden
                 role={undefined}
                 aria-label={undefined}
-                className="relative size-40 motion-safe:animate-bounce motion-safe:[animation-duration:2.4s]"
+                className="size-32 motion-safe:animate-bounce motion-safe:[animation-duration:2.4s]"
             />
 
-            <div className="relative max-w-md">
+            <div className="max-w-md">
                 <h1 className="text-balance text-3xl sm:text-4xl">
                     {failed
                         ? "Pip put the pencil down"
@@ -64,7 +87,7 @@ export default function GeneratingScene({
                           ? `Pip is drawing ${title}`
                           : "Pip is drawing the story"}
                 </h1>
-                <p className="mt-2 text-muted-foreground">
+                <p className="mt-2 text-muted-foreground" aria-live="polite">
                     {failed
                         ? "Nothing was shown to a child. You can try again whenever you like."
                         : moment(latest?.state, latest?.message)}
@@ -76,12 +99,17 @@ export default function GeneratingScene({
                     Try again
                 </Link>
             ) : (
-                <Thread ratio={ratio} label={latest?.message} />
+                <Spread
+                    pageCount={pageCount}
+                    written={written}
+                    illustrated={illustrated}
+                    cover={cover}
+                />
             )}
 
             <Link
                 href={failed ? "/home" : `/stories/${storyId}?child=${childId}`}
-                className="relative font-display text-muted-foreground underline underline-offset-4"
+                className="font-display text-muted-foreground underline underline-offset-4"
             >
                 {failed
                     ? "Back to the Home"
@@ -114,32 +142,115 @@ function moment(state?: string, message?: string): string {
     return message;
 }
 
+/* ------------------------------------------------------------- the spread */
+
+type TileState = "waiting" | "written" | "painted";
+
 /**
- * The progress thread: a drawn line with a bead that travels it. Not a
- * spinner and not a bar on white — it belongs to the same hand that drew Pip.
+ * The book as it is being made: the Cover, then every Page. Nothing here is
+ * the real artwork — art is Child content behind signed URLs and the
+ * progress stream is not the place for it — so a finished tile is a drawn
+ * stand-in, and the Preview a moment later is the first sight of the real
+ * thing.
  */
-function Thread({ ratio, label }: { ratio: number; label?: string }) {
-    const percent = Math.round(Math.min(Math.max(ratio, 0), 1) * 100);
+function Spread({
+    pageCount,
+    written,
+    illustrated,
+    cover,
+}: {
+    pageCount: number;
+    written: Set<number>;
+    illustrated: Set<number>;
+    cover: boolean;
+}) {
+    // Before the first event the plan's size is unknown. An invented count
+    // would be a lie of exactly the kind the bar used to tell, so the grid
+    // simply waits a beat.
+    if (pageCount < 1) {
+        return (
+            <p className="font-display text-muted-foreground text-sm">
+                Laying out the pages…
+            </p>
+        );
+    }
+
+    const pages = Array.from({ length: pageCount }, (_, index) => index + 1);
+    const painted = illustrated.size + (cover ? 1 : 0);
 
     return (
-        <div
-            className="relative w-full max-w-md"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            aria-label={label ?? "Drawing the story"}
-        >
-            <div className="h-4 w-full rounded-full border-2 border-ink bg-paper">
-                <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-slow ease-gentle"
-                    style={{ width: `${percent}%` }}
+        <div className="w-full">
+            <ul
+                className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+                aria-label="The pages of this story, as they are made"
+            >
+                <Tile
+                    key="cover"
+                    label="Cover"
+                    state={cover ? "painted" : "waiting"}
                 />
-            </div>
-            <p className="mt-2 font-semibold text-sm text-muted-foreground">
-                {percent}% drawn
+                {pages.map((pageNumber) => (
+                    <Tile
+                        key={pageNumber}
+                        label={`Page ${pageNumber}`}
+                        state={
+                            illustrated.has(pageNumber)
+                                ? "painted"
+                                : written.has(pageNumber)
+                                  ? "written"
+                                  : "waiting"
+                        }
+                    />
+                ))}
+            </ul>
+            <p className="mt-3 font-semibold text-muted-foreground text-sm">
+                {written.size} of {pageCount} written · {painted} of{" "}
+                {pageCount + 1} painted
             </p>
         </div>
+    );
+}
+
+const STATE_LABEL: Record<TileState, string> = {
+    waiting: "not started",
+    written: "written, waiting to be painted",
+    painted: "painted",
+};
+
+function Tile({ label, state }: { label: string; state: TileState }) {
+    return (
+        <li
+            className={[
+                "relative flex aspect-[3/4] flex-col items-center justify-center gap-1.5",
+                "rounded-xl transition duration-base ease-gentle",
+                state === "waiting"
+                    ? "border-2 border-ink/25 border-dashed bg-paper/40"
+                    : "border-2 border-ink bg-paper shadow-[0_4px_0_0_var(--ink)]",
+                state === "painted" ? "bg-primary/15" : "",
+            ].join(" ")}
+            aria-label={`${label}: ${STATE_LABEL[state]}`}
+        >
+            {state === "painted" ? (
+                <TickMark aria-hidden className="size-7 text-primary" />
+            ) : state === "written" ? (
+                <PencilMark
+                    aria-hidden
+                    className="size-7 text-ink motion-safe:animate-pulse"
+                />
+            ) : (
+                <SparkMark aria-hidden className="size-6 text-ink/25" />
+            )}
+            <span
+                className={[
+                    "font-display text-xs",
+                    state === "waiting"
+                        ? "text-muted-foreground/60"
+                        : "text-muted-foreground",
+                ].join(" ")}
+            >
+                {label}
+            </span>
+        </li>
     );
 }
 

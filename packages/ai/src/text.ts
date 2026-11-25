@@ -1,5 +1,5 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { generateObject } from "ai";
+import { Output, generateText } from "ai";
 import type { z } from "zod";
 
 import type { AiConfig } from "./config";
@@ -84,9 +84,9 @@ export function createTextAi(deps: CreateTextAiDependencies): TextAi {
                     policy,
                     async () => {
                         attempts += 1;
-                        return generateObject({
+                        return generateText({
                             model: google(binding.model),
-                            schema: input.schema,
+                            output: Output.object({ schema: input.schema }),
                             prompt: input.prompt,
                             system: input.system,
                             temperature: input.temperature,
@@ -115,14 +115,14 @@ export function createTextAi(deps: CreateTextAiDependencies): TextAi {
                     ),
                 });
 
-                // `generateObject` validates against the schema, but a provider that
-                // returns something unparseable surfaces as a typed parse error here
-                // rather than as an untyped throw at the call site.
-                const parsed = input.schema.safeParse(result.object);
+                // The `Output.object` setting validates against the schema, but a
+                // provider that returns something unparseable surfaces as a typed
+                // parse error here rather than as an untyped throw at the call site.
+                const parsed = input.schema.safeParse(result.output);
                 if (!parsed.success) {
                     throw new AiParseError(
                         `Model output failed schema validation for role ${input.role}`,
-                        result.object,
+                        result.output,
                         parsed.error,
                     );
                 }

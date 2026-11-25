@@ -35,6 +35,15 @@ export type ProgressEvent = {
     /** 0-1 where known, otherwise null. */
     ratio: number | null;
     message?: string;
+    /**
+     * Caller-defined structured payload, stored and replayed verbatim.
+     *
+     * A `message` is prose for a human; this is what a UI can actually draw
+     * from — which Pages are written, which are painted — and it rides on
+     * every event so a client that connects mid-job reconstructs the whole
+     * picture from the latest snapshot alone, with no replay of the stream.
+     */
+    data?: Record<string, unknown>;
     /** True for the last event of a job, success or failure. */
     terminal: boolean;
     at: number;

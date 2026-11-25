@@ -113,37 +113,63 @@ export function createImageAi(deps: CreateImageAiDependencies): ImageAi {
                             context.signal,
                         );
 
-                        const response = await fal.subscribe(binding.model, {
-                            input: {
-                                prompt: input.prompt,
-                                ...(input.size
-                                    ? {
-                                          image_size: {
-                                              width: input.size.width,
-                                              height: input.size.height,
-                                          },
-                                      }
-                                    : {}),
-                                ...(input.referenceImageUrls?.length
-                                    ? { image_urls: input.referenceImageUrls }
-                                    : {}),
-                                ...(input.lora
-                                    ? {
-                                          loras: [
-                                              {
-                                                  path: input.lora.id,
-                                                  scale: input.lora.scale ?? 1,
+                        const response = await fal
+                            .subscribe(binding.model, {
+                                input: {
+                                    prompt: input.prompt,
+                                    ...(input.size
+                                        ? {
+                                              image_size: {
+                                                  width: input.size.width,
+                                                  height: input.size.height,
                                               },
-                                          ],
-                                      }
-                                    : {}),
-                                ...(input.seed !== undefined
-                                    ? { seed: input.seed }
-                                    : {}),
-                                num_images: 1,
-                            },
-                            abortSignal: signal,
-                        });
+                                          }
+                                        : {}),
+                                    ...(input.referenceImageUrls?.length
+                                        ? {
+                                              image_urls:
+                                                  input.referenceImageUrls,
+                                          }
+                                        : {}),
+                                    ...(input.lora
+                                        ? {
+                                              loras: [
+                                                  {
+                                                      path: input.lora.id,
+                                                      scale:
+                                                          input.lora.scale ?? 1,
+                                                  },
+                                              ],
+                                          }
+                                        : {}),
+                                    ...(input.seed !== undefined
+                                        ? { seed: input.seed }
+                                        : {}),
+                                    num_images: 1,
+                                },
+                                abortSignal: signal,
+                            })
+                            // `classify` already digs fal's own sentence out
+                            // of the error body; the request id is fal's and
+                            // is the first thing their support asks for, so
+                            // it is carried into the message here.
+                            .catch((raw: unknown) => {
+                                const error = classify(raw);
+                                const requestId = (
+                                    raw as { requestId?: unknown }
+                                ).requestId;
+                                if (
+                                    typeof requestId !== "string" ||
+                                    requestId.length === 0
+                                ) {
+                                    throw error;
+                                }
+                                throw new AiError(
+                                    error.kind,
+                                    `${error.message} (fal request ${requestId})`,
+                                    { cause: raw, status: error.status },
+                                );
+                            });
 
                         const data = response.data as
                             { images?: FalImage[] } | undefined;

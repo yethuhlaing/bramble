@@ -169,6 +169,7 @@ export const FIXTURE_STORY: StoryGetOutput = {
         talkedAboutIt: true,
     },
     failureReason: null,
+    failureCode: null,
     title: "Rosa and the First Day",
     dedication: "For Rosa, who was brave before she felt brave.",
     parentLetter: {
