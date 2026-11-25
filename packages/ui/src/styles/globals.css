@@ -5,56 +5,58 @@
 @source "../**/*.{ts,tsx}";
 
 /*
- * Bramble's design language: a sketchbook, not a storybook.
+ * Bramble's design language: picture-book brights on warm paper.
  *
- * The reader of this website is a *parent*. The stories inside are for their
- * child, but the surface they log into should feel like a grown-up's notebook
- * — ink on paper, ruled lines, a pencil note in the margin — not a nursery.
- * So: no flat pastel cartoons, no illustrated playroom. Every line is drawn
- * by hand, every edge is a little wrong on purpose, and colour is rationed to
- * one marker.
+ * The reader of this website is a *parent*, and the product makes picture
+ * books — so the surface borrows the energy of a well-made children's brand:
+ * warm cream paper, deep cocoa ink, and four crayon brights (orange, green,
+ * blue, yellow) used in big confident fields. Headings are a friendly serif
+ * (Fraunces); body is Inter; Caveat remains the pencil note in the margin.
  *
- * Dark is the default. `.light` is the other page of the same notebook: the
- * ink and the paper swap, nothing else changes. Both are declared here so a
- * component never has to ask which one it is in.
+ * Light is the default page. `.dark` is the same room at night: the paper
+ * darkens to warm cocoa, the brights stay bright.
  *
  * Palette tokens (use these, never raw hex):
  *   --cream   the page            --paper    a card laid on the page
  *   --ink     every line and word --ink-soft a lighter pass of the same pen
- *   --rule    a ruled/dashed line on the page
- *   --coral   the one marker (orange). --coral-soft is its wash.
- *   --sage / --sky  two muted coloured pencils, for drawings only.
+ *   --rule    a hairline on the page
+ *   --coral   brand orange (the primary action)   --coral-soft its wash
+ *   --sage    brand green                         --sage-soft  its wash
+ *   --sky     brand blue                          --sky-soft   its wash
+ *   --sun     brand yellow                        --sun-soft   its wash
+ *   --cocoa   the dark band (stats bars, footers) --cocoa-foreground
  *
- * Fonts: apps load Archivo Black (display, the stamped wordmark), Inter
- * (body) and Caveat (--font-hand, marginalia) via next/font, and set
- * --font-archivo / --font-inter / --font-caveat on <body>.
- *
- * Hand-drawn feel comes from three places, in this order:
- *   1. these tokens,
- *   2. the `.sketch-*` component classes at the bottom of this file,
- *   3. the `#ink-rough` SVG filter from <InkDefs />, via `.ink-rough`.
+ * Fonts: apps load Fraunces (display serif), Inter (body) and Caveat
+ * (--font-hand, marginalia) via next/font, and set --font-fraunces /
+ * --font-inter / --font-caveat on <body>.
  */
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root,
-.dark {
-    color-scheme: dark;
+.light {
+    color-scheme: light;
 
-    /* The page, at night: warm charcoal, never a blue-black. */
-    --cream: oklch(0.175 0.009 75);
-    --paper: oklch(0.225 0.011 75);
-    --ink: oklch(0.94 0.012 85);
-    --ink-soft: oklch(0.72 0.013 80);
-    --rule: oklch(0.38 0.012 75);
+    /* The page, by day: warm cream stock. */
+    --cream: oklch(0.966 0.015 85);
+    --paper: oklch(0.995 0.004 90);
+    --ink: oklch(0.3 0.045 45);
+    --ink-soft: oklch(0.5 0.035 50);
+    --rule: oklch(0.89 0.014 80);
 
-    /* The marker. Brighter at night so it still reads as wet ink. */
-    --coral: oklch(0.73 0.165 48);
-    --coral-soft: oklch(0.38 0.07 48);
-    --sage: oklch(0.68 0.055 150);
-    --sage-soft: oklch(0.34 0.03 150);
-    --sky: oklch(0.7 0.06 235);
-    --sky-soft: oklch(0.34 0.035 235);
+    /* The crayon box. */
+    --coral: oklch(0.67 0.185 42);
+    --coral-soft: oklch(0.94 0.045 55);
+    --sage: oklch(0.6 0.12 152);
+    --sage-soft: oklch(0.94 0.045 150);
+    --sky: oklch(0.6 0.125 248);
+    --sky-soft: oklch(0.94 0.032 240);
+    --sun: oklch(0.86 0.145 90);
+    --sun-soft: oklch(0.96 0.06 95);
+
+    /* The dark band: cocoa, for stats bars and heavy footers. */
+    --cocoa: oklch(0.28 0.035 50);
+    --cocoa-foreground: oklch(0.97 0.012 85);
 
     /* semantic tokens — shadcn names mapped onto the page above */
     --background: var(--cream);
@@ -63,15 +65,71 @@
     --card-foreground: var(--ink);
     --popover: var(--paper);
     --popover-foreground: var(--ink);
-    /* The primary action is an ink stamp: solid ink, paper lettering, a
-       marker-coloured shadow under it. Not a coloured pill. */
-    --primary: var(--ink);
-    --primary-foreground: var(--cream);
-    --secondary: oklch(0.26 0.012 75);
+    /* The primary action is the orange crayon: a solid, friendly pill. */
+    --primary: var(--coral);
+    --primary-foreground: oklch(0.995 0.004 90);
+    --secondary: oklch(0.94 0.018 85);
     --secondary-foreground: var(--ink);
-    --muted: oklch(0.24 0.011 75);
+    --muted: oklch(0.94 0.018 85);
     --muted-foreground: var(--ink-soft);
-    --accent: oklch(0.29 0.013 75);
+    --accent: oklch(0.93 0.02 85);
+    --accent-foreground: var(--ink);
+    --destructive: oklch(0.55 0.2 27);
+    --border: var(--rule);
+    --input: var(--rule);
+    --ring: var(--coral);
+    --chart-1: var(--coral);
+    --chart-2: var(--sage);
+    --chart-3: var(--sky);
+    --chart-4: var(--sun);
+    --chart-5: oklch(0.65 0.09 310);
+    --radius: 1.25rem;
+    --sidebar: var(--paper);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--coral);
+    --sidebar-primary-foreground: oklch(0.995 0.004 90);
+    --sidebar-accent: oklch(0.93 0.02 85);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--rule);
+    --sidebar-ring: var(--coral);
+}
+
+.dark {
+    color-scheme: dark;
+
+    /* The page, at night: warm cocoa, never a blue-black. */
+    --cream: oklch(0.205 0.02 55);
+    --paper: oklch(0.255 0.022 55);
+    --ink: oklch(0.95 0.014 80);
+    --ink-soft: oklch(0.73 0.02 70);
+    --rule: oklch(0.36 0.02 60);
+
+    /* The crayons, brightened so they still read on dark paper. */
+    --coral: oklch(0.72 0.17 45);
+    --coral-soft: oklch(0.39 0.075 45);
+    --sage: oklch(0.7 0.11 152);
+    --sage-soft: oklch(0.36 0.05 150);
+    --sky: oklch(0.7 0.11 245);
+    --sky-soft: oklch(0.36 0.05 240);
+    --sun: oklch(0.83 0.13 90);
+    --sun-soft: oklch(0.38 0.06 90);
+
+    --cocoa: oklch(0.29 0.032 52);
+    --cocoa-foreground: oklch(0.97 0.012 85);
+
+    --background: var(--cream);
+    --foreground: var(--ink);
+    --card: var(--paper);
+    --card-foreground: var(--ink);
+    --popover: var(--paper);
+    --popover-foreground: var(--ink);
+    --primary: var(--coral);
+    --primary-foreground: oklch(0.16 0.02 55);
+    --secondary: oklch(0.3 0.024 55);
+    --secondary-foreground: var(--ink);
+    --muted: oklch(0.28 0.022 55);
+    --muted-foreground: var(--ink-soft);
+    --accent: oklch(0.32 0.025 55);
     --accent-foreground: var(--ink);
     --destructive: oklch(0.65 0.19 27);
     --border: var(--rule);
@@ -80,59 +138,13 @@
     --chart-1: var(--coral);
     --chart-2: var(--sage);
     --chart-3: var(--sky);
-    --chart-4: oklch(0.78 0.11 90);
+    --chart-4: var(--sun);
     --chart-5: oklch(0.65 0.09 310);
-    --radius: 0.875rem;
     --sidebar: var(--paper);
     --sidebar-foreground: var(--ink);
-    --sidebar-primary: var(--ink);
-    --sidebar-primary-foreground: var(--cream);
-    --sidebar-accent: oklch(0.29 0.013 75);
-    --sidebar-accent-foreground: var(--ink);
-    --sidebar-border: var(--rule);
-    --sidebar-ring: var(--coral);
-}
-
-.light {
-    color-scheme: light;
-
-    /* The page, by day: sketchbook stock, slightly yellowed. */
-    --cream: oklch(0.972 0.012 85);
-    --paper: oklch(0.995 0.005 90);
-    --ink: oklch(0.21 0.014 60);
-    --ink-soft: oklch(0.47 0.015 60);
-    --rule: oklch(0.82 0.016 75);
-
-    --coral: oklch(0.62 0.19 40);
-    --coral-soft: oklch(0.91 0.055 45);
-    --sage: oklch(0.58 0.065 150);
-    --sage-soft: oklch(0.91 0.035 150);
-    --sky: oklch(0.56 0.07 240);
-    --sky-soft: oklch(0.91 0.03 240);
-
-    --background: var(--cream);
-    --foreground: var(--ink);
-    --card: var(--paper);
-    --card-foreground: var(--ink);
-    --popover: var(--paper);
-    --popover-foreground: var(--ink);
-    --primary: var(--ink);
-    --primary-foreground: var(--paper);
-    --secondary: oklch(0.945 0.013 85);
-    --secondary-foreground: var(--ink);
-    --muted: oklch(0.945 0.013 85);
-    --muted-foreground: var(--ink-soft);
-    --accent: oklch(0.93 0.015 85);
-    --accent-foreground: var(--ink);
-    --destructive: oklch(0.55 0.2 27);
-    --border: var(--rule);
-    --input: var(--rule);
-    --ring: var(--coral);
-    --sidebar: var(--paper);
-    --sidebar-foreground: var(--ink);
-    --sidebar-primary: var(--ink);
-    --sidebar-primary-foreground: var(--paper);
-    --sidebar-accent: oklch(0.93 0.015 85);
+    --sidebar-primary: var(--coral);
+    --sidebar-primary-foreground: oklch(0.16 0.02 55);
+    --sidebar-accent: oklch(0.32 0.025 55);
     --sidebar-accent-foreground: var(--ink);
     --sidebar-border: var(--rule);
     --sidebar-ring: var(--coral);
@@ -177,12 +189,11 @@
 @theme inline {
     --font-sans: var(--font-inter, Inter), ui-sans-serif, system-ui, sans-serif;
     --font-display:
-        var(--font-archivo, "Archivo Black"), var(--font-inter, Inter),
-        ui-sans-serif, system-ui, sans-serif;
+        var(--font-fraunces, Fraunces), Georgia, "Times New Roman", serif;
     --font-hand: var(--font-caveat, Caveat), "Segoe Script", cursive;
     --font-serif:
-        "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
-        Georgia, serif;
+        var(--font-fraunces, Fraunces), "Iowan Old Style", Palatino, Georgia,
+        serif;
     --color-cream: var(--cream);
     --color-paper: var(--paper);
     --color-ink: var(--ink);
@@ -195,6 +206,10 @@
     --color-sage-soft: var(--sage-soft);
     --color-sky: var(--sky);
     --color-sky-soft: var(--sky-soft);
+    --color-sun: var(--sun);
+    --color-sun-soft: var(--sun-soft);
+    --color-cocoa: var(--cocoa);
+    --color-cocoa-foreground: var(--cocoa-foreground);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -226,9 +241,9 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-xs: calc(var(--radius) - 10px);
-    --radius-sm: calc(var(--radius) - 6px);
-    --radius-md: calc(var(--radius) - 3px);
+    --radius-xs: calc(var(--radius) - 14px);
+    --radius-sm: calc(var(--radius) - 10px);
+    --radius-md: calc(var(--radius) - 6px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 6px);
     --radius-2xl: calc(var(--radius) + 12px);
@@ -247,21 +262,6 @@
     }
     body {
         @apply bg-background text-foreground font-sans;
-        /* The paper's tooth: a faint speckle so a flat fill never looks like
-           a screen. Drawn in CSS so it costs no request and no DOM. */
-        background-image:
-            radial-gradient(
-                color-mix(in oklab, var(--ink) 7%, transparent) 0.6px,
-                transparent 0.6px
-            ),
-            radial-gradient(
-                color-mix(in oklab, var(--ink) 5%, transparent) 0.6px,
-                transparent 0.6px
-            );
-        background-position:
-            0 0,
-            11px 7px;
-        background-size: 22px 22px;
     }
     html {
         @apply font-sans;
@@ -270,73 +270,71 @@
     h2,
     h3,
     h4 {
-        @apply font-display tracking-tight;
+        @apply font-display font-semibold tracking-tight;
     }
 }
 
 @layer components {
-    /* ------------------------------------------------------------- the pen */
+    /* ------------------------------------------------------------ the line */
 
-    /* Everything drawn shares one weight and one colour, so a card, a button
-       and a fox are visibly the same hand. */
+    /* A visible edge, where one is wanted. Soft ink, never a hard outline. */
     .sketch-line {
-        border: var(--stroke) solid var(--ink);
+        border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent);
     }
 
-    /* A card is paper laid on the page: ink outline, a flat drop of ink for
-       a shadow (never a blur — blur is a screen effect, not a pen one). */
+    /* A card is paper laid on the page: big friendly radius, a whisper of an
+       edge, and a soft lift instead of a drawn drop-shadow. */
     .sketch-panel {
-        @apply bg-card text-card-foreground rounded-lg;
-        border: var(--stroke) solid var(--ink);
-        box-shadow: 4px 4px 0 0 var(--ink);
+        @apply bg-card text-card-foreground rounded-3xl;
+        border: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
+        box-shadow:
+            0 1px 2px color-mix(in oklab, var(--ink) 6%, transparent),
+            0 12px 32px -16px color-mix(in oklab, var(--ink) 18%, transparent);
     }
 
-    /* Pinned slightly askew, the way a photo ends up on a fridge. Pairs
-       alternate direction so a row of them never looks printed. */
-    .sketch-pinned {
-        rotate: -1.1deg;
-    }
+    /* Kept for callers; the new brand sits its cards straight. */
+    .sketch-pinned,
     .sketch-pinned:nth-child(even) {
-        rotate: 1.4deg;
+        rotate: 0deg;
     }
 
-    /* A ruled line across the page. Dashes, not a solid border: a straight
-       solid line is the one thing a hand cannot draw. */
+    /* A quiet rule across the page. */
     .sketch-rule {
         border: 0;
-        border-top: 1.5px dashed var(--rule);
+        border-top: 1px solid var(--rule);
     }
 
     /* -------------------------------------------------------- the buttons */
 
     .sketch-btn {
-        @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold;
-        border: var(--stroke) solid var(--ink);
-        box-shadow: 0 3px 0 0 var(--ink);
+        @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold;
+        border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent);
         transition:
             translate var(--motion-duration-fast) var(--motion-ease-bounce),
-            box-shadow var(--motion-duration-fast) var(--motion-ease-bounce);
+            box-shadow var(--motion-duration-fast) var(--motion-ease-bounce),
+            background-color var(--motion-duration-fast)
+                var(--motion-ease-gentle);
     }
     .sketch-btn:hover {
         translate: 0 -2px;
-        box-shadow: 0 5px 0 0 var(--ink);
+        box-shadow: 0 8px 20px -10px
+            color-mix(in oklab, var(--ink) 35%, transparent);
     }
     .sketch-btn:active {
-        translate: 0 2px;
-        box-shadow: 0 1px 0 0 var(--ink);
+        translate: 0 1px;
+        box-shadow: none;
     }
 
-    /* The one stamped action on a screen: solid ink, paper lettering, and the
-       marker showing underneath it. */
+    /* The one loud action on a screen: the orange crayon, solid. */
     .sketch-btn-solid {
         @apply bg-primary text-primary-foreground;
-        box-shadow: 0 3px 0 0 var(--coral);
+        border-color: transparent;
+        box-shadow: 0 6px 18px -8px
+            color-mix(in oklab, var(--coral) 65%, transparent);
     }
     .sketch-btn-solid:hover {
-        box-shadow: 0 5px 0 0 var(--coral);
-    }
-    .sketch-btn-solid:active {
-        box-shadow: 0 1px 0 0 var(--coral);
+        box-shadow: 0 10px 24px -8px
+            color-mix(in oklab, var(--coral) 70%, transparent);
     }
 
     /* -------------------------------------------------------- the margins */
@@ -347,13 +345,12 @@
         @apply text-muted-foreground text-lg leading-tight;
     }
 
-    /* A word underlined the way you underline a word: one scratch, not a
-       border-bottom. */
+    /* A word underlined with one confident crayon stroke. */
     .scratch-underline {
         background-image: linear-gradient(to right, var(--coral), var(--coral));
         background-repeat: no-repeat;
         background-position: 0 92%;
-        background-size: 100% 0.18em;
+        background-size: 100% 0.14em;
         padding-bottom: 0.08em;
     }
 
@@ -361,8 +358,8 @@
     .marker-highlight {
         background-image: linear-gradient(
             to right,
-            color-mix(in oklab, var(--coral) 28%, transparent),
-            color-mix(in oklab, var(--coral) 28%, transparent)
+            color-mix(in oklab, var(--sun) 55%, transparent),
+            color-mix(in oklab, var(--sun) 55%, transparent)
         );
         background-repeat: no-repeat;
         background-position: 0 55%;
@@ -371,9 +368,8 @@
 
     /* ---------------------------------------------------------- the paper */
 
-    /* The wobble that makes a line look drawn rather than rendered. Needs
-       <InkDefs /> somewhere in the tree — without it the filter is a no-op
-       and the art simply renders clean, which is a fine fallback. */
+    /* The wobble for drawn art. Needs <InkDefs /> in the tree — without it
+       the filter is a no-op and the art renders clean, a fine fallback. */
     .ink-rough {
         filter: url(#ink-rough);
     }
@@ -391,60 +387,46 @@
     /* ------------------------------------------------------- the workbench */
 
     /*
-     * The signed-in app is a workbench, not a poster: a sidebar of tabs down
-     * one side, a thin top line, and a wide page to work on. Everything below
-     * is the same pen as the classes above — the layout changed, the hand did
-     * not. These classes are only ever used inside the signed-in shell; the
-     * landing page keeps the loud drawing.
+     * The signed-in app is a workbench: a sidebar of tabs, a thin top line,
+     * a wide page. Same palette as the marketing page, quieter voice.
      */
 
-    /* A tab in the sidebar. Resting it is just a word; hovered it picks up a
-       wash of ink; selected it is a card pressed onto the strip with the
-       marker showing under it, tilted a hair so the strip never looks
-       printed. */
+    /* A tab in the sidebar. Resting it is a word; hovered it picks up a wash;
+       selected it is a solid wash of the brand orange. */
     .sketch-nav {
-        @apply relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold;
-        border: var(--stroke) solid transparent;
+        @apply relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold;
+        border: 1px solid transparent;
         transition:
             background-color var(--motion-duration-fast)
                 var(--motion-ease-gentle),
-            translate var(--motion-duration-fast) var(--motion-ease-bounce),
-            box-shadow var(--motion-duration-fast) var(--motion-ease-bounce);
+            translate var(--motion-duration-fast) var(--motion-ease-bounce);
     }
     .sketch-nav:hover {
-        background-color: color-mix(in oklab, var(--ink) 7%, transparent);
-        translate: 1px 0;
+        background-color: color-mix(in oklab, var(--ink) 6%, transparent);
     }
     .sketch-nav[data-active="true"] {
-        @apply bg-card;
-        border-color: var(--ink);
-        box-shadow: 3px 3px 0 0 var(--coral);
-        rotate: -0.5deg;
+        background-color: var(--coral-soft);
+        color: var(--ink);
     }
     .sketch-nav[data-active="true"]:hover {
         translate: 0 -1px;
-        box-shadow: 3px 4px 0 0 var(--coral);
     }
 
-    /* A number on the page: paper, ink edge, flat ink shadow. Same body as
-       .sketch-panel but it never tilts — a figure you are reading should sit
-       straight. */
+    /* A number on the page: card body, soft lift, sits straight. */
     .sketch-tile {
-        @apply bg-card text-card-foreground rounded-lg p-4;
-        border: var(--stroke) solid var(--ink);
-        box-shadow: 3px 3px 0 0 var(--ink);
+        @apply bg-card text-card-foreground rounded-2xl p-4;
+        border: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
+        box-shadow: 0 1px 2px color-mix(in oklab, var(--ink) 6%, transparent);
     }
 
-    /* A row in a drawn list (recent stories, shelves). No border of its own —
-       the dashed rule between rows does that job — so a long list reads as
-       ruled paper rather than a stack of boxes. */
+    /* A row in a list. The hairline between rows does the separating. */
     .sketch-row {
-        @apply flex items-center gap-4 rounded-md px-3 py-3;
+        @apply flex items-center gap-4 rounded-xl px-3 py-3;
         transition: background-color var(--motion-duration-fast)
             var(--motion-ease-gentle);
     }
     .sketch-row:hover {
-        background-color: color-mix(in oklab, var(--ink) 6%, transparent);
+        background-color: color-mix(in oklab, var(--ink) 5%, transparent);
     }
 
     /* ------------------------------------------------------------ the hop */

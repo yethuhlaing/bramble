@@ -2,9 +2,8 @@ import { Wordmark } from "@/components/chrome/wordmark";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
- * The frame around `/login` and `/register`. Both are reachable by direct URL
- * only — nothing public links to them while the site is in waitlist mode —
- * so this is the first and often only chrome a Guardian sees.
+ * The frame around `/login` and `/register`, linked from the landing page's
+ * nav — the first chrome a Guardian sees after deciding to join.
  *
  * It used to lead with the mascot, a round fox the size of a fist. The fox
  * belongs in the Book, not on the door: a parent typing a password wants to

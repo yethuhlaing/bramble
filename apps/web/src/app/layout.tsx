@@ -1,19 +1,18 @@
 import { InkDefs } from "@bramble/ui/components/sketch/ink-defs";
 import type { Metadata } from "next";
-import { Archivo_Black, Caveat, Inter } from "next/font/google";
+import { Caveat, Fraunces, Inter } from "next/font/google";
 
 import "../index.css";
 import Providers from "@/components/providers";
 
 /*
  * Three faces, three jobs — see the header of globals.css.
- *   Archivo Black  the stamped wordmark and every heading
- *   Inter          everything a parent actually has to read
- *   Caveat         the pencil in the margin: captions, asides, counts
+ *   Fraunces  the storybook serif: wordmark and every heading
+ *   Inter     everything a parent actually has to read
+ *   Caveat    the pencil in the margin: captions, asides, counts
  */
-const archivo = Archivo_Black({
-    variable: "--font-archivo",
-    weight: "400",
+const fraunces = Fraunces({
+    variable: "--font-fraunces",
     subsets: ["latin"],
     display: "swap",
 });
@@ -46,7 +45,7 @@ export default function RootLayout({
            to differ by exactly that attribute. */
         <html lang="en" suppressHydrationWarning>
             <body
-                className={`${archivo.variable} ${inter.variable} ${caveat.variable} antialiased`}
+                className={`${fraunces.variable} ${inter.variable} ${caveat.variable} antialiased`}
             >
                 {/* The pen's filters. Painted once, used by every drawing. */}
                 <InkDefs />

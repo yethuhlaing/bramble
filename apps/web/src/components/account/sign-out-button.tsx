@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 
 /**
- * Sign out lands on `/` — the waitlist landing (W2), which is what a signed-out
+ * Sign out lands on `/` — the landing page, which is what a signed-out
  * visitor is supposed to see. `router.refresh()` after the push throws away the
  * cached server render of the signed-in surface, so the Home does not flash
  * back from the router cache on a Back press.
