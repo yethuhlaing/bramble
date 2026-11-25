@@ -3,12 +3,16 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { bookCountLabel, CharacterCard } from "@/components/character-card";
-import { PageHeading, PageShell } from "@/components/chrome/page";
+import {
+    PageHeading,
+    PageShell,
+    SquiggleWord,
+} from "@/components/chrome/page";
 import { createCaller, requireSession } from "@/server/session";
 import { FIXTURE_HOME, type HomeChild } from "@/fixtures/home";
 
 export const metadata = {
-    title: "Characters",
+    title: "Your kids",
 };
 
 /**
@@ -64,13 +68,18 @@ export default async function ChildrenPage() {
     return (
         <PageShell>
             <PageHeading
-                title="Characters"
+                kicker="The reason you're here —"
+                title={
+                    <>
+                        <SquiggleWord>Your kids</SquiggleWord>
+                    </>
+                }
                 note={
                     isFixture
-                        ? "Showing example characters."
+                        ? "Showing example kids."
                         : children.length === 0
                           ? "Nobody on the page yet."
-                          : "Everyone a story can be written around."
+                          : "Everyone you make stories for."
                 }
                 actions={
                     <Link
@@ -78,16 +87,16 @@ export default async function ChildrenPage() {
                         className="sketch-btn sketch-btn-solid h-12 gap-2 px-5 text-base"
                     >
                         <PlusMark className="size-5" />
-                        Add someone
+                        Add a kid
                     </Link>
                 }
             />
 
             {children.length === 0 ? (
                 <p className="text-muted-foreground border-rule rounded-lg border-2 border-dashed p-6">
-                    A character is a child: their name, their people, what they
-                    are working through right now. Bramble writes around one at
-                    a time.
+                    Add your kid: their name, their people, what they are into
+                    right now. Every story you make is built around one of
+                    them.
                 </p>
             ) : (
                 <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

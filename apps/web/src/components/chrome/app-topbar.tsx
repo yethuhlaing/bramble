@@ -5,14 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { activeItem, pageTitle } from "@/components/chrome/nav";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
  * The thin line across the top of the workbench.
  *
- * It answers one question — where am I — and holds the two controls that
- * belong to the whole app rather than to any page: the light switch and the
- * way to the account. On a small screen it also carries the menu button,
+ * It answers one question — where am I — and holds the one control that
+ * belongs to the whole app rather than to any page: the way to the
+ * account. On a small screen it also carries the menu button,
  * because the sidebar is a drawer down there.
  *
  * The crumb is computed from the path, not passed down, so no page can
@@ -51,7 +50,7 @@ export function AppTopbar({
                         <>
                             <Link
                                 href={section.href}
-                                className="text-muted-foreground hover:text-foreground hidden text-sm font-semibold transition-colors sm:inline"
+                                className="text-muted-foreground hover:text-coral hidden text-sm font-semibold transition-colors sm:inline"
                             >
                                 {section.label}
                             </Link>
@@ -67,13 +66,11 @@ export function AppTopbar({
                 </div>
 
                 <div className="ml-auto flex items-center gap-2.5">
-                    <ThemeToggle />
                     <Link
                         href="/account"
                         aria-label={`Account — signed in as ${email}`}
                         title={email}
-                        className="border-ink bg-card font-display ink-rough-soft focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-full border-2 text-sm outline-hidden focus-visible:ring-2"
-                        style={{ boxShadow: "0 3px 0 0 var(--coral)" }}
+                        className="bg-primary text-primary-foreground font-display focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-full text-sm shadow-[0_6px_18px_-8px_color-mix(in_oklab,var(--coral)_65%,transparent)] outline-hidden transition-transform hover:-translate-y-0.5 focus-visible:ring-2"
                     >
                         {initial}
                     </Link>

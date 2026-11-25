@@ -85,7 +85,7 @@ export default function UnfinishedScene({
                 </button>
                 <Link
                     href="/stories/new"
-                    className="font-display text-muted-foreground underline underline-offset-4"
+                    className="hand underline underline-offset-4 decoration-ink/25"
                 >
                     Try another story
                 </Link>
@@ -95,9 +95,9 @@ export default function UnfinishedScene({
                 {pages.map((page) => (
                     <li
                         key={page.pageNumber}
-                        className="rounded-xl border-2 border-ink/15 bg-card px-5 py-4"
+                        className="sketch-panel rounded-2xl px-5 py-4"
                     >
-                        <p className="font-display text-muted-foreground text-xs uppercase tracking-wide">
+                        <p className="hand text-coral text-base">
                             Page {page.pageNumber}
                         </p>
                         <p className="mt-1 text-pretty">{page.text}</p>
@@ -108,8 +108,7 @@ export default function UnfinishedScene({
     );
 }
 
+/* The one loud action on this screen: the orange crayon, solid. */
 const PRIMARY =
-    "inline-flex items-center justify-center rounded-xl border-2 border-ink " +
-    "bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground " +
-    "shadow-[0_6px_0_0_var(--ink)] transition duration-base ease-gentle hover:-translate-y-1 " +
-    "active:translate-y-0 disabled:translate-y-0 disabled:opacity-60";
+    "sketch-btn sketch-btn-solid px-7 py-3.5 text-base " +
+    "disabled:pointer-events-none disabled:opacity-60";

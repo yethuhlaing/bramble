@@ -32,6 +32,7 @@ export default async function AccountPage() {
     return (
         <PageShell width="prose">
             <PageHeading
+                kicker="The quiet room —"
                 title="Account"
                 note="What you pay for, what we hold, and how to leave."
             />
@@ -105,7 +106,7 @@ function Section({
     children: React.ReactNode;
 }) {
     return (
-        <section className="space-y-4 rounded-xl border-2 border-ink bg-paper px-5 py-6 shadow-[0_6px_0_0_var(--ink)] md:px-7 md:py-7">
+        <section className="sketch-panel space-y-4 px-5 py-6 md:px-7 md:py-7">
             <h2 className="text-2xl">{title}</h2>
             {children}
         </section>

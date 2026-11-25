@@ -4,7 +4,7 @@ import LibraryShelf from "@/components/library/library-shelf";
 import { loadShelf } from "@/server/library";
 
 export const metadata = {
-    title: "The Library",
+    title: "Your library",
 };
 
 /** One Child's shelf. Switching Children is a link to another `childId`. */

@@ -18,6 +18,21 @@ export function SiteFooter() {
         <DoodleCrewFooter
             wordmark="BRAMBLE"
             brand="bramble"
+            /* Everything set in the brand's own faces, straight from the
+               theme tokens: the display face for the wordmark, the heading
+               face for the blurb and tagline, the body face for the chrome.
+               The four crayon brights cycle letter by letter — coral, sun,
+               sage, sky — like a child colouring each letter with a
+               different crayon. */
+            fontFamily="var(--font-display)"
+            serifFamily="var(--font-heading)"
+            sansFamily="var(--font-sans)"
+            letterColors={[
+                "var(--coral)",
+                "var(--sun)",
+                "var(--sage)",
+                "var(--sky)",
+            ]}
             blurb="Bedtime stories written around one child — their name, their people, the thing they are actually worried about this week. Written by you, drawn by us."
             tagline="The hero of the story already lives in your house."
             height="620px"
@@ -64,8 +79,8 @@ export function SiteFooter() {
                     title: "Stories",
                     links: [
                         { label: "Make a story", href: "/stories/new" },
-                        { label: "The Library", href: "/library" },
-                        { label: "Characters", href: "/home" },
+                        { label: "Your library", href: "/library" },
+                        { label: "Your kids", href: "/children" },
                     ],
                 },
                 {

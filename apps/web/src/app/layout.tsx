@@ -55,10 +55,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        /* suppressHydrationWarning: next-themes writes the theme class onto
-           <html> before React hydrates, so the server's markup is expected
-           to differ by exactly that attribute. */
-        <html lang="en" suppressHydrationWarning>
+        <html lang="en">
             <body
                 className={`${fredoka.variable} ${nunito.variable} ${openSans.variable} ${andika.variable} ${caveat.variable} antialiased`}
             >

@@ -7,7 +7,11 @@ import {
     CharacterCard,
     HOTSPOT,
 } from "@/components/character-card";
-import { PageHeading, PageShell } from "@/components/chrome/page";
+import {
+    PageHeading,
+    PageShell,
+    SquiggleWord,
+} from "@/components/chrome/page";
 import type { Shelf, ShelfBook } from "@/server/library";
 
 /**
@@ -33,7 +37,19 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
     return (
         <PageShell>
             <PageHeading
-                title={child ? `${child.name}'s shelf` : "The Library"}
+                kicker="The ones they keep asking for —"
+                title={
+                    child ? (
+                        <>
+                            <SquiggleWord>{child.name}&rsquo;s</SquiggleWord>{" "}
+                            shelf
+                        </>
+                    ) : (
+                        <>
+                            The <SquiggleWord>Library</SquiggleWord>
+                        </>
+                    )
+                }
                 note={
                     books.length === 0
                         ? "Nothing on this shelf yet."
@@ -90,10 +106,12 @@ function Shelves({ books, childId }: { books: ShelfBook[]; childId: string }) {
                         </li>
                     ))}
                 </ol>
-                {/* The plank: drawn once, as wide as the Books standing on it. */}
+                {/* The plank: drawn once, as wide as the Books standing on it.
+                    Cocoa, like the landing page's dark band — a warm wooden
+                    shelf rather than an inked outline. */}
                 <div
                     aria-hidden
-                    className="mt-0 h-4 rounded-b-xl border-2 border-ink bg-secondary shadow-[0_6px_0_0_var(--ink)]"
+                    className="bg-cocoa mt-0 h-4 rounded-b-xl shadow-[0_14px_28px_-16px_color-mix(in_oklab,var(--ink)_45%,transparent)]"
                 />
             </div>
         </section>
@@ -123,7 +141,7 @@ function BookOnShelf({
             className={`${HOTSPOT} w-36 shrink-0 md:w-44 hover:-translate-y-2 active:translate-y-0`}
         >
             <span
-                className={`relative block h-52 w-full overflow-hidden rounded-l-sm rounded-r-xl border-2 border-ink shadow-[0_6px_0_0_var(--ink)] md:h-64 ${COVER_TONES[index % COVER_TONES.length]}`}
+                className={`sketch-line relative block h-52 w-full overflow-hidden rounded-l-sm rounded-r-xl shadow-[0_14px_28px_-14px_color-mix(in_oklab,var(--ink)_35%,transparent)] md:h-64 ${COVER_TONES[index % COVER_TONES.length]}`}
             >
                 {book.coverUrl ? (
                     // Signed, short-lived R2 URLs (S13): no loader, no proxy.
@@ -137,9 +155,9 @@ function BookOnShelf({
                 {/* The spine: the edge a Book shows when it stands up. */}
                 <span
                     aria-hidden
-                    className="absolute inset-y-0 left-0 w-3 border-r-2 border-ink bg-ink/10"
+                    className="bg-ink/10 absolute inset-y-0 left-0 w-3"
                 />
-                <span className="absolute inset-x-0 bottom-0 border-t-2 border-ink bg-paper/90 px-2 py-1.5 pl-4 text-center font-semibold text-sm leading-tight text-ink">
+                <span className="bg-paper/90 text-ink absolute inset-x-0 bottom-0 px-2 py-1.5 pl-4 text-center text-sm leading-tight font-semibold backdrop-blur-[2px]">
                     {title}
                 </span>
             </span>
@@ -170,7 +188,7 @@ function EmptyShelf({ childName }: { childName: string | null }) {
             </div>
             <Link
                 href={childName ? "/stories/new" : "/children/new"}
-                className={`${HOTSPOT} rounded-full border-2 border-ink bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground shadow-[0_6px_0_0_var(--coral)] hover:-translate-y-1 active:translate-y-0`}
+                className="sketch-btn sketch-btn-solid px-7 py-3.5 text-base"
             >
                 {childName ? "Make the first story" : "Make the first profile"}
             </Link>

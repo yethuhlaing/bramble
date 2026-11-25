@@ -129,11 +129,8 @@ export default async function StoryPage({
 const SHELL =
     "mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-5 px-6 py-16 text-center";
 
-const PRIMARY =
-    "inline-flex items-center justify-center rounded-xl border-2 border-ink " +
-    "bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground " +
-    "shadow-[0_6px_0_0_var(--ink)] transition duration-base ease-gentle hover:-translate-y-1 " +
-    "active:translate-y-0";
+/* The one loud action on a screen: the orange crayon, solid. */
+const PRIMARY = "sketch-btn sketch-btn-solid px-7 py-3.5 text-base";
 
 /**
  * Generation stopped. The reason is the Story's own Guardian-facing one (S4
@@ -154,23 +151,32 @@ function Stopped({ reason }: { reason: string | null }) {
     );
 }
 
-/** Finalise already happened — the single warm confirmation moment. */
+/**
+ * Finalise already happened — the single warm confirmation moment, so this
+ * is the one place the page earns a loud crayon field: a coral spread with
+ * the door to the Library on it.
+ */
 function Bound({ title }: { title: string | null }) {
     return (
         <main className={SHELL}>
-            <h1 className="text-balance text-4xl">
-                {title ? `${title} is a Book.` : "It is a Book now."}
-            </h1>
-            <p className="text-muted-foreground">
-                It is on the shelf, exactly as you left it, ready to be read
-                together.
-            </p>
-            <Link href="/library" className={PRIMARY}>
-                Open the Library
-            </Link>
+            <div className="bg-coral flex w-full flex-col items-center gap-5 rounded-[2rem] px-8 py-12 text-white shadow-[0_12px_32px_-16px_color-mix(in_oklab,var(--ink)_18%,transparent)]">
+                <h1 className="text-balance text-4xl">
+                    {title ? `${title} is a Book.` : "It is a Book now."}
+                </h1>
+                <p className="text-white/85">
+                    It is on the shelf, exactly as you left it, ready to be
+                    read together.
+                </p>
+                <Link
+                    href="/library"
+                    className="sketch-btn bg-paper text-ink px-7 py-3.5 text-base"
+                >
+                    Open the Library
+                </Link>
+            </div>
             <Link
                 href="/home"
-                className="font-display text-muted-foreground underline underline-offset-4"
+                className="hand underline underline-offset-4 decoration-ink/25"
             >
                 Back to the Home
             </Link>

@@ -297,8 +297,15 @@ export interface DoodleCrewFooterProps {
     palette?: { background?: string; ink?: string; accent?: string };
     /** Display face for the wordmark. Heavy grotesks stamp best. */
     fontFamily?: string;
+    /**
+     * Per-letter fills for the wordmark, cycled when shorter than the word.
+     * Any CSS color, including `var(--coral)` tokens. Omit for plain ink.
+     */
+    letterColors?: string[];
     /** Face for the tagline and blurb. */
     serifFamily?: string;
+    /** Face for the UI chrome: brand line, columns, buttons, bottom bar. */
+    sansFamily?: string;
     /** Letter spacing of the wordmark, in em. Defaults to -0.02. */
     tracking?: number;
     /** Pointer, hover and click play. Defaults to true. */
@@ -836,6 +843,8 @@ const DEFAULT_FONT =
     '"Arial Black", "Inter Display", Inter, "Helvetica Neue", Helvetica, Arial, sans-serif';
 const DEFAULT_SERIF =
     '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const DEFAULT_SANS =
+    "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Inter,Roboto,sans-serif";
 
 const estimate = (word: string): Metrics => ({
     advances: Array.from(word).map(
@@ -851,11 +860,30 @@ const estimate = (word: string): Metrics => ({
     cap: 0.73 * FONT_SIZE,
 });
 
+/**
+ * Canvas `ctx.font` cannot parse CSS custom properties — assigning a value
+ * with `var(...)` is silently ignored and the glyphs get measured in the
+ * canvas default face at 10px, which wrecks the wordmark layout. So a family
+ * that mentions var() is first resolved to its computed, concrete family
+ * list on a throwaway element.
+ */
+const resolveFamily = (family: string): string => {
+    if (!family.includes("var(")) return family;
+    const probe = document.createElement("span");
+    probe.style.fontFamily = family;
+    probe.style.position = "absolute";
+    probe.style.visibility = "hidden";
+    document.body.appendChild(probe);
+    const resolved = getComputedStyle(probe).fontFamily;
+    probe.remove();
+    return resolved || family;
+};
+
 const measure = (word: string, family: string): Metrics | null => {
     if (typeof document === "undefined") return null;
     const ctx = document.createElement("canvas").getContext("2d");
     if (!ctx) return null;
-    ctx.font = "900 " + FONT_SIZE + "px " + family;
+    ctx.font = "900 " + FONT_SIZE + "px " + resolveFamily(family);
     const chars = Array.from(word);
     const advances: number[] = [];
     let prev = 0;
@@ -921,7 +949,9 @@ export default function DoodleCrewFooter({
     preset = "auto",
     palette,
     fontFamily = DEFAULT_FONT,
+    letterColors,
     serifFamily = DEFAULT_SERIF,
+    sansFamily = DEFAULT_SANS,
     tracking = -0.02,
     interactive = true,
     height = "760px",
@@ -1438,6 +1468,7 @@ export default function DoodleCrewFooter({
         "--dcf-accent": colors.accent,
         "--dcf-serif": serifFamily,
         "--dcf-display": fontFamily,
+        "--dcf-sans": sansFamily,
         minHeight: height,
     } as React.CSSProperties;
 
@@ -1791,7 +1822,17 @@ export default function DoodleCrewFooter({
                                             y={0}
                                             fontSize={FONT_SIZE}
                                             fontWeight={900}
-                                            style={{ fontFamily }}
+                                            style={{
+                                                fontFamily,
+                                                ...(letterColors?.length
+                                                    ? {
+                                                          fill: letterColors[
+                                                              i %
+                                                                  letterColors.length
+                                                          ],
+                                                      }
+                                                    : null),
+                                            }}
                                             filter={"url(#" + uid + "-ink)"}
                                         >
                                             {c}
@@ -2031,7 +2072,7 @@ export default function DoodleCrewFooter({
 }
 
 const CSS =
-    ".dcf{position:relative;isolation:isolate;overflow:hidden;overflow:clip;width:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dcf-bg);color:var(--dcf-ink);font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;--dcf-soft:color-mix(in oklab,var(--dcf-ink) 62%,var(--dcf-bg));--dcf-line:color-mix(in oklab,var(--dcf-ink) 14%,var(--dcf-bg));--dcf-pad:clamp(16px,4vw,56px)}" +
+    ".dcf{position:relative;isolation:isolate;overflow:hidden;overflow:clip;width:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dcf-bg);color:var(--dcf-ink);font-family:var(--dcf-sans,ui-sans-serif,system-ui,sans-serif);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;--dcf-soft:color-mix(in oklab,var(--dcf-ink) 62%,var(--dcf-bg));--dcf-line:color-mix(in oklab,var(--dcf-ink) 14%,var(--dcf-bg));--dcf-pad:clamp(16px,4vw,56px)}" +
     ":where(.dcf) *,:where(.dcf) *::before,:where(.dcf) *::after{box-sizing:border-box}" +
     ":where(.dcf) a{color:inherit;text-decoration:none}" +
     ":where(.dcf) button{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer}" +

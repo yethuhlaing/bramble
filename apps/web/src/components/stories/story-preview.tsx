@@ -139,10 +139,10 @@ export default function StoryPreview({
 
 /* -------------------------------------------------------- page affordances */
 
+/* The quiet pills on a page: outline buttons in the soft sketch system. */
 const QUIET =
-    "rounded-full border-2 border-ink bg-paper px-4 py-2 font-semibold text-sm " +
-    "outline-hidden transition duration-base ease-gentle hover:bg-secondary " +
-    "active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-50 " +
+    "sketch-btn bg-card px-4 py-2 text-sm outline-hidden " +
+    "disabled:pointer-events-none disabled:opacity-50 " +
     "focus-visible:ring-2 focus-visible:ring-ring";
 
 function PageTools({
@@ -178,7 +178,7 @@ function PageTools({
                     maxLength={2000}
                     aria-label={`The words on page ${page.pageNumber}`}
                     onChange={(event) => setDraft(event.target.value)}
-                    className="w-full rounded-2xl border-2 border-ink bg-cream px-4 py-3 font-display text-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    className="sketch-line bg-cream w-full rounded-2xl px-4 py-3 font-display text-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <div className="flex gap-3">
                     <button
@@ -256,9 +256,12 @@ function FinaliseMoment({
 }) {
     return (
         <div className="flex max-w-md flex-col items-center gap-5 text-center">
-            <h2 className="text-balance text-3xl sm:text-4xl">
-                {title ? `That's ${title}.` : "That's the whole story."}
-            </h2>
+            <div>
+                <p className="hand text-coral text-xl">The last page —</p>
+                <h2 className="mt-1 text-balance text-3xl sm:text-4xl">
+                    {title ? `That's ${title}.` : "That's the whole story."}
+                </h2>
+            </div>
             <p className="text-muted-foreground">
                 Finalise it and it becomes a Book — the words and pictures stay
                 exactly as you have just read them.
@@ -267,7 +270,7 @@ function FinaliseMoment({
                 type="button"
                 onClick={onFinalise}
                 disabled={busy || disabled}
-                className="inline-flex items-center justify-center rounded-full border-2 border-ink bg-primary px-8 py-4 font-semibold text-base text-primary-foreground shadow-[0_6px_0_0_var(--coral)] outline-hidden transition duration-base ease-gentle hover:-translate-y-1 active:translate-y-0 disabled:pointer-events-none disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
+                className="sketch-btn sketch-btn-solid px-8 py-4 text-base outline-hidden disabled:pointer-events-none disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
             >
                 {busy ? "Binding it…" : "Finalise this Book"}
             </button>

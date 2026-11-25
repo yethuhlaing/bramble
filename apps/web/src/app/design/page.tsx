@@ -47,7 +47,6 @@ import {
     TickMark,
 } from "@bramble/ui/components/sketch/doodles";
 
-import { ThemeToggle } from "@/components/theme-toggle";
 
 /** Mirrors SCENARIO_CATEGORIES; the cover art is drawn per category (W5). */
 const SCENARIO_COVER_CATEGORIES = [
@@ -246,7 +245,6 @@ export default function DesignPage() {
                         <ShelfMark className="size-5" />
                         Drawn action
                     </button>
-                    <ThemeToggle />
                 </div>
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="sketch-panel p-5">

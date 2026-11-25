@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { SquiggleWord } from "@/components/chrome/page";
 import type { HomeChild } from "@/fixtures/home";
 import {
     fixtureScenarioDetail,
@@ -200,27 +201,30 @@ export default function StoryFlow({
 const SHELL =
     "relative mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-5 pt-8 pb-32 sm:px-8";
 
+/* A choice is paper laid on the page: the panel's soft lift, rising a touch
+   under the hand instead of the old drawn drop-shadow. */
 const TILE =
-    "group block w-full rounded-xl border-2 border-ink bg-paper text-left " +
-    "shadow-[0_6px_0_0_var(--ink)] outline-hidden transition duration-base " +
-    "ease-gentle hover:-translate-y-1 active:translate-y-0 active:shadow-[0_2px_0_0_var(--ink)] " +
+    "group block w-full cursor-pointer sketch-panel text-left outline-hidden " +
+    "transition duration-base ease-gentle hover:-translate-y-1 " +
+    "hover:shadow-[0_12px_32px_-16px_color-mix(in_oklab,var(--ink)_28%,transparent)] " +
+    "active:translate-y-0 " +
     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 " +
     "focus-visible:ring-offset-background";
 
+/* The one loud action on a screen: the orange crayon, solid. */
 const PRIMARY =
-    "inline-flex items-center justify-center rounded-xl border-2 border-ink " +
-    "bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground " +
-    "shadow-[0_6px_0_0_var(--ink)] outline-hidden transition duration-base ease-gentle " +
-    "hover:-translate-y-1 active:translate-y-0 disabled:pointer-events-none disabled:opacity-60 " +
+    "sketch-btn sketch-btn-solid px-7 py-3.5 text-base outline-hidden " +
+    "disabled:pointer-events-none disabled:opacity-60 " +
     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
-/** The way back, bottom-left and thumb-reachable on a phone. */
+/** The way back, bottom-left and thumb-reachable on a phone — a pencil
+ *  note in the margin, not a button. */
 function BackLink({ onBack }: { onBack?: () => void }) {
     if (!onBack) {
         return (
             <Link
                 href="/home"
-                className="font-display text-muted-foreground underline underline-offset-4"
+                className="hand underline underline-offset-4 decoration-ink/25"
             >
                 Back to the Home
             </Link>
@@ -230,7 +234,7 @@ function BackLink({ onBack }: { onBack?: () => void }) {
         <button
             type="button"
             onClick={onBack}
-            className="self-start font-display text-muted-foreground underline underline-offset-4"
+            className="hand self-start cursor-pointer underline underline-offset-4 decoration-ink/25"
         >
             Back
         </button>
@@ -242,10 +246,15 @@ function BackLink({ onBack }: { onBack?: () => void }) {
 function NoChildYet() {
     return (
         <main className={SHELL}>
-            <h1 className="text-3xl">A story needs someone to be about</h1>
-            <p className="text-muted-foreground">
-                Tell us who the hero is and the book can begin.
-            </p>
+            <header>
+                <p className="hand text-coral text-xl">First things first —</p>
+                <h1 className="mt-1 text-3xl">
+                    A story needs someone to be about
+                </h1>
+                <p className="mt-2 text-muted-foreground">
+                    Tell us who the hero is and the book can begin.
+                </p>
+            </header>
             <Link href="/children/new" className={`${PRIMARY} self-start`}>
                 Make the first profile
             </Link>
@@ -263,7 +272,9 @@ function ChildStep({
 }) {
     return (
         <main className={SHELL}>
-            <h1 className="text-3xl">Who is this story for?</h1>
+            <h1 className="text-3xl">
+                Who is this <SquiggleWord>story</SquiggleWord> for?
+            </h1>
             <ul className="grid gap-4 sm:grid-cols-2">
                 {options.map((child) => (
                     <li key={child.id}>
@@ -316,7 +327,10 @@ function ScenarioStep({
     return (
         <main className={SHELL}>
             <header>
-                <h1 className="text-3xl">
+                <p className="hand text-coral text-xl">
+                    Picking tonight&rsquo;s adventure —
+                </p>
+                <h1 className="mt-1 text-3xl">
                     What is {childName} facing this week?
                 </h1>
                 <p className="mt-1 text-muted-foreground">
@@ -343,7 +357,7 @@ function ScenarioStep({
                                     aria-hidden
                                     role={undefined}
                                     aria-label={undefined}
-                                    className="h-auto w-full border-b-2 border-ink"
+                                    className="h-auto w-full border-b border-rule"
                                 />
                                 <span className="flex flex-col gap-1 px-5 py-4">
                                     <span className="font-display text-xl leading-tight">
@@ -353,7 +367,7 @@ function ScenarioStep({
                                         {item.blurb}
                                     </span>
                                     {item.sensitive ? (
-                                        <span className="mt-1 w-fit rounded-full bg-secondary px-3 py-0.5 text-xs font-semibold">
+                                        <span className="sketch-line bg-sun-soft text-ink mt-1 w-fit rounded-full px-3 py-0.5 text-xs font-semibold">
                                             Gentle topic
                                         </span>
                                     ) : null}
@@ -402,6 +416,9 @@ function IntakeStep({
     if (working || !question) {
         return (
             <main className={`${SHELL} justify-center text-center`}>
+                <p className="hand text-coral text-xl">
+                    Pip is sharpening the pencils —
+                </p>
                 <h1 className="text-3xl">Off to the drawing desk…</h1>
             </main>
         );
@@ -436,7 +453,7 @@ function IntakeStep({
                     <button
                         type="button"
                         onClick={() => onSkip(question.key)}
-                        className="font-display text-muted-foreground underline underline-offset-4"
+                        className="hand cursor-pointer underline underline-offset-4 decoration-ink/25"
                     >
                         Skip
                     </button>
@@ -453,7 +470,7 @@ function Stepper({ total, index }: { total: number; index: number }) {
             {Array.from({ length: total }, (_, position) => (
                 <span
                     key={position}
-                    className={`h-3 flex-1 rounded-full border-2 border-ink transition duration-base ease-gentle ${
+                    className={`sketch-line h-3 flex-1 rounded-full transition duration-base ease-gentle ${
                         position < index
                             ? "bg-sage"
                             : position === index
@@ -475,7 +492,7 @@ function SafetyNotice({
     safety: NonNullable<ScenarioDetail["safety"]>;
 }) {
     return (
-        <aside className="rounded-xl border-2 border-ink bg-secondary px-5 py-4">
+        <aside className="sketch-line bg-sun-soft rounded-2xl px-5 py-4">
             <p className="text-sm">{safety.medicalDisclaimer}</p>
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                 {safety.resources.map((resource) => (
@@ -530,7 +547,7 @@ function AnswerField({
                             onClick={() => onAnswer(option)}
                             aria-pressed={value === option}
                             className={`${TILE} flex items-center gap-4 px-5 py-5 ${
-                                value === option ? "bg-secondary" : ""
+                                value === option ? "bg-coral-soft" : ""
                             }`}
                         >
                             <ChoiceMark
@@ -557,7 +574,7 @@ function AnswerField({
                         onClick={() => onAnswer(answer)}
                         aria-pressed={value === answer}
                         className={`${TILE} flex flex-col items-center gap-3 px-5 py-8 ${
-                            value === answer ? "bg-secondary" : ""
+                            value === answer ? "bg-coral-soft" : ""
                         }`}
                     >
                         {answer ? (
@@ -589,7 +606,7 @@ function AnswerField({
                 enterKeyHint={last ? "go" : "next"}
                 onChange={(event) => setTyped(event.target.value)}
                 aria-label={question.label}
-                className="w-full rounded-xl border-2 border-ink bg-paper px-5 py-4 font-display text-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="sketch-line bg-card w-full rounded-2xl px-5 py-4 font-display text-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             />
             <button
                 type="submit"

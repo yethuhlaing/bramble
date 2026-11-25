@@ -1,12 +1,10 @@
 "use client";
 
-import { Sidekick } from "@bramble/ui/components/brand/sidekick";
 import {
     CrossMark,
     DoorMark,
     PanelMark,
     PlusMark,
-    Squiggle,
 } from "@bramble/ui/components/sketch/doodles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -112,15 +110,15 @@ export function AppSidebar({
                                 data-active={active}
                                 aria-current={active ? "page" : undefined}
                                 title={lean ? item.label : undefined}
-                                className={`sketch-nav ${
+                                className={`sketch-nav group ${
                                     lean ? "justify-center px-0 py-3" : ""
                                 }`}
                             >
                                 <item.Mark
-                                    className={`size-5 shrink-0 ${
+                                    className={`ink-rough-soft size-5 shrink-0 ${
                                         active
-                                            ? "text-coral"
-                                            : "text-muted-foreground"
+                                            ? item.tone
+                                            : `${item.tone} opacity-60 transition-opacity group-hover:opacity-100`
                                     }`}
                                 />
                                 {lean ? (
@@ -132,7 +130,7 @@ export function AppSidebar({
                                         <span className="block leading-tight">
                                             {item.label}
                                         </span>
-                                        <span className="hand text-muted-foreground block text-base leading-tight">
+                                        <span className="text-muted-foreground block text-xs leading-tight">
                                             {item.note}
                                         </span>
                                     </span>
@@ -143,10 +141,7 @@ export function AppSidebar({
                 })}
             </ul>
 
-            <Squiggle
-                className="text-rule mt-6 h-2 w-full shrink-0"
-                aria-hidden="true"
-            />
+            <div className="border-rule mt-6 border-t border-dashed" />
 
             <div className="mt-6">
                 <Link
@@ -166,12 +161,8 @@ export function AppSidebar({
                 </Link>
             </div>
 
-            {/* Pip sits at the bottom of the page, as a drawing in a margin
-                does. Hidden when the strip is folded: a fox in a 5rem column
-                is a blob. */}
             {lean ? null : (
-                <div className="mt-auto flex flex-col items-center gap-3 pt-10">
-                    <Sidekick size={88} />
+                <div className="mt-auto pt-10">
                     <Link
                         href="/account"
                         onClick={onNavigate}

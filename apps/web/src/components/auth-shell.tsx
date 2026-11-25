@@ -1,5 +1,4 @@
 import { Wordmark } from "@/components/chrome/wordmark";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
  * The frame around `/login` and `/register`, linked from the landing page's
@@ -23,10 +22,6 @@ export default function AuthShell({
 }) {
     return (
         <main className="bg-background flex min-h-svh flex-col items-center justify-center px-5 py-12">
-            <div className="fixed top-4 right-4">
-                <ThemeToggle />
-            </div>
-
             <div className="w-full max-w-md">
                 <div className="flex flex-col items-center text-center">
                     <Wordmark className="text-2xl" />

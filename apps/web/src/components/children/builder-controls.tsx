@@ -11,15 +11,17 @@ import { useState } from "react";
  */
 
 const PICKABLE =
-    "group relative flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 bg-paper p-3 text-center " +
+    "group relative flex cursor-pointer flex-col items-center gap-2 rounded-xl sketch-line p-3 text-center " +
     "transition duration-fast ease-gentle outline-hidden " +
     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
     "hover:-translate-y-0.5 active:translate-y-0";
 
+/* Chosen is a crayon wash, not a heavier outline: the sun soft fills the
+   card, and a soft lift sets it off the page. */
 function chosenClasses(chosen: boolean): string {
     return chosen
-        ? "border-ink shadow-[0_5px_0_0_var(--ink)] bg-secondary"
-        : "border-border shadow-[0_3px_0_0_var(--border)]";
+        ? "bg-sun-soft text-ink shadow-[0_12px_32px_-16px_color-mix(in_oklab,var(--ink)_18%,transparent)]"
+        : "bg-card";
 }
 
 /** One picture-and-a-word answer inside a radio group. */
@@ -85,11 +87,11 @@ export function SwatchRow({
                             title={option.label}
                             onClick={() => onChange(option.value)}
                             className={
-                                "size-12 rounded-full border-2 outline-hidden transition duration-fast ease-gentle " +
+                                "sketch-line size-12 rounded-full outline-hidden transition duration-fast ease-gentle " +
                                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
                                 (chosen
-                                    ? "border-ink shadow-[0_0_0_3px_var(--paper),0_0_0_6px_var(--ink)] scale-110"
-                                    : "border-border hover:scale-105")
+                                    ? "scale-110 shadow-[0_0_0_3px_var(--paper),0_0_0_5px_var(--coral)]"
+                                    : "hover:scale-105")
                             }
                             style={{ backgroundColor: option.colour }}
                         />
@@ -117,11 +119,11 @@ export function ToggleChip({
             aria-checked={on}
             onClick={onToggle}
             className={
-                "rounded-full border-2 px-4 py-2.5 font-semibold text-base transition duration-fast ease-gentle outline-hidden " +
+                "sketch-line rounded-full px-4 py-2.5 font-semibold text-base transition duration-fast ease-gentle outline-hidden " +
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
                 (on
-                    ? "border-ink bg-secondary shadow-[0_3px_0_0_var(--ink)]"
-                    : "border-border bg-paper text-muted-foreground")
+                    ? "bg-sage-soft text-ink"
+                    : "bg-card text-muted-foreground")
             }
         >
             {on ? "✓ " : ""}
@@ -178,7 +180,7 @@ export function WordList({
                                     onChange(values.filter((v) => v !== value))
                                 }
                                 aria-label={`Remove ${value}`}
-                                className="rounded-full border-2 border-ink bg-secondary px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                                className="sketch-line rounded-full bg-sky-soft px-3 py-1.5 text-sm text-ink outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                             >
                                 {value} <span aria-hidden>×</span>
                             </button>
@@ -199,12 +201,12 @@ export function WordList({
                             add(entry);
                         }
                     }}
-                    className="min-w-0 flex-1 rounded-2xl border-2 border-border bg-paper px-4 py-2.5 outline-hidden focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ring"
+                    className="sketch-line min-w-0 flex-1 rounded-2xl bg-card px-4 py-2.5 outline-hidden focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <button
                     type="button"
                     onClick={() => add(entry)}
-                    className="rounded-2xl border-2 border-ink bg-paper px-4 py-2.5 font-display outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    className="sketch-btn bg-card px-5 py-2.5 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     Add
                 </button>
@@ -219,7 +221,7 @@ export function WordList({
                                 key={suggestion}
                                 type="button"
                                 onClick={() => add(suggestion)}
-                                className="rounded-full border-2 border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground outline-hidden hover:border-ink hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
+                                className="rounded-full border border-dashed border-rule px-3 py-1.5 text-sm text-muted-foreground outline-hidden hover:border-ink hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
                             >
                                 + {suggestion}
                             </button>
@@ -260,7 +262,7 @@ export function TextAnswer({
                 /* One question per screen, so the answer box *is* the screen. */
                 autoFocus={autoFocus}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-2xl border-2 border-border bg-paper px-4 py-3 text-lg outline-hidden focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ring"
+                className="sketch-line w-full rounded-2xl bg-card px-4 py-3 text-lg outline-hidden focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ring"
             />
             {hint ? (
                 <p className="text-sm text-muted-foreground">{hint}</p>

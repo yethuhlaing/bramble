@@ -7,7 +7,6 @@ import { Faq } from "@/components/landing/faq";
 import { FeatureTiles } from "@/components/landing/feature-tiles";
 import { Hero } from "@/components/landing/hero";
 import { HowItWorks } from "@/components/landing/how-it-works";
-import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { Pricing } from "@/components/landing/pricing";
 import { PromoDuo } from "@/components/landing/promo-duo";
@@ -56,7 +55,6 @@ export default async function LandingPage() {
                 <CtaBanner />
             </main>
 
-            <LandingFooter />
             <SiteFooter />
         </div>
     );

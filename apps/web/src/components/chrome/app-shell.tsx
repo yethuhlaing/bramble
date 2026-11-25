@@ -92,7 +92,7 @@ export function AppShell({
                         onClick={closeDrawer}
                         className="absolute inset-0 bg-[color-mix(in_oklab,var(--ink)_55%,transparent)]"
                     />
-                    <div className="absolute inset-y-0 left-0 w-[17rem] max-w-[85vw] shadow-[6px_0_0_0_var(--ink)]">
+                    <div className="absolute inset-y-0 left-0 w-[17rem] max-w-[85vw] shadow-[12px_0_40px_-12px_color-mix(in_oklab,var(--ink)_45%,transparent)]">
                         <AppSidebar
                             variant="drawer"
                             collapsed={false}

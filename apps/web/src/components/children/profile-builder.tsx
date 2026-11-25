@@ -209,7 +209,7 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
 
             <nav
                 aria-label="Builder navigation"
-                className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-ink bg-paper/95 px-5 py-3 backdrop-blur md:static md:mx-auto md:max-w-4xl md:border-0 md:bg-transparent md:px-7 md:pb-10"
+                className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-paper/95 px-5 py-3 backdrop-blur md:static md:mx-auto md:max-w-4xl md:border-0 md:bg-transparent md:px-7 md:pb-10"
             >
                 <div className="mx-auto flex w-full max-w-4xl items-center gap-3">
                     <button
@@ -219,7 +219,7 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
                             if (previous) goTo(previous);
                         }}
                         disabled={index === 0}
-                        className="rounded-2xl border-2 border-border bg-paper px-4 py-3 font-display outline-hidden disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring"
+                        className="sketch-btn bg-card px-5 py-3 outline-hidden disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         Back
                     </button>
@@ -249,7 +249,7 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
                             type="button"
                             onClick={save}
                             disabled={saving || missing !== null}
-                            className="rounded-full border-2 border-ink bg-primary px-6 py-3 font-semibold text-sm text-primary-foreground shadow-[0_5px_0_0_var(--coral)] outline-hidden disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
+                            className="sketch-btn sketch-btn-solid px-6 py-3 outline-hidden disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             {saving
                                 ? "Saving…"
@@ -265,7 +265,7 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
                                 if (next) goTo(next);
                             }}
                             disabled={!canContinue}
-                            className="rounded-full border-2 border-ink bg-primary px-6 py-3 font-semibold text-sm text-primary-foreground shadow-[0_5px_0_0_var(--coral)] outline-hidden disabled:opacity-50 disabled:shadow-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="sketch-btn sketch-btn-solid px-6 py-3 outline-hidden disabled:opacity-50 disabled:shadow-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             Next
                         </button>
@@ -310,7 +310,7 @@ function CharacterPreview({ draft }: { draft: ProfileDraft }) {
 
     return (
         <aside className="sticky top-3 z-10 md:top-8">
-            <div className="flex items-center gap-4 rounded-xl border-2 border-ink bg-paper p-4 shadow-[0_6px_0_0_var(--ink)] md:flex-col md:gap-3 md:p-6">
+            <div className="sketch-panel flex items-center gap-4 p-4 md:flex-col md:gap-3 md:p-6">
                 <ChildCharacter
                     skinColour={colourFor(
                         SKIN_TONES,
@@ -361,7 +361,7 @@ function CharacterPreview({ draft }: { draft: ProfileDraft }) {
                     ) : null}
                 </div>
             </div>
-            <p className="mt-2 hidden text-center text-xs text-muted-foreground md:block">
+            <p className="hand mt-2 hidden text-center text-base md:block">
                 A sketch, not a photo. We never ask for one.
             </p>
         </aside>
@@ -376,7 +376,7 @@ function ResumeNotice({
     onStartOver: () => void;
 }) {
     return (
-        <div className="mt-4 flex flex-col gap-3 rounded-xl border-2 border-ink bg-accent p-4 sm:flex-row sm:items-center">
+        <div className="sketch-line mt-4 flex flex-col gap-3 rounded-2xl bg-sun-soft p-4 sm:flex-row sm:items-center">
             <Mascot
                 aria-hidden
                 role={undefined}
@@ -391,14 +391,14 @@ function ResumeNotice({
                 <button
                     type="button"
                     onClick={onStartOver}
-                    className="rounded-2xl border-2 border-border bg-paper px-4 py-2 font-semibold text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    className="sketch-btn bg-card px-4 py-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     Start over
                 </button>
                 <button
                     type="button"
                     onClick={onKeepGoing}
-                    className="rounded-2xl border-2 border-ink bg-paper px-4 py-2 font-semibold text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    className="sketch-btn bg-card px-4 py-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     Carry on
                 </button>
@@ -872,7 +872,7 @@ function StepPanel({
                deserves to know exactly what we do with it. */
             return (
                 <Question title="Anything we should keep out of their stories?">
-                    <div className="space-y-3 rounded-xl border-2 border-border bg-paper p-5">
+                    <div className="sketch-panel space-y-3 p-5">
                         <p className="text-muted-foreground">
                             Some children have a subject that upsets them — a
                             stay in hospital, a pet that died, a word that sets
@@ -1056,19 +1056,19 @@ function Review({
             }
         >
             {missing ? (
-                <div className="flex items-center gap-3 rounded-xl border-2 border-ink bg-accent p-4">
+                <div className="sketch-line flex items-center gap-3 rounded-2xl bg-sun-soft p-4">
                     <p className="flex-1 text-sm">{MISSING_PROMPTS[missing]}</p>
                     <button
                         type="button"
                         onClick={() => goTo(missing)}
-                        className="shrink-0 rounded-2xl border-2 border-ink bg-paper px-4 py-2 font-semibold text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                        className="sketch-btn shrink-0 bg-card px-4 py-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         Answer it
                     </button>
                 </div>
             ) : null}
 
-            <ul className="divide-y-2 divide-border overflow-hidden rounded-xl border-2 border-ink bg-paper">
+            <ul className="sketch-panel divide-rule divide-y divide-dashed overflow-hidden">
                 {rows.map((row) => (
                     <li
                         key={row.step}
@@ -1083,7 +1083,7 @@ function Review({
                         <button
                             type="button"
                             onClick={() => goTo(row.step)}
-                            className="shrink-0 rounded-2xl border-2 border-border px-3 py-1.5 font-semibold text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                            className="sketch-btn shrink-0 bg-card px-4 py-1.5 text-xs outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             Change
                         </button>

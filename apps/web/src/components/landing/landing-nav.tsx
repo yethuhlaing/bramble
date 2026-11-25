@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { Wordmark } from "@/components/chrome/wordmark";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
  * The public site's top line: wordmark left, anchors centre, door right.
@@ -38,7 +37,6 @@ export function LandingNav({ signedIn = false }: { signedIn?: boolean }) {
                 </nav>
 
                 <div className="ml-auto flex items-center gap-2 md:ml-0">
-                    <ThemeToggle />
                     {signedIn ? (
                         <Link
                             href="/home"
@@ -64,7 +62,6 @@ export function LandingNav({ signedIn = false }: { signedIn?: boolean }) {
                     )}
                 </div>
             </div>
-            <hr className="sketch-rule" />
         </header>
     );
 }

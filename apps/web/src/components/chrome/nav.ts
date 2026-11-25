@@ -23,6 +23,9 @@ export type NavItem = {
     /** The pencil note under the label in the sidebar. */
     note: string;
     Mark: typeof HouseMark;
+    /** The crayon this tab's mark is coloured with — the footer wordmark's
+     *  letter colours, cycling coral, sun, sage, sky. */
+    tone: string;
     /** Path prefixes that light this item up. */
     match: string[];
 };
@@ -30,30 +33,34 @@ export type NavItem = {
 export const NAV: readonly NavItem[] = [
     {
         href: "/home" as Route,
-        label: "Tonight",
+        label: "Home",
         note: "where you left off",
         Mark: HouseMark,
+        tone: "text-coral",
         match: ["/home"],
     },
     {
         href: "/stories/new" as Route,
         label: "Make a story",
-        note: "four minutes",
+        note: "about four minutes",
         Mark: PencilMark,
+        tone: "text-sun",
         match: ["/stories"],
     },
     {
         href: "/library" as Route,
-        label: "The Library",
+        label: "Your library",
         note: "everything you've made",
         Mark: ShelfMark,
+        tone: "text-sage",
         match: ["/library"],
     },
     {
         href: "/children" as Route,
-        label: "Characters",
-        note: "who the stories are about",
+        label: "Your kids",
+        note: "who you're making it for",
         Mark: FaceMark,
+        tone: "text-sky",
         match: ["/children"],
     },
 ] as const;

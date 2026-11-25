@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@bramble/ui/components/button";
 import { Input } from "@bramble/ui/components/input";
 import { Label } from "@bramble/ui/components/label";
 import { useMutation } from "@tanstack/react-query";
@@ -81,7 +80,7 @@ function ChildRow({ child }: { child: ChildDataSummary }) {
     const matches = typed.trim().toLowerCase() === child.name.toLowerCase();
 
     return (
-        <div className="rounded-xl border-2 border-ink bg-paper p-5 shadow-[0_6px_0_0_var(--ink)]">
+        <div className="sketch-line rounded-2xl bg-card p-5">
             <h3 className="text-xl">{child.name}</h3>
             <p className="mt-1 text-muted-foreground">
                 We hold {child.name}&rsquo;s profile — the traits, world details
@@ -97,7 +96,7 @@ function ChildRow({ child }: { child: ChildDataSummary }) {
                 <div
                     role="group"
                     aria-labelledby={`${confirmId}-heading`}
-                    className="mt-4 rounded-2xl border-2 border-destructive/40 bg-destructive/5 p-4"
+                    className="mt-4 rounded-2xl border border-destructive/30 bg-destructive/5 p-4"
                 >
                     <p
                         id={`${confirmId}-heading`}
@@ -127,38 +126,37 @@ function ChildRow({ child }: { child: ChildDataSummary }) {
                     </div>
 
                     <div className="mt-4 flex flex-wrap gap-3">
-                        <Button
-                            variant="destructive"
-                            size="lg"
+                        <button
+                            type="button"
                             disabled={!matches || purge.isPending}
                             onClick={() => purge.mutate({ childId: child.id })}
+                            className="sketch-btn border-transparent bg-destructive text-white disabled:pointer-events-none disabled:opacity-50"
                         >
                             {purge.isPending
                                 ? "Deleting…"
                                 : `Delete ${child.name}'s data for good`}
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="lg"
+                        </button>
+                        <button
+                            type="button"
                             disabled={purge.isPending}
                             onClick={() => {
                                 setConfirming(false);
                                 setTyped("");
                             }}
+                            className="sketch-btn bg-card disabled:pointer-events-none disabled:opacity-50"
                         >
                             Keep {child.name}&rsquo;s data
-                        </Button>
+                        </button>
                     </div>
                 </div>
             ) : (
-                <Button
-                    variant="destructive"
-                    size="lg"
-                    className="mt-4"
+                <button
+                    type="button"
                     onClick={() => setConfirming(true)}
+                    className="sketch-btn mt-4 border-destructive/30 bg-destructive/10 text-destructive"
                 >
                     Delete everything about {child.name}
-                </Button>
+                </button>
             )}
         </div>
     );

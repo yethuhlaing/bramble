@@ -109,7 +109,7 @@ export default function GeneratingScene({
 
             <Link
                 href={failed ? "/home" : `/stories/${storyId}?child=${childId}`}
-                className="font-display text-muted-foreground underline underline-offset-4"
+                className="hand underline underline-offset-4 decoration-ink/25"
             >
                 {failed
                     ? "Back to the Home"
@@ -169,9 +169,7 @@ function Spread({
     // simply waits a beat.
     if (pageCount < 1) {
         return (
-            <p className="font-display text-muted-foreground text-sm">
-                Laying out the pages…
-            </p>
+            <p className="hand">Laying out the pages…</p>
         );
     }
 
@@ -222,11 +220,13 @@ function Tile({ label, state }: { label: string; state: TileState }) {
         <li
             className={[
                 "relative flex aspect-[3/4] flex-col items-center justify-center gap-1.5",
-                "rounded-xl transition duration-base ease-gentle",
+                "rounded-2xl transition duration-base ease-gentle",
+                // A page that exists is paper on the desk; one still to come
+                // is only pencilled in, a soft dashed promise.
                 state === "waiting"
-                    ? "border-2 border-ink/25 border-dashed bg-paper/40"
-                    : "border-2 border-ink bg-paper shadow-[0_4px_0_0_var(--ink)]",
-                state === "painted" ? "bg-primary/15" : "",
+                    ? "border-2 border-dashed border-ink/15 bg-card/40"
+                    : "sketch-panel",
+                state === "painted" ? "bg-coral-soft" : "",
             ].join(" ")}
             aria-label={`${label}: ${STATE_LABEL[state]}`}
         >
@@ -254,8 +254,5 @@ function Tile({ label, state }: { label: string; state: TileState }) {
     );
 }
 
-const PRIMARY =
-    "relative inline-flex items-center justify-center rounded-xl border-2 " +
-    "border-ink bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground " +
-    "shadow-[0_6px_0_0_var(--ink)] transition duration-base ease-gentle hover:-translate-y-1 " +
-    "active:translate-y-0";
+/* The one loud action on this screen: the orange crayon, solid. */
+const PRIMARY = "sketch-btn sketch-btn-solid px-7 py-3.5 text-base";

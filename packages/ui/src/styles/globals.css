@@ -35,8 +35,6 @@
  *   --font-hand     Caveat     the pencil note in the margin
  */
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 :root,
 .light {
     color-scheme: light;
@@ -93,62 +91,6 @@
     --sidebar-primary: var(--coral);
     --sidebar-primary-foreground: oklch(0.995 0.004 90);
     --sidebar-accent: oklch(0.93 0.02 85);
-    --sidebar-accent-foreground: var(--ink);
-    --sidebar-border: var(--rule);
-    --sidebar-ring: var(--coral);
-}
-
-.dark {
-    color-scheme: dark;
-
-    /* The page, at night: warm cocoa, never a blue-black. */
-    --cream: oklch(0.205 0.02 55);
-    --paper: oklch(0.255 0.022 55);
-    --ink: oklch(0.95 0.014 80);
-    --ink-soft: oklch(0.73 0.02 70);
-    --rule: oklch(0.36 0.02 60);
-
-    /* The crayons, brightened so they still read on dark paper. */
-    --coral: oklch(0.72 0.17 45);
-    --coral-soft: oklch(0.39 0.075 45);
-    --sage: oklch(0.7 0.11 152);
-    --sage-soft: oklch(0.36 0.05 150);
-    --sky: oklch(0.7 0.11 245);
-    --sky-soft: oklch(0.36 0.05 240);
-    --sun: oklch(0.83 0.13 90);
-    --sun-soft: oklch(0.38 0.06 90);
-
-    --cocoa: oklch(0.29 0.032 52);
-    --cocoa-foreground: oklch(0.97 0.012 85);
-
-    --background: var(--cream);
-    --foreground: var(--ink);
-    --card: var(--paper);
-    --card-foreground: var(--ink);
-    --popover: var(--paper);
-    --popover-foreground: var(--ink);
-    --primary: var(--coral);
-    --primary-foreground: oklch(0.16 0.02 55);
-    --secondary: oklch(0.3 0.024 55);
-    --secondary-foreground: var(--ink);
-    --muted: oklch(0.28 0.022 55);
-    --muted-foreground: var(--ink-soft);
-    --accent: oklch(0.32 0.025 55);
-    --accent-foreground: var(--ink);
-    --destructive: oklch(0.65 0.19 27);
-    --border: var(--rule);
-    --input: var(--rule);
-    --ring: var(--coral);
-    --chart-1: var(--coral);
-    --chart-2: var(--sage);
-    --chart-3: var(--sky);
-    --chart-4: var(--sun);
-    --chart-5: oklch(0.65 0.09 310);
-    --sidebar: var(--paper);
-    --sidebar-foreground: var(--ink);
-    --sidebar-primary: var(--coral);
-    --sidebar-primary-foreground: oklch(0.16 0.02 55);
-    --sidebar-accent: oklch(0.32 0.025 55);
     --sidebar-accent-foreground: var(--ink);
     --sidebar-border: var(--rule);
     --sidebar-ring: var(--coral);

@@ -2,16 +2,22 @@ import { EmptyChildrenScene } from "@bramble/ui/components/brand/empty-states";
 import {
     ArrowMark,
     BookMark,
+    FaceMark,
     PlusMark,
     ShelfMark,
-    Squiggle,
+    SparkMark,
     StarMark,
 } from "@bramble/ui/components/sketch/doodles";
 import type { Route } from "next";
 import Link from "next/link";
 
 import { bookCountLabel, CharacterCard } from "@/components/character-card";
-import { PageHeading, PageShell } from "@/components/chrome/page";
+import {
+    PageHeading,
+    PageShell,
+    SectionHeading,
+    SquiggleWord,
+} from "@/components/chrome/page";
 import type { HomeBook, HomeChild, HomeData, HomeStory } from "@/fixtures/home";
 
 /**
@@ -41,14 +47,14 @@ export default function Dashboard({
         return (
             <PageShell>
                 <PageHeading
+                    kicker="Welcome to your workshop —"
                     title={
                         <>
-                            Start with{" "}
-                            <span className="scratch-underline">one child</span>
-                            .
+                            Tell us about{" "}
+                            <SquiggleWord>your kid</SquiggleWord>.
                         </>
                     }
-                    note="Nobody on the page yet."
+                    note="Everything you make here starts with them."
                 />
                 <FirstProfileInvitation />
             </PageShell>
@@ -70,18 +76,16 @@ export default function Dashboard({
     return (
         <PageShell>
             <PageHeading
+                kicker="Back at the desk —"
                 title={
                     <>
-                        Tonight&rsquo;s story{" "}
-                        <span className="scratch-underline">
-                            starts with them
-                        </span>
-                        .
+                        What will you{" "}
+                        <SquiggleWord>make today</SquiggleWord>?
                     </>
                 }
                 note={
                     isFixture
-                        ? "Showing example characters."
+                        ? "Showing example kids."
                         : `${countLabel(children.length)}, ${bookCountLabel(books.length).toLowerCase()}.`
                 }
                 actions={
@@ -95,20 +99,36 @@ export default function Dashboard({
                 }
             />
 
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Tile label="Characters" value={children.length} />
-                <Tile label="Stories" value={books.length} />
+            {/* The landing page's cocoa band, holding this family's real
+                figures instead of marketing placeholders. */}
+            <div className="bg-cocoa text-cocoa-foreground grid grid-cols-2 gap-x-6 gap-y-8 rounded-[2.5rem] px-8 py-8 lg:grid-cols-4 lg:px-10">
+                <Tile
+                    label="Kids"
+                    value={children.length}
+                    Mark={FaceMark}
+                    chip="bg-sky"
+                />
+                <Tile
+                    label="Stories you've made"
+                    value={books.length}
+                    Mark={BookMark}
+                    chip="bg-coral"
+                />
                 <Tile
                     label="Times read again"
                     value={rereads}
                     note={rereads > 0 ? "the real review" : "none yet"}
+                    Mark={StarMark}
+                    chip="bg-sun"
                 />
                 <Tile
                     label="Newest"
                     value={newest ? sinceLabel(newest.createdAt) : "—"}
-                    note={newest?.title ?? "nothing written yet"}
+                    note={newest?.title ?? "nothing made yet"}
+                    Mark={SparkMark}
+                    chip="bg-sage"
                 />
-            </dl>
+            </div>
 
             {unfinished.length > 0 ? (
                 <Section
@@ -129,7 +149,7 @@ export default function Dashboard({
                                         <span className="block truncate font-semibold">
                                             {story.title ?? "Untitled story"}
                                         </span>
-                                        <span className="hand text-muted-foreground block text-base leading-tight">
+                                        <span className="text-muted-foreground block text-sm leading-tight">
                                             for{" "}
                                             {byChild.get(story.childId)?.name ??
                                                 "someone"}{" "}
@@ -150,11 +170,12 @@ export default function Dashboard({
                     title="Read again"
                     note="The ones they keep asking for."
                 >
-                    <ul className="grid gap-3 sm:grid-cols-3">
-                        {favourites.map((book) => (
+                    <ul className="grid gap-5 sm:grid-cols-3">
+                        {favourites.map((book, index) => (
                             <li key={book.id}>
                                 <BookCard
                                     book={book}
+                                    index={index}
                                     childName={
                                         byChild.get(book.childId)?.name ?? ""
                                     }
@@ -166,8 +187,8 @@ export default function Dashboard({
             ) : null}
 
             <Section
-                title="Lately"
-                note="Everything you have written, newest first."
+                title="Your latest"
+                note="Everything you've made, newest first."
                 action={
                     books.length > 0 ? (
                         <Link
@@ -175,7 +196,7 @@ export default function Dashboard({
                             className="text-foreground inline-flex items-center gap-2 text-sm font-semibold"
                         >
                             <span className="scratch-underline">
-                                The Library
+                                Your library
                             </span>
                             <ArrowMark className="size-5" />
                         </Link>
@@ -199,7 +220,7 @@ export default function Dashboard({
                                         <span className="block truncate font-semibold">
                                             {book.title ?? "Untitled"}
                                         </span>
-                                        <span className="hand text-muted-foreground block text-base leading-tight">
+                                        <span className="text-muted-foreground block text-sm leading-tight">
                                             for{" "}
                                             {byChild.get(book.childId)?.name ??
                                                 "someone"}{" "}
@@ -218,8 +239,8 @@ export default function Dashboard({
             </Section>
 
             <Section
-                title="Who they are about"
-                note="A story is written around one child at a time."
+                title="Your kids"
+                note="Every story you make is built around one of them."
             >
                 <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {children.map((child) => (
@@ -245,7 +266,7 @@ export default function Dashboard({
 }
 
 function countLabel(n: number): string {
-    return `${n} ${n === 1 ? "character" : "characters"}`;
+    return `${n} ${n === 1 ? "kid" : "kids"}`;
 }
 
 /**
@@ -264,36 +285,52 @@ export function sinceLabel(date: Date, now: Date = new Date()): string {
 
 /* ------------------------------------------------------------- the furniture */
 
-/** One figure, on paper. The number is the display face; the label is not. */
+/**
+ * One figure in the cocoa band: a crayon chip holding its mark, the number in
+ * the display face, the label and pencil note under it — the landing page's
+ * stat, told with this family's numbers.
+ */
 function Tile({
     label,
     value,
     note,
+    Mark,
+    chip,
 }: {
     label: string;
     value: React.ReactNode;
     note?: string;
+    Mark: typeof BookMark;
+    chip: string;
 }) {
     return (
-        <div className="sketch-tile">
-            <dt className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                {label}
-            </dt>
-            <dd className="font-display mt-1.5 truncate text-2xl leading-none md:text-3xl">
-                {value}
-            </dd>
-            {note ? (
-                <p className="hand text-muted-foreground mt-1 truncate text-base leading-tight">
-                    {note}
+        <div className="flex min-w-0 items-center gap-4">
+            <span
+                className={`${chip} text-cocoa flex size-12 shrink-0 items-center justify-center rounded-2xl`}
+            >
+                <Mark className="size-6" />
+            </span>
+            <div className="min-w-0">
+                <p className="font-display truncate text-2xl font-bold md:text-3xl">
+                    {value}
                 </p>
-            ) : null}
+                <p className="text-cocoa-foreground/70 mt-0.5 text-sm">
+                    {label}
+                </p>
+                {note ? (
+                    <p className="text-cocoa-foreground/60 truncate text-xs leading-tight">
+                        {note}
+                    </p>
+                ) : null}
+            </div>
         </div>
     );
 }
 
 /**
- * A section of the page, headed the way a notebook heads one: a short label
- * on a ruled line, with the aside in pencil underneath.
+ * A section of the page, headed in the landing page's voice: the hand-written
+ * coral aside above, the line in heading type on a quiet rule, the page
+ * action riding the same line.
  */
 function Section({
     title,
@@ -307,33 +344,42 @@ function Section({
     children: React.ReactNode;
 }) {
     return (
-        <section className="mt-10">
-            <div className="flex items-baseline gap-4">
-                <h2 className="text-lg tracking-wide uppercase">{title}</h2>
-                <hr className="sketch-rule flex-1" />
-                {action}
-            </div>
-            <p className="hand mt-1 mb-4">{note}</p>
+        <section className="mt-12">
+            <SectionHeading kicker={note} title={title} action={action} />
             {children}
         </section>
     );
 }
 
-/** A book as an object on the page: a drawn cover, a title, who it is for. */
-function BookCard({ book, childName }: { book: HomeBook; childName: string }) {
+/** The crayon fields the favourites cycle through — one tile per crayon,
+ *  exactly as the landing page's feature tiles do. */
+const BOOK_TONES = ["bg-coral", "bg-sage", "bg-sky"] as const;
+
+/**
+ * A favourite as a loud crayon tile: the landing page's feature tile, owned
+ * by a real book. White words on the crayon field, the mark sitting behind
+ * them like chalk.
+ */
+function BookCard({
+    book,
+    childName,
+    index,
+}: {
+    book: HomeBook;
+    childName: string;
+    index: number;
+}) {
     return (
         <Link
             href={`/library/${book.childId}/${book.id}` as Route}
-            className="sketch-panel sketch-pinned hover:bg-secondary focus-visible:ring-ring flex h-full flex-col gap-3 p-4 outline-hidden transition-colors focus-visible:ring-2"
+            className={`${BOOK_TONES[index % BOOK_TONES.length]} focus-visible:ring-ring relative flex h-full min-h-36 flex-col justify-end overflow-hidden rounded-[2rem] p-5 text-white outline-hidden transition-transform duration-200 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-offset-2`}
         >
-            <span className="border-ink bg-secondary grid h-24 place-items-center rounded-md border-2">
-                <BookMark className="text-muted-foreground size-9" />
-            </span>
-            <span className="min-w-0">
-                <span className="block truncate font-semibold">
+            <BookMark className="absolute -top-3 -right-3 size-24 rotate-12 text-white/20" />
+            <span className="relative min-w-0">
+                <span className="block truncate text-xl font-bold">
                     {book.title ?? "Untitled"}
                 </span>
-                <span className="hand text-muted-foreground block text-base leading-tight">
+                <span className="block text-sm leading-tight text-white/85">
                     for {childName} · read {book.rereadCount}×
                 </span>
             </span>
@@ -341,13 +387,17 @@ function BookCard({ book, childName }: { book: HomeBook; childName: string }) {
     );
 }
 
-/** The spine stub beside a row, so a list of stories still looks like books. */
+/** The spine stub beside a row, so a list of stories still looks like books.
+ *  Each spine takes a crayon from the box, the way the shelf's covers do. */
+const SPINE_TONES = ["bg-coral", "bg-sun", "bg-sage", "bg-sky"] as const;
+
 function Spine({ title }: { title: string | null }) {
-    const lean = ((title?.length ?? 0) % 3) - 1;
+    const length = title?.length ?? 0;
+    const lean = (length % 3) - 1;
     return (
         <span
             aria-hidden="true"
-            className="border-ink bg-secondary block h-10 w-3 shrink-0 rounded-[2px] border-2"
+            className={`${SPINE_TONES[length % SPINE_TONES.length]} sketch-line block h-10 w-3 shrink-0 rounded-[3px]`}
             style={{ rotate: `${lean * 3}deg` }}
         />
     );
@@ -358,9 +408,9 @@ function Spine({ title }: { title: string | null }) {
  * way back into the work, not a status report.
  */
 const STATUS_BADGE: Record<string, { label: string; tone: string }> = {
-    generating: { label: "Being drawn", tone: "bg-secondary" },
-    ready_for_review: { label: "Ready to look over", tone: "bg-primary/20" },
-    failed: { label: "Stopped", tone: "bg-coral/20" },
+    generating: { label: "Being drawn", tone: "bg-sun-soft" },
+    ready_for_review: { label: "Ready to look over", tone: "bg-sage-soft" },
+    failed: { label: "Stopped", tone: "bg-coral-soft" },
 };
 
 function StatusBadge({ status }: { status: HomeStory["status"] }) {
@@ -368,7 +418,7 @@ function StatusBadge({ status }: { status: HomeStory["status"] }) {
     if (!badge) return null;
     return (
         <span
-            className={`border-ink hand hidden shrink-0 rounded-full border-2 px-2.5 py-0.5 text-base sm:inline-flex ${badge.tone}`}
+            className={`text-ink sketch-line hidden shrink-0 rounded-full px-3 py-0.5 text-sm font-medium sm:inline-flex ${badge.tone}`}
         >
             {badge.label}
         </span>
@@ -378,7 +428,7 @@ function StatusBadge({ status }: { status: HomeStory["status"] }) {
 function RereadBadge({ count }: { count: number }) {
     if (count === 0) return null;
     return (
-        <span className="hand text-muted-foreground hidden shrink-0 items-center gap-1 text-base sm:inline-flex">
+        <span className="text-muted-foreground hidden shrink-0 items-center gap-1 text-sm sm:inline-flex">
             <StarMark className="text-coral size-4" />
             {count}×
         </span>
@@ -388,14 +438,13 @@ function RereadBadge({ count }: { count: number }) {
 function EmptyShelf() {
     return (
         <div className="border-rule flex flex-col items-start gap-4 rounded-lg border-2 border-dashed p-6">
-            <Squiggle className="text-rule h-2 w-40" aria-hidden="true" />
             <p className="text-muted-foreground">
-                Nothing on the shelf yet. The first one takes about four
+                Nothing on the shelf yet. Your first one takes about four
                 minutes.
             </p>
             <Link href="/stories/new" className="sketch-btn h-11 gap-2 px-5">
                 <ShelfMark className="size-5" />
-                Write the first story
+                Make your first story
             </Link>
         </div>
     );
@@ -408,7 +457,7 @@ function AddSomeone() {
             className="border-rule text-muted-foreground hover:text-foreground hover:border-ink focus-visible:ring-ring flex h-full min-h-[5.75rem] items-center justify-center gap-2 rounded-lg border-2 border-dashed outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--background)]"
         >
             <PlusMark className="size-5" />
-            <span className="font-semibold text-base">Add someone</span>
+            <span className="font-semibold text-base">Add a kid</span>
         </Link>
     );
 }
@@ -423,10 +472,10 @@ function FirstProfileInvitation() {
                 className="ink-rough h-auto w-full max-w-xs"
             />
             <div className="max-w-md">
-                <h2 className="text-2xl">Start with one child</h2>
+                <h2 className="text-2xl">Start with your kid</h2>
                 <p className="text-muted-foreground mt-1">
-                    Their name, their people, what they are working through
-                    right now. That is all Bramble needs to write the first one.
+                    Their name, their people, what they are into right now.
+                    That is all you need to start making stories for them.
                 </p>
             </div>
             <Link
@@ -434,7 +483,7 @@ function FirstProfileInvitation() {
                 className="sketch-btn sketch-btn-solid h-13 gap-2 px-6 text-base"
             >
                 <PlusMark className="size-5" />
-                Make the first profile
+                Add your first kid
             </Link>
         </div>
     );
