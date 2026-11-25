@@ -29,7 +29,7 @@
  * Fonts — five faces, five jobs, all loaded via next/font in the app:
  *   --font-display  Fredoka    hero titles, wordmark, badges, big numbers
  *   --font-heading  Nunito     h2–h4 and every button
- *   --font-sans     Open Sans  parent-facing body text
+ *   --font-sans     DM Sans    parent-facing body text
  *   --font-story    Andika     the story's own text (reader pages) — the
  *                              letterforms children are taught to write
  *   --font-hand     Caveat     the pencil note in the margin
@@ -134,7 +134,7 @@
 
 @theme inline {
     --font-sans:
-        var(--font-opensans, "Open Sans"), ui-sans-serif, system-ui, sans-serif;
+        var(--font-dmsans, "DM Sans"), ui-sans-serif, system-ui, sans-serif;
     --font-display:
         var(--font-fredoka, Fredoka), var(--font-nunito, Nunito), ui-rounded,
         ui-sans-serif, system-ui, sans-serif;

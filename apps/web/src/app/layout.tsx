@@ -1,6 +1,6 @@
 import { InkDefs } from "@bramble/ui/components/sketch/ink-defs";
 import type { Metadata } from "next";
-import { Andika, Caveat, Fredoka, Nunito, Open_Sans } from "next/font/google";
+import { Andika, Caveat, DM_Sans, Fredoka, Nunito } from "next/font/google";
 
 import "../index.css";
 import Providers from "@/components/providers";
@@ -9,7 +9,7 @@ import Providers from "@/components/providers";
  * Five faces, five jobs — see the header of globals.css.
  *   Fredoka    hero titles, the wordmark, badges: personality in small doses
  *   Nunito     every other heading and every button: soft, rounded, polished
- *   Open Sans  everything a parent actually has to read
+ *   DM Sans    everything a parent actually has to read
  *   Andika     the story's own text: letterforms kids are taught to write
  *   Caveat     the pencil in the margin: captions, asides, counts
  */
@@ -25,8 +25,8 @@ const nunito = Nunito({
     display: "swap",
 });
 
-const openSans = Open_Sans({
-    variable: "--font-opensans",
+const dmSans = DM_Sans({
+    variable: "--font-dmsans",
     subsets: ["latin"],
     display: "swap",
 });
@@ -57,7 +57,7 @@ export default function RootLayout({
     return (
         <html lang="en">
             <body
-                className={`${fredoka.variable} ${nunito.variable} ${openSans.variable} ${andika.variable} ${caveat.variable} antialiased`}
+                className={`${fredoka.variable} ${nunito.variable} ${dmSans.variable} ${andika.variable} ${caveat.variable} antialiased`}
             >
                 {/* The pen's filters. Painted once, used by every drawing. */}
                 <InkDefs />
