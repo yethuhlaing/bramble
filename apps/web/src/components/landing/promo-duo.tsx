@@ -10,7 +10,7 @@ import { PlaceholderPhoto } from "./placeholder-photo";
 
 export function PromoDuo() {
     return (
-        <section className="mx-auto grid w-full max-w-6xl gap-5 px-5 py-14 md:grid-cols-[1.6fr_1fr] md:px-8">
+        <section className="mx-auto grid w-full max-w-6xl gap-5 px-5 py-16 md:grid-cols-[1.6fr_1fr] md:px-8 md:py-20">
             <article className="bg-sun text-ink grid items-center gap-6 rounded-[2rem] p-8 sm:grid-cols-[1.2fr_1fr] md:p-10">
                 <div>
                     <h3 className="text-3xl leading-tight text-balance">

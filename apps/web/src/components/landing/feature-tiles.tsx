@@ -8,10 +8,13 @@ import Link from "next/link";
 import { KidPhoto } from "./kid-photo";
 
 /**
- * "Smart and clever kids" spread: a left-weighted heading, a line of copy
- * with the enrol door, and three loud photo tiles — one per crayon. Each
- * tile is the photo's background: the cutout stands straight on the colour,
- * over a chalk doodle, and runs off the bottom edge of the card.
+ * "Smart little heroes" spread: a left-weighted heading, a line of copy
+ * with the enrol door, and three loud photo tiles — one per crayon.
+ *
+ * Each tile *is* the photo's background: the cutout stands straight on the
+ * colour, over a chalk doodle, and is bled out to the tile's own edges so
+ * the child is as big as the card allows and is clipped by the bottom
+ * edge rather than floating inside a margin.
  */
 
 const TILES = [
@@ -43,7 +46,7 @@ const TILES = [
 
 export function FeatureTiles() {
     return (
-        <section className="mx-auto w-full max-w-6xl px-5 py-20 md:px-8">
+        <section className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-20">
             <div className="grid items-end gap-6 md:grid-cols-[1.2fr_1fr]">
                 <h2 className="text-4xl leading-tight text-balance md:text-5xl">
                     Smart little heroes, ready to{" "}
@@ -61,21 +64,26 @@ export function FeatureTiles() {
             </div>
 
             <div className="mt-10 grid gap-5 sm:grid-cols-3">
-                {TILES.map((tile) => (
+                {TILES.map(({ title, note, src, alt, bg, doodle: Doodle }) => (
                     <article
-                        key={tile.title}
-                        className={`${tile.bg} relative flex flex-col overflow-hidden rounded-[2rem] p-6 text-white`}
+                        key={title}
+                        className={`${bg} relative flex flex-col overflow-hidden rounded-[2rem] px-6 pt-6 text-white`}
                     >
-                        <h3 className="text-2xl leading-snug">{tile.title}</h3>
-                        <p className="mt-1 text-sm text-white/80">
-                            {tile.note}
+                        <h3 className="relative z-10 text-2xl leading-snug text-balance">
+                            {title}
+                        </h3>
+                        <p className="relative z-10 mt-1 text-sm text-white/80">
+                            {note}
                         </p>
-                        <KidPhoto
-                            src={tile.src}
-                            alt={tile.alt}
-                            className="mt-5 -mb-6 aspect-[3/4]"
-                            sizes="(max-width: 640px) 80vw, 340px"
-                        />
+                        <div className="relative mt-6 -mr-6 -mb-px -ml-6">
+                            <Doodle className="absolute top-[10%] left-1/2 h-1/3 w-1/3 -translate-x-1/2 text-white/25" />
+                            <KidPhoto
+                                src={src}
+                                alt={alt}
+                                className="aspect-[4/5]"
+                                sizes="(max-width: 640px) 90vw, 340px"
+                            />
+                        </div>
                     </article>
                 ))}
             </div>

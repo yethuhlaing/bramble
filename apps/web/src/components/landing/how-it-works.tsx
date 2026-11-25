@@ -50,7 +50,7 @@ export function HowItWorks() {
     return (
         <section
             id="how"
-            className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 py-6 md:px-8"
+            className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 py-16 md:px-8 md:py-20"
         >
             <div className="mx-auto max-w-2xl text-center">
                 <p className="hand text-coral text-xl">
@@ -68,9 +68,9 @@ export function HowItWorks() {
                         <KidPhoto
                             src={s.src}
                             alt={s.alt}
-                            className="mx-auto aspect-[3/4] w-full max-w-[200px]"
-                            field={`${s.field} inset-x-[6%] bottom-0 top-[34%] rounded-[46%_54%_44%_56%/52%_48%_52%_48%]`}
-                            sizes="(max-width: 640px) 60vw, 200px"
+                            className="mx-auto aspect-[2/3] w-full max-w-[250px]"
+                            field={`${s.field} inset-x-[14%] bottom-[2%] top-[46%] rounded-[46%_54%_44%_56%/52%_48%_52%_48%]`}
+                            sizes="(max-width: 640px) 70vw, 250px"
                         />
                         <p className={`hand mt-4 ${s.accent}`}>{s.step}</p>
                         <h3 className="mt-1 text-xl">{s.title}</h3>

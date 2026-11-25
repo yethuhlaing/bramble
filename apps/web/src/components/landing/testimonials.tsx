@@ -41,7 +41,7 @@ function Stars() {
 
 export function Testimonials() {
     return (
-        <section className="mx-auto w-full max-w-6xl px-5 py-14 md:px-8">
+        <section className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-20">
             <div className="mx-auto max-w-2xl text-center">
                 <p className="hand text-coral text-xl">From the grown-ups</p>
                 <h2 className="mt-2 text-4xl text-balance md:text-5xl">

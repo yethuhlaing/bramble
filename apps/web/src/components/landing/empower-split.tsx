@@ -15,7 +15,7 @@ import { PlaceholderPhoto } from "./placeholder-photo";
 
 export function EmpowerSplit() {
     return (
-        <section className="mx-auto w-full max-w-6xl px-5 py-14 md:px-8">
+        <section className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-20">
             <div className="grid items-center gap-10 md:grid-cols-[1.1fr_1fr]">
                 <div>
                     <span className="hand bg-sun-soft inline-block rounded-full px-4 py-1 text-base">

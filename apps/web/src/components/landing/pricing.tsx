@@ -40,7 +40,7 @@ export function Pricing() {
     return (
         <section
             id="pricing"
-            className="mx-auto w-full max-w-5xl scroll-mt-24 px-5 py-14 md:px-8"
+            className="mx-auto w-full max-w-5xl scroll-mt-24 px-5 py-16 md:px-8 md:py-20"
         >
             <div className="mx-auto max-w-2xl text-center">
                 <p className="hand text-coral text-xl">Simple on purpose</p>
