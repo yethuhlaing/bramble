@@ -1,24 +1,39 @@
 import { InkDefs } from "@bramble/ui/components/sketch/ink-defs";
 import type { Metadata } from "next";
-import { Caveat, Fraunces, Inter } from "next/font/google";
+import { Andika, Caveat, Fredoka, Nunito, Open_Sans } from "next/font/google";
 
 import "../index.css";
 import Providers from "@/components/providers";
 
 /*
- * Three faces, three jobs — see the header of globals.css.
- *   Fraunces  the storybook serif: wordmark and every heading
- *   Inter     everything a parent actually has to read
- *   Caveat    the pencil in the margin: captions, asides, counts
+ * Five faces, five jobs — see the header of globals.css.
+ *   Fredoka    hero titles, the wordmark, badges: personality in small doses
+ *   Nunito     every other heading and every button: soft, rounded, polished
+ *   Open Sans  everything a parent actually has to read
+ *   Andika     the story's own text: letterforms kids are taught to write
+ *   Caveat     the pencil in the margin: captions, asides, counts
  */
-const fraunces = Fraunces({
-    variable: "--font-fraunces",
+const fredoka = Fredoka({
+    variable: "--font-fredoka",
     subsets: ["latin"],
     display: "swap",
 });
 
-const inter = Inter({
-    variable: "--font-inter",
+const nunito = Nunito({
+    variable: "--font-nunito",
+    subsets: ["latin"],
+    display: "swap",
+});
+
+const openSans = Open_Sans({
+    variable: "--font-opensans",
+    subsets: ["latin"],
+    display: "swap",
+});
+
+const andika = Andika({
+    variable: "--font-andika",
+    weight: ["400", "700"],
     subsets: ["latin"],
     display: "swap",
 });
@@ -45,7 +60,7 @@ export default function RootLayout({
            to differ by exactly that attribute. */
         <html lang="en" suppressHydrationWarning>
             <body
-                className={`${fraunces.variable} ${inter.variable} ${caveat.variable} antialiased`}
+                className={`${fredoka.variable} ${nunito.variable} ${openSans.variable} ${andika.variable} ${caveat.variable} antialiased`}
             >
                 {/* The pen's filters. Painted once, used by every drawing. */}
                 <InkDefs />

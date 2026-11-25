@@ -26,9 +26,13 @@
  *   --sun     brand yellow                        --sun-soft   its wash
  *   --cocoa   the dark band (stats bars, footers) --cocoa-foreground
  *
- * Fonts: apps load Fraunces (display serif), Inter (body) and Caveat
- * (--font-hand, marginalia) via next/font, and set --font-fraunces /
- * --font-inter / --font-caveat on <body>.
+ * Fonts — five faces, five jobs, all loaded via next/font in the app:
+ *   --font-display  Fredoka    hero titles, wordmark, badges, big numbers
+ *   --font-heading  Nunito     h2–h4 and every button
+ *   --font-sans     Open Sans  parent-facing body text
+ *   --font-story    Andika     the story's own text (reader pages) — the
+ *                              letterforms children are taught to write
+ *   --font-hand     Caveat     the pencil note in the margin
  */
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -187,13 +191,19 @@
 }
 
 @theme inline {
-    --font-sans: var(--font-inter, Inter), ui-sans-serif, system-ui, sans-serif;
+    --font-sans:
+        var(--font-opensans, "Open Sans"), ui-sans-serif, system-ui, sans-serif;
     --font-display:
-        var(--font-fraunces, Fraunces), Georgia, "Times New Roman", serif;
+        var(--font-fredoka, Fredoka), var(--font-nunito, Nunito), ui-rounded,
+        ui-sans-serif, system-ui, sans-serif;
+    --font-heading:
+        var(--font-nunito, Nunito), ui-rounded, ui-sans-serif, system-ui,
+        sans-serif;
+    --font-story:
+        var(--font-andika, Andika), Verdana, ui-sans-serif, system-ui,
+        sans-serif;
     --font-hand: var(--font-caveat, Caveat), "Segoe Script", cursive;
-    --font-serif:
-        var(--font-fraunces, Fraunces), "Iowan Old Style", Palatino, Georgia,
-        serif;
+    --font-serif: "Iowan Old Style", Palatino, Georgia, serif;
     --color-cream: var(--cream);
     --color-paper: var(--paper);
     --color-ink: var(--ink);
@@ -266,11 +276,17 @@
     html {
         @apply font-sans;
     }
-    h1,
+    /* Fredoka carries the hero; Nunito carries every working heading. */
+    h1 {
+        @apply font-display font-semibold tracking-tight;
+    }
     h2,
     h3,
     h4 {
-        @apply font-display font-semibold tracking-tight;
+        @apply font-heading font-bold tracking-tight;
+    }
+    button {
+        @apply font-heading;
     }
 }
 
@@ -307,7 +323,7 @@
     /* -------------------------------------------------------- the buttons */
 
     .sketch-btn {
-        @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold;
+        @apply font-heading inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold;
         border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent);
         transition:
             translate var(--motion-duration-fast) var(--motion-ease-bounce),

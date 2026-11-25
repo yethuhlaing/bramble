@@ -1,29 +1,42 @@
+import {
+    BookMark,
+    SparkMark,
+    StarMark,
+} from "@bramble/ui/components/sketch/doodles";
 import Link from "next/link";
 
-import { PlaceholderPhoto } from "./placeholder-photo";
+import { KidPhoto } from "./kid-photo";
 
 /**
  * "Smart and clever kids" spread: a left-weighted heading, a line of copy
- * with the enrol door, and three loud photo tiles — one per crayon.
+ * with the enrol door, and three loud photo tiles — one per crayon. Each
+ * tile is the photo's background: the cutout stands straight on the colour,
+ * over a chalk doodle, and runs off the bottom edge of the card.
  */
 
 const TILES = [
     {
         title: "Stories about their week",
         note: "Placeholder: the dentist, the new baby, the dark.",
-        photo: "Girl holding books on her head, laughing",
+        src: "/kids/kid-7.png",
+        doodle: StarMark,
+        alt: "A girl in a pink beanie carries a stack of books",
         bg: "bg-coral",
     },
     {
         title: "Illustrated, never photographed",
         note: "Placeholder: a described likeness, drawn each time.",
-        photo: "Boy holding a skateboard, mid-pose",
+        src: "/kids/kid-3.png",
+        doodle: SparkMark,
+        alt: "A child lifts a globe above their head",
         bg: "bg-sage",
     },
     {
         title: "A PDF you can print tonight",
         note: "Placeholder: download, print, read at bedtime.",
-        photo: "Kid with backpack, walking tall",
+        src: "/kids/kid-4.png",
+        doodle: BookMark,
+        alt: "A boy holds a football up high",
         bg: "bg-sky",
     },
 ] as const;
@@ -51,16 +64,17 @@ export function FeatureTiles() {
                 {TILES.map((tile) => (
                     <article
                         key={tile.title}
-                        className={`${tile.bg} flex flex-col overflow-hidden rounded-[2rem] p-6 text-white`}
+                        className={`${tile.bg} relative flex flex-col overflow-hidden rounded-[2rem] p-6 text-white`}
                     >
                         <h3 className="text-2xl leading-snug">{tile.title}</h3>
                         <p className="mt-1 text-sm text-white/80">
                             {tile.note}
                         </p>
-                        <PlaceholderPhoto
-                            tone="cream"
-                            label={tile.photo}
-                            className="mt-5 aspect-[4/4.4] rounded-[1.5rem]"
+                        <KidPhoto
+                            src={tile.src}
+                            alt={tile.alt}
+                            className="mt-5 -mb-6 aspect-[3/4]"
+                            sizes="(max-width: 640px) 80vw, 340px"
                         />
                     </article>
                 ))}

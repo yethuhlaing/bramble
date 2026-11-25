@@ -261,7 +261,7 @@ function PageLeaf({
                 </div>
                 {/* pb-20 keeps the words clear of the dot row below. */}
                 <div className="relative flex flex-1 flex-col justify-center gap-5 bg-paper px-6 pt-8 pb-20 sm:px-10 lg:px-14">
-                    <p className="font-display text-xl leading-relaxed text-balance sm:text-2xl lg:text-3xl">
+                    <p className="font-story text-xl leading-relaxed text-balance sm:text-2xl lg:text-3xl">
                         {page.text}
                     </p>
                     {action ? <div>{action}</div> : null}

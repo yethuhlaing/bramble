@@ -1,5 +1,4 @@
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 
 import { SiteFooter } from "@/components/chrome/site-footer";
 import { CtaBanner } from "@/components/landing/cta-banner";
@@ -36,13 +35,12 @@ import { auth } from "../services";
 export default async function LandingPage() {
     const session = await auth.api.getSession({ headers: await headers() });
 
-    if (session?.user) {
-        redirect("/home");
-    }
-
+    // A signed-in parent is not bounced to /home. The page is reachable at
+    // its own URL whoever asks for it; the session only changes the door in
+    // the top line, from "Get started" to the way back into their own Home.
     return (
         <div className="bg-background flex min-h-svh flex-col">
-            <LandingNav />
+            <LandingNav signedIn={Boolean(session?.user)} />
 
             <main className="flex-1">
                 <Hero />

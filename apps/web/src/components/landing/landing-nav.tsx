@@ -6,6 +6,10 @@ import { ThemeToggle } from "@/components/theme-toggle";
 /**
  * The public site's top line: wordmark left, anchors centre, door right.
  * Sticky, so "Get started" never scrolls away from a convinced parent.
+ *
+ * A parent who is already signed in gets a different door: offering them
+ * "Get started" on a product they have bought is the one thing this line
+ * must not do.
  */
 const LINKS = [
     { href: "#how", label: "How it works" },
@@ -13,7 +17,7 @@ const LINKS = [
     { href: "#faq", label: "FAQ" },
 ] as const;
 
-export function LandingNav() {
+export function LandingNav({ signedIn = false }: { signedIn?: boolean }) {
     return (
         <header className="bg-background/85 sticky top-0 z-40 backdrop-blur-md">
             <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-5 py-4 md:px-8">
@@ -35,18 +39,29 @@ export function LandingNav() {
 
                 <div className="ml-auto flex items-center gap-2 md:ml-0">
                     <ThemeToggle />
-                    <Link
-                        href="/login"
-                        className="hover:text-coral hidden px-2 text-sm font-semibold transition-colors sm:block"
-                    >
-                        Sign in
-                    </Link>
-                    <Link
-                        href="/register"
-                        className="sketch-btn sketch-btn-solid"
-                    >
-                        Get started
-                    </Link>
+                    {signedIn ? (
+                        <Link
+                            href="/home"
+                            className="sketch-btn sketch-btn-solid"
+                        >
+                            Your Home
+                        </Link>
+                    ) : (
+                        <>
+                            <Link
+                                href="/login"
+                                className="hover:text-coral hidden px-2 text-sm font-semibold transition-colors sm:block"
+                            >
+                                Sign in
+                            </Link>
+                            <Link
+                                href="/register"
+                                className="sketch-btn sketch-btn-solid"
+                            >
+                                Get started
+                            </Link>
+                        </>
+                    )}
                 </div>
             </div>
             <hr className="sketch-rule" />
