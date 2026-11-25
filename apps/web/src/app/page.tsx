@@ -3,10 +3,12 @@ import { redirect } from "next/navigation";
 
 import { SiteFooter } from "@/components/chrome/site-footer";
 import { CtaBanner } from "@/components/landing/cta-banner";
+import { EmpowerSplit } from "@/components/landing/empower-split";
 import { Faq } from "@/components/landing/faq";
 import { FeatureTiles } from "@/components/landing/feature-tiles";
 import { Hero } from "@/components/landing/hero";
 import { HowItWorks } from "@/components/landing/how-it-works";
+import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { Pricing } from "@/components/landing/pricing";
 import { PromoDuo } from "@/components/landing/promo-duo";
@@ -22,7 +24,8 @@ import { auth } from "../services";
  *
  * It reads top to bottom as a pitch: the promise (hero), the proof
  * (stats), what you get (feature tiles), how it works (four steps), two
- * loud reasons to care (promo duo), where it is going (video teaser),
+ * loud reasons to care (promo duo), the trust moment (empower split),
+ * where it is going (video teaser),
  * who already trusts it (testimonials), what it costs (pricing), the
  * careful parent's questions (faq), and one last door (cta banner).
  *
@@ -47,6 +50,7 @@ export default async function LandingPage() {
                 <FeatureTiles />
                 <HowItWorks />
                 <PromoDuo />
+                <EmpowerSplit />
                 <VideoTeaser />
                 <Testimonials />
                 <Pricing />
@@ -54,6 +58,7 @@ export default async function LandingPage() {
                 <CtaBanner />
             </main>
 
+            <LandingFooter />
             <SiteFooter />
         </div>
     );
