@@ -32,8 +32,6 @@ export type StoryPreviewProps = {
     dedication: string | null;
     coverUrl: string | null;
     pages: ReaderPage[];
-    /** True for the fixture Story: nothing to call, so nothing to offer. */
-    isFixture: boolean;
 };
 
 export default function StoryPreview({
@@ -43,7 +41,6 @@ export default function StoryPreview({
     dedication,
     coverUrl,
     pages,
-    isFixture,
 }: StoryPreviewProps) {
     const router = useRouter();
     const trpc = useTRPC();
@@ -89,47 +86,42 @@ export default function StoryPreview({
             coverUrl={coverUrl}
             dedication={dedication}
             pages={pages}
-            pageAction={
-                isFixture
-                    ? undefined
-                    : (page) => (
-                          <PageTools
-                              page={page}
-                              busy={
-                                  saveText.isPending ||
-                                  rewrite.isPending ||
-                                  redraw.isPending
-                              }
-                              onSave={(text) =>
-                                  saveText.mutate({
-                                      childId,
-                                      storyId,
-                                      pageNumber: page.pageNumber,
-                                      text,
-                                  })
-                              }
-                              onRewrite={() =>
-                                  rewrite.mutate({
-                                      childId,
-                                      storyId,
-                                      pageNumber: page.pageNumber,
-                                  })
-                              }
-                              onRedraw={() =>
-                                  redraw.mutate({
-                                      childId,
-                                      storyId,
-                                      pageNumber: page.pageNumber,
-                                  })
-                              }
-                          />
-                      )
-            }
+            pageAction={(page) => (
+                <PageTools
+                    page={page}
+                    busy={
+                        saveText.isPending ||
+                        rewrite.isPending ||
+                        redraw.isPending
+                    }
+                    onSave={(text) =>
+                        saveText.mutate({
+                            childId,
+                            storyId,
+                            pageNumber: page.pageNumber,
+                            text,
+                        })
+                    }
+                    onRewrite={() =>
+                        rewrite.mutate({
+                            childId,
+                            storyId,
+                            pageNumber: page.pageNumber,
+                        })
+                    }
+                    onRedraw={() =>
+                        redraw.mutate({
+                            childId,
+                            storyId,
+                            pageNumber: page.pageNumber,
+                        })
+                    }
+                />
+            )}
             closing={
                 <FinaliseMoment
                     title={title}
                     busy={finalise.isPending}
-                    disabled={isFixture}
                     onFinalise={() => finalise.mutate({ childId, storyId })}
                 />
             }
@@ -246,12 +238,10 @@ function PageTools({
 function FinaliseMoment({
     title,
     busy,
-    disabled,
     onFinalise,
 }: {
     title: string | null;
     busy: boolean;
-    disabled: boolean;
     onFinalise: () => void;
 }) {
     return (
@@ -269,7 +259,7 @@ function FinaliseMoment({
             <button
                 type="button"
                 onClick={onFinalise}
-                disabled={busy || disabled}
+                disabled={busy}
                 className="sketch-btn sketch-btn-solid px-8 py-4 text-base outline-hidden disabled:pointer-events-none disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
             >
                 {busy ? "Binding it…" : "Finalise this Book"}

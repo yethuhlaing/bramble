@@ -18,7 +18,7 @@ import {
     SectionHeading,
     SquiggleWord,
 } from "@/components/chrome/page";
-import type { HomeBook, HomeChild, HomeData, HomeStory } from "@/fixtures/home";
+import type { HomeBook, HomeChild, HomeData, HomeStory } from "@/types/home";
 
 /**
  * Tonight — the first screen of the workbench.
@@ -35,12 +35,7 @@ import type { HomeBook, HomeChild, HomeData, HomeStory } from "@/fixtures/home";
  * rules, pencil in the margins — but it is laid out as a dashboard, because
  * that is what it is.
  */
-export default function Dashboard({
-    children,
-    books,
-    unfinished,
-    isFixture,
-}: HomeData) {
+export default function Dashboard({ children, books, unfinished }: HomeData) {
     const hasChildren = children.length > 0;
 
     if (!hasChildren) {
@@ -81,11 +76,7 @@ export default function Dashboard({
                         What will you <SquiggleWord>make today</SquiggleWord>?
                     </>
                 }
-                note={
-                    isFixture
-                        ? "Showing example kids."
-                        : `${countLabel(children.length)}, ${bookCountLabel(books.length).toLowerCase()}.`
-                }
+                note={`${countLabel(children.length)}, ${bookCountLabel(books.length).toLowerCase()}.`}
                 actions={
                     <Link
                         href="/stories/new"

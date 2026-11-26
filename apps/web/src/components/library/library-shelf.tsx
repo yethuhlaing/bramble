@@ -7,11 +7,7 @@ import {
     CharacterCard,
     HOTSPOT,
 } from "@/components/character-card";
-import {
-    PageHeading,
-    PageShell,
-    SquiggleWord,
-} from "@/components/chrome/page";
+import { PageHeading, PageShell, SquiggleWord } from "@/components/chrome/page";
 import type { Shelf, ShelfBook } from "@/server/library";
 
 /**
@@ -32,7 +28,7 @@ import type { Shelf, ShelfBook } from "@/server/library";
 const COVER_TONES = ["bg-coral-soft", "bg-sage-soft", "bg-sky-soft"] as const;
 
 export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
-    const { child, children, books, bookCounts, isFixture } = shelf;
+    const { child, children, books, bookCounts } = shelf;
 
     return (
         <PageShell>
@@ -53,7 +49,7 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
                 note={
                     books.length === 0
                         ? "Nothing on this shelf yet."
-                        : `${bookCountLabel(books.length)}, oldest first.${isFixture ? " (Showing an example shelf.)" : ""}`
+                        : `${bookCountLabel(books.length)}, oldest first.`
                 }
             />
 

@@ -6,13 +6,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { SquiggleWord } from "@/components/chrome/page";
-import type { HomeChild } from "@/fixtures/home";
-import {
-    fixtureBlueprint,
-    type BlueprintView,
-    type ScenarioDetail,
-    type StoryMappingInput,
-} from "@/fixtures/stories";
+import type { HomeChild } from "@/types/home";
+import type {
+    BlueprintView,
+    ScenarioDetail,
+    StoryMappingInput,
+} from "@/types/stories";
 import { useTRPC } from "@/utils/trpc";
 
 import { BackLink, NOTE_LINK, PRIMARY, QUIET, SHELL } from "./furniture";
@@ -40,7 +39,6 @@ export function BlueprintStep({
     detail,
     answers,
     mapping,
-    isFixture,
     working,
     onBack,
     onChangeScenario,
@@ -52,7 +50,6 @@ export function BlueprintStep({
     detail: ScenarioDetail;
     answers: Record<string, string | boolean>;
     mapping: StoryMappingInput | null;
-    isFixture: boolean;
     working: boolean;
     onBack: () => void;
     onChangeScenario: () => void;
@@ -62,20 +59,16 @@ export function BlueprintStep({
     const trpc = useTRPC();
     const queryClient = useQueryClient();
 
-    const queryOptions = trpc.story.blueprint.queryOptions(
-        {
+    const query = useQuery(
+        trpc.story.blueprint.queryOptions({
             childId,
             scenarioId: detail.id,
             kind: "short",
             intakeAnswers: answers,
             mapping: mapping ?? undefined,
-        },
-        { enabled: !isFixture },
+        }),
     );
-    const query = useQuery(queryOptions);
-    const view: BlueprintView | null = isFixture
-        ? fixtureBlueprint(detail, child, answers, mapping)
-        : (query.data ?? null);
+    const view: BlueprintView | null = query.data ?? null;
 
     /**
      * A new family word is a new Profile Version (ADR 0002, 0007), and the
@@ -236,7 +229,7 @@ export function BlueprintStep({
                     <LexiconEditor
                         childName={child.name}
                         lexicon={blueprint.lexicon}
-                        busy={saveLexicon.isPending || isFixture}
+                        busy={saveLexicon.isPending}
                         onSave={(lexicon) =>
                             saveLexicon.mutate({ childId, lexicon })
                         }
@@ -248,7 +241,7 @@ export function BlueprintStep({
                 <button
                     type="button"
                     onClick={onMake}
-                    disabled={working || isFixture}
+                    disabled={working}
                     className={PRIMARY}
                 >
                     {working ? "Off to the drawing desk…" : "Make the story"}

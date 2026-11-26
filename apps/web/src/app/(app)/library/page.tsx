@@ -14,7 +14,7 @@ export const metadata = {
  * switch between shelves.
  */
 export default async function LibraryPage() {
-    const { children, isFixture } = await loadChildren();
+    const children = await loadChildren();
 
     const first = children[0];
     if (first) {
@@ -30,7 +30,6 @@ export default async function LibraryPage() {
                 child: null,
                 books: [],
                 bookCounts: {},
-                isFixture,
             }}
         />
     );

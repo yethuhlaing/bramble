@@ -5,7 +5,7 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 
-import type { HomeChild } from "@/fixtures/home";
+import type { HomeChild } from "@/types/home";
 
 /**
  * The character card — one Child, drawn, as a link.

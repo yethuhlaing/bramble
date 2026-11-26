@@ -17,14 +17,13 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { SquiggleWord } from "@/components/chrome/page";
-import type { HomeChild } from "@/fixtures/home";
-import {
-    fixtureScenarioDetail,
-    type ComposeMapped,
-    type GalleryScenario,
-    type ScenarioDetail,
-    type StoryMappingInput,
-} from "@/fixtures/stories";
+import type { HomeChild } from "@/types/home";
+import type {
+    ComposeMapped,
+    GalleryScenario,
+    ScenarioDetail,
+    StoryMappingInput,
+} from "@/types/stories";
 import { useTRPC } from "@/utils/trpc";
 
 import { BlueprintStep } from "./blueprint-step";
@@ -53,8 +52,6 @@ import { BackLink, NOTE_LINK, PRIMARY, SHELL, TILE } from "./furniture";
 export type StoryFlowProps = {
     children: HomeChild[];
     scenarios: GalleryScenario[];
-    /** True when the Scenarios above are made up, so the screen can say so. */
-    isFixture: boolean;
     /** What the Home's Composer carried over, if anything. */
     initialSituation?: string;
 };
@@ -71,7 +68,6 @@ type Stage =
 export default function StoryFlow({
     children,
     scenarios,
-    isFixture,
     initialSituation = "",
 }: StoryFlowProps) {
     const router = useRouter();
@@ -98,7 +94,7 @@ export default function StoryFlow({
     const scenarioQuery = useQuery(
         trpc.scenario.get.queryOptions(
             { slug: slug ?? "" },
-            { enabled: !isFixture && slug !== null && composed === null },
+            { enabled: slug !== null && composed === null },
         ),
     );
 
@@ -108,17 +104,13 @@ export default function StoryFlow({
               intakeQuestions: (composed.intakeQuestions ??
                   []) as ScenarioDetail["intakeQuestions"],
           }
-        : isFixture
-          ? slug
-              ? fixtureScenarioDetail(slug)
-              : null
-          : scenarioQuery.data
-            ? {
-                  ...scenarioQuery.data,
-                  intakeQuestions: (scenarioQuery.data.intakeQuestions ??
-                      []) as ScenarioDetail["intakeQuestions"],
-              }
-            : null;
+        : scenarioQuery.data
+          ? {
+                ...scenarioQuery.data,
+                intakeQuestions: (scenarioQuery.data.intakeQuestions ??
+                    []) as ScenarioDetail["intakeQuestions"],
+            }
+          : null;
 
     const complain = (error: { message: string }) => toast.error(error.message);
 
@@ -198,7 +190,7 @@ export default function StoryFlow({
         setMapping(null);
         resetAnswers({}, []);
         setStage({ kind: "intake" });
-        if (childId && !isFixture && situation.trim().length >= 3) {
+        if (childId && situation.trim().length >= 3) {
             const { prefill: found } = await prefill.mutateAsync({
                 childId,
                 scenarioId: item.id,
@@ -283,7 +275,6 @@ export default function StoryFlow({
                 ageBand={child.ageBand}
                 situation={situation}
                 scenarios={scenarios}
-                isFixture={isFixture}
                 working={compose.isPending}
                 note={stage.note}
                 onBack={
@@ -357,7 +348,6 @@ export default function StoryFlow({
                 detail={detail}
                 answers={answers}
                 mapping={mapping}
-                isFixture={isFixture}
                 working={working}
                 onBack={() => {
                     if (order.length === 0) {

@@ -1,7 +1,7 @@
 import StoryFlow from "@/components/stories/story-flow";
-import { FIXTURE_CHILDREN, type HomeChild } from "@/fixtures/home";
-import { FIXTURE_SCENARIOS, type GalleryScenario } from "@/fixtures/stories";
 import { createCaller, requireSession } from "@/server/session";
+import type { HomeChild } from "@/types/home";
+import type { GalleryScenario } from "@/types/stories";
 
 export const metadata = {
     title: "Make a new story",
@@ -10,34 +10,20 @@ export const metadata = {
 type FlowData = {
     children: HomeChild[];
     scenarios: GalleryScenario[];
-    isFixture: boolean;
 };
 
 /**
- * Reads the real catalogue (`child.list`, `scenario.list`). Falls back to
- * fixtures only when the read fails or the catalogue is genuinely empty — a
- * shelf with no Scenarios on it is nothing to choose from, and there is no
- * second thing this screen could be. `?demo=1` forces the fixtures.
+ * Reads the real catalogue (`child.list`, `scenario.list`). An empty shelf
+ * is a real state — the Composer says so — and a failed read is a failure.
  */
 async function loadFlow(): Promise<FlowData> {
     const session = await requireSession();
-    try {
-        const caller = await createCaller(session);
-        const [children, scenarios] = await Promise.all([
-            caller.child.list(),
-            caller.scenario.list({}),
-        ]);
-        if (scenarios.length === 0) {
-            return { children, scenarios: FIXTURE_SCENARIOS, isFixture: true };
-        }
-        return { children, scenarios, isFixture: false };
-    } catch {
-        return {
-            children: FIXTURE_CHILDREN,
-            scenarios: FIXTURE_SCENARIOS,
-            isFixture: true,
-        };
-    }
+    const caller = await createCaller(session);
+    const [children, scenarios] = await Promise.all([
+        caller.child.list(),
+        caller.scenario.list({}),
+    ]);
+    return { children, scenarios };
 }
 
 /**
@@ -48,17 +34,10 @@ async function loadFlow(): Promise<FlowData> {
 export default async function NewStoryPage({
     searchParams,
 }: {
-    searchParams: Promise<{ demo?: string; situation?: string }>;
+    searchParams: Promise<{ situation?: string }>;
 }) {
-    const { demo, situation } = await searchParams;
-    const data =
-        demo === "1"
-            ? {
-                  children: FIXTURE_CHILDREN,
-                  scenarios: FIXTURE_SCENARIOS,
-                  isFixture: true,
-              }
-            : await loadFlow();
+    const { situation } = await searchParams;
+    const data = await loadFlow();
 
     return <StoryFlow {...data} initialSituation={situation ?? ""} />;
 }

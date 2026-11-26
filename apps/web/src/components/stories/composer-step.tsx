@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { SquiggleWord } from "@/components/chrome/page";
-import type { ComposeMapped, GalleryScenario } from "@/fixtures/stories";
+import type { ComposeMapped, GalleryScenario } from "@/types/stories";
 
 import { BackLink, PRIMARY, SHELL, TILE } from "./furniture";
 
@@ -26,7 +26,6 @@ export function ComposerStep({
     ageBand,
     situation,
     scenarios,
-    isFixture,
     working,
     note,
     onBack,
@@ -38,7 +37,6 @@ export function ComposerStep({
     ageBand?: string;
     situation: string;
     scenarios: GalleryScenario[];
-    isFixture: boolean;
     working: boolean;
     /** A line to show above the box: why the Guardian is back here. */
     note?: string;
@@ -53,7 +51,7 @@ export function ComposerStep({
         ? scenarios.filter((item) => item.ageBands.includes(ageBand))
         : scenarios;
     const visible = shelf.length > 0 ? shelf : scenarios;
-    const ready = situation.trim().length >= 3 && !working && !isFixture;
+    const ready = situation.trim().length >= 3 && !working;
 
     return (
         <main className={SHELL}>
@@ -95,20 +93,13 @@ export function ComposerStep({
                     }}
                     className="sketch-line bg-card w-full rounded-2xl px-5 py-4 font-display text-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 />
-                <div className="flex flex-wrap items-center gap-4">
-                    <button
-                        type="submit"
-                        disabled={!ready}
-                        className={`${PRIMARY} self-start`}
-                    >
-                        {working ? "Reading it…" : "Find the story"}
-                    </button>
-                    {isFixture ? (
-                        <p className="text-muted-foreground text-sm">
-                            Showing example covers: pick one below.
-                        </p>
-                    ) : null}
-                </div>
+                <button
+                    type="submit"
+                    disabled={!ready}
+                    className={`${PRIMARY} self-start`}
+                >
+                    {working ? "Reading it…" : "Find the story"}
+                </button>
             </form>
 
             <section className="flex flex-col gap-4">

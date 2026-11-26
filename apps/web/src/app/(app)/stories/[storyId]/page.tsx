@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import GeneratingScene from "@/components/stories/generating-scene";
 import StoryPreview from "@/components/stories/story-preview";
 import UnfinishedScene from "@/components/stories/unfinished-scene";
-import { FIXTURE_STORY } from "@/fixtures/stories";
 import { createCaller, requireSession } from "@/server/session";
 
 export const metadata = {
@@ -28,24 +27,10 @@ export default async function StoryPage({
     searchParams,
 }: {
     params: Promise<{ storyId: string }>;
-    searchParams: Promise<{ child?: string; demo?: string }>;
+    searchParams: Promise<{ child?: string }>;
 }) {
     const { storyId } = await params;
-    const { child: childId, demo } = await searchParams;
-
-    if (demo === "1" || storyId === FIXTURE_STORY.id) {
-        return (
-            <StoryPreview
-                childId={FIXTURE_STORY.childId}
-                storyId={FIXTURE_STORY.id}
-                title={FIXTURE_STORY.title}
-                dedication={FIXTURE_STORY.dedication}
-                coverUrl={FIXTURE_STORY.coverUrl}
-                pages={FIXTURE_STORY.pages}
-                isFixture
-            />
-        );
-    }
+    const { child: childId } = await searchParams;
 
     if (!childId) {
         redirect("/stories/new");
@@ -119,7 +104,6 @@ export default async function StoryPage({
                 text: page.text,
                 artUrl: page.artUrl,
             }))}
-            isFixture={false}
         />
     );
 }
@@ -164,8 +148,8 @@ function Bound({ title }: { title: string | null }) {
                     {title ? `${title} is a Book.` : "It is a Book now."}
                 </h1>
                 <p className="text-white/85">
-                    It is on the shelf, exactly as you left it, ready to be
-                    read together.
+                    It is on the shelf, exactly as you left it, ready to be read
+                    together.
                 </p>
                 <Link
                     href="/library"
