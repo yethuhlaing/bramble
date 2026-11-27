@@ -25,7 +25,7 @@ const ai = createAi({ GOOGLE_GENERATIVE_AI_API_KEY, FAL_KEY }, storage, {
 | `text.quality`    | Gemini Pro tier                    |
 | `text.guard`      | Cheapest available tier            |
 | `image.reference` | Nano Banana Pro via fal            |
-| `image.bulk`      | FLUX.2 via fal, style LoRA applied |
+| `image.bulk`      | FLUX.2 [dev] LoRA edit via fal     |
 
 Bindings live in one registry (`roles.ts`) and are **overridable by
 environment**, so a model changes without a deploy. `overridesFromEnv` reads

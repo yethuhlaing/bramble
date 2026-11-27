@@ -84,6 +84,7 @@ describe("blueprint", () => {
             beatId: "meets-the-noise",
             label: "Meets the noise",
             line: "Maya hears the hand dryer.",
+            source: "authored",
         });
         // Variables are in; slots are out; the family's words are used.
         expect(blueprint.arc[1]?.line).toBe("Maya feels wobbly. Baba is near.");
@@ -156,5 +157,87 @@ describe("blueprint", () => {
                 worldDetails: {},
             }),
         ).toEqual(["Maya", "their two mums"]);
+    });
+});
+
+/**
+ * E17.5 revised — the Blueprint is written, not looked up. The agent's lines
+ * replace the authored ones where they survive; the Skeleton's beats and
+ * their order never move.
+ */
+describe("a composed blueprint", () => {
+    const base = {
+        scenario,
+        skeleton,
+        profile,
+        questions,
+        intake: { feeling: "scared" },
+        mapping: {
+            source: "composer" as const,
+            confidence: 0.9,
+            overridden: false,
+        },
+    };
+
+    it("shows the agent's line in place of the authored one", () => {
+        const blueprint = buildBlueprint({
+            ...base,
+            composed: [
+                {
+                    beatId: "meets-the-noise",
+                    line: "Maya is washing her hands when the dryer roars.",
+                },
+            ],
+        });
+        expect(blueprint.composed).toBe(true);
+        expect(blueprint.arc[0]).toEqual({
+            beatId: "meets-the-noise",
+            label: "Meets the noise",
+            line: "Maya is washing her hands when the dryer roars.",
+            source: "composed",
+        });
+        expect(blueprint.arc[1]?.source).toBe("authored");
+    });
+
+    it("keeps the Skeleton's beats and order whatever the agent returns", () => {
+        const plain = buildBlueprint(base);
+        const blueprint = buildBlueprint({
+            ...base,
+            composed: [
+                { beatId: "ends", line: "Last." },
+                { beatId: "meets-the-noise", line: "First." },
+            ],
+        });
+        expect(blueprint.arc.map((step) => step.beatId)).toEqual(
+            plain.arc.map((step) => step.beatId),
+        );
+    });
+
+    it("replaces a line naming a Sensitivity with the authored one", () => {
+        const plain = buildBlueprint(base);
+        const blueprint = buildBlueprint({
+            ...base,
+            composed: [
+                { beatId: "meets-the-noise", line: "Maya goes to hospital." },
+            ],
+            sensitivities: {
+                topicsToAvoid: ["hospital"],
+                wordsToAvoid: [],
+                knownTriggers: [],
+            },
+        });
+        expect(blueprint.arc[0]).toEqual(plain.arc[0]);
+        expect(blueprint.composed).toBe(false);
+        expect(blueprint.rejected).toContainEqual({
+            beatId: "meets-the-noise",
+            reason: "sensitive",
+            terms: ["hospital"],
+        });
+    });
+
+    it("is the authored Blueprint when nothing was composed", () => {
+        expect(buildBlueprint({ ...base, composed: [] })).toEqual(
+            buildBlueprint(base),
+        );
     });
 });

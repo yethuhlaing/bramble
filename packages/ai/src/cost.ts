@@ -38,8 +38,9 @@ export const DEFAULT_RATES: RateTable = {
     image: {
         // Nano Banana Pro via fal: $0.15/image, doubled at 4K.
         "image.reference": { unit: "image", usd: 0.15 },
-        // FLUX.2 via fal: $0.03/megapixel.
-        "image.bulk": { unit: "megapixel", usd: 0.03 },
+        // FLUX.2 [dev] LoRA edit via fal: $0.021/megapixel, charged on input
+        // and output megapixels both; this counts output only.
+        "image.bulk": { unit: "megapixel", usd: 0.021 },
     },
 };
 

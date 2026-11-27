@@ -389,7 +389,7 @@ describe("story router — the Composer, Mapping and the Blueprint (E17, E18.1)"
         expect(h.ai.textCalls).toHaveLength(0);
     });
 
-    it("records the Situation and Mapping on the Story and freezes the confirmed Blueprint at generate (17.1, 17.2, 17.5)", async () => {
+    it("records the Situation and Mapping on the Story and freezes the confirmed Blueprint at start (17.1, 17.2, 17.5)", async () => {
         const child = await createChild();
         const situation = "Ayla is worried about the new classroom";
         const mapping = {
@@ -417,7 +417,13 @@ describe("story router — the Composer, Mapping and the Blueprint (E17, E18.1)"
         });
         expect(started.situationText).toBe(situation);
         expect(started.mapping).toEqual(mapping);
-        expect(started.blueprint).toBeNull();
+        /**
+         * Frozen at `start`, not at `generate` (E17.5, revised). Once a plan
+         * can be composed it is no longer a function of the pinned inputs,
+         * so re-deriving it later would quietly give the Child a different
+         * book from the one the Guardian confirmed.
+         */
+        expect(started.blueprint).toEqual(shown.blueprint);
 
         stubSafeGeneration("the new classroom");
         await h.caller.story.generate({

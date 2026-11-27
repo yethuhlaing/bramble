@@ -265,8 +265,9 @@ export default function Dashboard({ children, books, unfinished }: HomeData) {
 
 /**
  * One free-text entry, above everything else on the Home: what is going on
- * tonight, in the Guardian's own words. The shelf of Scenarios is still
- * there, one tap away in the flow, as examples of what this box accepts.
+ * tonight, in the Guardian's own words. It opens a conversation rather than
+ * a search — the flow picks these words up as the first thing said and asks
+ * back from there (E17.1 revised).
  */
 function Composer({ childName }: { childName?: string }) {
     return (
@@ -293,11 +294,11 @@ function Composer({ childName }: { childName?: string }) {
                     className="sketch-btn sketch-btn-solid h-12 gap-2 px-5 text-base"
                 >
                     <SparkMark className="size-5" />
-                    Find the story
+                    Start here
                 </button>
                 <p className="text-muted-foreground text-sm">
-                    In your words. We&rsquo;ll match it to one of our stories,
-                    and show you the plan before anything is made.
+                    In your words. We&rsquo;ll ask a couple of things back, then
+                    show you the plan before anything is made.
                 </p>
             </div>
         </form>

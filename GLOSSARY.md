@@ -144,9 +144,24 @@ _Avoid_: prompt, request, query
 
 **Composer**:
 The open text entry a Guardian meets first, on the Home and at the head of
-the story flow, with the catalogue beneath it as examples. The front door —
-never an author: what is typed is mapped to an authored Skeleton, and the
-model never invents or reorders an arc (ADR 0006).
+the story flow. The front door — never an author: what is typed opens a
+Conversation, which maps it to an authored Skeleton, and the model never
+invents or reorders an arc (ADR 0006).
+
+**Conversation**:
+The back-and-forth the Composer opens: the Guardian says what is going on
+and the product asks short questions back, in its own words, until it knows
+the Scenario and has the Intake its Skeleton needs. At most five Guardian
+turns, after which it writes the Blueprint. It replaces choosing a cover and
+filling in a form: a Guardian who would rather not talk picks a Template
+instead, and the catalogue is the fallback for a Conversation that cannot
+land, never the way in. While it is talking the agent is a listener, not an
+author: it may only rephrase authored Intake questions, every answer it
+claims to have heard is re-validated against the authored question, and it
+never describes or begins the Story — what it is allowed to write comes
+afterwards, and only as Plan Lines. Crisis Routing and moderation run on
+every Guardian turn, not only the first.
+_Avoid_: chat, assistant, interview
 
 **Mapping**:
 Resolving a Situation to a Scenario, with a confidence and a record of any
@@ -154,12 +169,32 @@ Guardian override. Below the acceptable confidence the nearest two Scenarios
 are offered and the Situation is kept as a content-ops signal.
 
 **Blueprint**:
-The plan shown before generation — the Scenario and how it was reached, the
-Cast, the arc in the pinned Skeleton's own words, what the Story is doing,
-and the Lexicon it will use. Confirmed or corrected by a Guardian without
-spending a Credit, then frozen on the Story at generation as the record of
-what was understood.
+The plan shown before generation, and the one screen a Story is configured
+on — the Scenario and how it was reached, the Cast, the arc, what the Story
+is doing, the Intake as answered and the Lexicon it will use. Every part of
+it is correctable without spending a Credit. Frozen on the Story when it
+starts, as the record of what was confirmed.
 _Avoid_: plan, preview (Preview is reading the Story itself)
+
+**Plan Line**:
+What one Beat does for one Child, in a sentence, as the Blueprint shows it.
+Either **authored** — the fixed text of the Beat's Variant, which is what a
+Template shows — or **composed**: written by an agent from what the Guardian
+said in the Conversation. A composed line is not a caption: it steers the
+slots its page is generated from, which is why correcting a Blueprint
+changes the Book. Composition never touches which Beats there are or their
+order, and every composed line is re-checked against the Child's
+Sensitivities and Crisis Routing before a Guardian sees it; one that fails
+is replaced by its authored line (ADR 0006).
+_Avoid_: beat text, page summary, caption
+
+**Template**:
+A Scenario offered as a ready-made story, for a Guardian who would rather
+not talk to anything tonight. It opens the same Blueprint with its authored
+Plan Lines and whatever the Intake still needs, every field editable in
+place. The second door, not the fallback — the fallback is the shelf a
+Conversation hands over to when it cannot land.
+_Avoid_: preset, starter, canned story
 
 **Crisis Routing**:
 Halting generation and surfacing real-world resources when an input signals

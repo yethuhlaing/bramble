@@ -5,129 +5,16 @@ import type { ResourceLink } from "@bramble/story";
 import Link from "next/link";
 import { useState } from "react";
 
-import { SquiggleWord } from "@/components/chrome/page";
-import type { ComposeMapped, GalleryScenario } from "@/types/stories";
+import type { ConverseStuck, GalleryScenario } from "@/types/stories";
 
-import { BackLink, PRIMARY, SHELL, TILE } from "./furniture";
+import { PRIMARY, SHELL, TILE } from "./furniture";
 
 /**
- * The Composer (E17.1): the front door of the story flow. One free-text
- * entry — what is going on, in the Guardian's own words — with the catalogue
- * beneath it as examples of what the box accepts, not as a required choice.
- * Typing and tapping a cover enter the same path; the cover just skips the
- * Mapping.
- *
- * ADR 0006: nothing typed here becomes a story on its own. It is mapped to
- * an authored Scenario, and the Guardian sees that choice on the Blueprint
- * before anything is made.
+ * What is left of the Composer once the front door became a conversation
+ * (E17.1 revised): the one tile the shelf is drawn with, the uncertain
+ * hand-over to that shelf, and Crisis Routing. The free-text box and the
+ * gallery under it now live in `conversation-step.tsx`.
  */
-export function ComposerStep({
-    childName,
-    ageBand,
-    situation,
-    scenarios,
-    working,
-    note,
-    onBack,
-    onSituationChange,
-    onCompose,
-    onPick,
-}: {
-    childName: string;
-    ageBand?: string;
-    situation: string;
-    scenarios: GalleryScenario[];
-    working: boolean;
-    /** A line to show above the box: why the Guardian is back here. */
-    note?: string;
-    onBack?: () => void;
-    onSituationChange: (value: string) => void;
-    onCompose: (situation: string) => void;
-    onPick: (scenario: GalleryScenario) => void;
-}) {
-    // A Scenario authored for other Age Bands is not for this Child, so it is
-    // not on the shelf at all — filtering beats explaining.
-    const shelf = ageBand
-        ? scenarios.filter((item) => item.ageBands.includes(ageBand))
-        : scenarios;
-    const visible = shelf.length > 0 ? shelf : scenarios;
-    const ready = situation.trim().length >= 3 && !working;
-
-    return (
-        <main className={SHELL}>
-            <header>
-                <p className="hand text-coral text-xl">Tonight —</p>
-                <h1 className="mt-1 text-3xl">
-                    What&rsquo;s going on with{" "}
-                    <SquiggleWord>{childName}</SquiggleWord>?
-                </h1>
-                <p className="mt-2 text-muted-foreground">
-                    {note ??
-                        "Say it the way you would to a friend. We match it to one of our stories and show you the plan first."}
-                </p>
-            </header>
-
-            <form
-                className="flex flex-col gap-4"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    if (ready) onCompose(situation.trim());
-                }}
-            >
-                <textarea
-                    value={situation}
-                    autoFocus
-                    rows={3}
-                    maxLength={600}
-                    aria-label={`What is going on with ${childName}`}
-                    placeholder="He's frightened of the hand dryer in public toilets and won't go in…"
-                    onChange={(event) => onSituationChange(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (
-                            event.key === "Enter" &&
-                            (event.metaKey || event.ctrlKey)
-                        ) {
-                            event.preventDefault();
-                            if (ready) onCompose(situation.trim());
-                        }
-                    }}
-                    className="sketch-line bg-card w-full rounded-2xl px-5 py-4 font-display text-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <button
-                    type="submit"
-                    disabled={!ready}
-                    className={`${PRIMARY} self-start`}
-                >
-                    {working ? "Reading it…" : "Find the story"}
-                </button>
-            </form>
-
-            <section className="flex flex-col gap-4">
-                <p className="text-muted-foreground">
-                    Or pick a cover — these are the kinds of thing we can help
-                    with.
-                </p>
-                {visible.length === 0 ? (
-                    <p className="text-muted-foreground">
-                        The shelf is still being painted. Come back soon.
-                    </p>
-                ) : (
-                    <ul className="grid gap-5 sm:grid-cols-2">
-                        {visible.map((item) => (
-                            <li key={item.id}>
-                                <ScenarioTile
-                                    item={item}
-                                    onPick={() => onPick(item)}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </section>
-            <BackLink onBack={onBack} />
-        </main>
-    );
-}
 
 export function ScenarioTile({
     item,
@@ -176,10 +63,11 @@ export function ScenarioTile({
 }
 
 /**
- * An uncertain Mapping (E17.2): the Composer's best guess did not clear the
- * threshold, so the nearest two are offered beside it with a plain "none of
- * these". The nearest is still offered rather than nothing (17.8); what was
- * typed has already been kept for content ops.
+ * A conversation that could not land (E17.2, 17.8): after its budget of
+ * questions the best guess still did not clear the threshold, so the shelf
+ * takes over — the nearest two offered beside it with a plain "none of
+ * these". The nearest is still offered rather than nothing; what was said
+ * has already been kept for content ops.
  */
 export function ChooseStep({
     childName,
@@ -192,11 +80,11 @@ export function ChooseStep({
 }: {
     childName: string;
     situation: string;
-    best: ComposeMapped["scenario"];
-    alternatives: ComposeMapped["alternatives"];
+    best: ConverseStuck["best"];
+    alternatives: ConverseStuck["alternatives"];
     onPickBest: () => void;
     onPickAlternative: (
-        alternative: ComposeMapped["alternatives"][number],
+        alternative: ConverseStuck["alternatives"][number],
     ) => void;
     onNone: () => void;
 }) {
@@ -209,7 +97,7 @@ export function ChooseStep({
                     We&rsquo;re not sure which story this is
                 </h1>
                 <p className="mt-2 text-muted-foreground">
-                    Here is what you wrote about {childName}, and the closest
+                    Here is what you told us about {childName}, and the closest
                     stories we have. Pick one, or tell us none of them fit.
                 </p>
             </header>
@@ -261,7 +149,7 @@ export function ChooseStep({
                                 onClick={onNone}
                                 className="hand cursor-pointer underline underline-offset-4 decoration-ink/25"
                             >
-                                Try other words
+                                Say it another way
                             </button>
                         </div>
                     </div>

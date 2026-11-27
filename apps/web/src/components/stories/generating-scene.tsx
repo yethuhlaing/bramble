@@ -168,9 +168,7 @@ function Spread({
     // would be a lie of exactly the kind the bar used to tell, so the grid
     // simply waits a beat.
     if (pageCount < 1) {
-        return (
-            <p className="hand">Laying out the pages…</p>
-        );
+        return <p className="hand">Laying out the pages…</p>;
     }
 
     const pages = Array.from({ length: pageCount }, (_, index) => index + 1);

@@ -20,7 +20,7 @@ export type TextBinding = {
 
 export type ImageBinding = {
     provider: "fal";
-    /** fal endpoint identifier, e.g. "fal-ai/flux-2/dev". */
+    /** fal endpoint identifier, e.g. "fal-ai/flux-2/lora/edit". */
     model: string;
 };
 
@@ -43,7 +43,7 @@ export const DEFAULT_REGISTRY: Registry = {
     },
     image: {
         "image.reference": { provider: "fal", model: "fal-ai/nano-banana-pro" },
-        "image.bulk": { provider: "fal", model: "fal-ai/flux-2/dev" },
+        "image.bulk": { provider: "fal", model: "fal-ai/flux-2/lora/edit" },
     },
 };
 

@@ -77,6 +77,15 @@ export type PlannedPage = {
     slots: PageSlot[];
     /** The resolved variable values this Beat declared. */
     variables: Record<string, string>;
+    /**
+     * What the Blueprint says happens on this page for this Child (E17.5,
+     * revised), when an agent composed it. The Guardian read this and
+     * confirmed it, so it steers the slot fills — which is what makes
+     * correcting a Blueprint change the Book rather than a caption about it.
+     * Absent when the page's plan is its authored line, because then the
+     * template already says everything the steer would.
+     */
+    steer?: string;
     /** The family words `renderPageText` writes into the page, verbatim. */
     lexicon: LexiconTerm[];
 };
@@ -194,6 +203,7 @@ function buildPrompt(
     variables: Record<string, string>,
     readingLevel: ReadingLevel,
     lexicon: readonly LexiconTerm[],
+    steer: string | undefined,
 ): string {
     const variableLines = Object.entries(variables)
         .map(([name, value]) => `- ${name}: ${value}`)
@@ -210,6 +220,13 @@ function buildPrompt(
         "",
         `About this story:\n${variableLines}`,
         "",
+        ...(steer
+            ? [
+                  `What happens on this page, as the parent confirmed it:\n${steer}`,
+                  "This is the plan for this page and the fills must match it. It never replaces the fixed text above.",
+                  "",
+              ]
+            : []),
         `Slots to fill:\n${slotLines}`,
         "",
         ...(words ? [words, ""] : []),
@@ -223,12 +240,24 @@ function buildPrompt(
  * when a Beat's declared variables cannot be supplied — callers surface that
  * before any generation starts.
  */
+export type PagePlanOptions = {
+    /**
+     * The confirmed Blueprint's composed lines, by Beat id (E17.5, revised).
+     * A Beat with no entry is planned by its authored template alone, which
+     * is exactly how every plan was built before composition existed — so
+     * omitting this gives byte-identical output to the old call.
+     */
+    steers?: Record<string, string>;
+};
+
 export function buildPagePlan(
     skeleton: Skeleton,
     profile: EngineProfile,
     intake: IntakeAnswers,
+    options: PagePlanOptions = {},
 ): PagePlan {
     const available = deriveVariables(profile, intake);
+    const steers = options.steers ?? {};
     const lexicon = profile.lexicon ?? [];
 
     const pages = skeleton.beats.map((beat, index): PlannedPage => {
@@ -256,6 +285,8 @@ export function buildPagePlan(
             template = template.replaceAll(`{{${name}}}`, value);
         }
 
+        const steer = steers[beat.id]?.trim() || undefined;
+
         return {
             pageNumber: index + 1,
             beatId: beat.id,
@@ -266,11 +297,13 @@ export function buildPagePlan(
                 variables,
                 profile.readingLevel,
                 lexicon,
+                steer,
             ),
             template,
             slots,
             variables,
             lexicon,
+            ...(steer ? { steer } : {}),
         };
     });
 

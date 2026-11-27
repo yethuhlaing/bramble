@@ -16,6 +16,7 @@ import {
     childDisplayName,
     parseSkeleton,
     renderPageText,
+    steersFrom,
     type EngineProfile,
     type IntakeAnswers,
     type PagePlan,
@@ -133,6 +134,13 @@ export async function runGenerateStory(
         scenarioSensitive: boolean;
         scenarioTitle: string;
         sensitivities: Sensitivities;
+        /**
+         * The confirmed Blueprint's composed lines, by Beat id (E17.5,
+         * revised): what each Page does for this Child, as the Guardian
+         * read and confirmed it. Empty when the Blueprint was never
+         * composed, which plans exactly as it did before composition.
+         */
+        steers: Record<string, string>;
         /** The Child's name with its pronunciation, for the Parent Letter. */
         displayName: string;
         /**
@@ -240,6 +248,14 @@ export async function runGenerateStory(
                     row.profileVersion.name,
                     row.profileVersion.namePronunciation,
                 ),
+                /**
+                 * The confirmed Blueprint's composed lines, by Beat (E17.5,
+                 * revised). Frozen on the Story at `start`, so what steers
+                 * each Page here is exactly the plan the Guardian read.
+                 * Empty for a Blueprint that was never composed, which
+                 * plans every Page from its authored template alone.
+                 */
+                steers: steersFrom(row.blueprint?.arc ?? []),
                 donePageNumbers: written,
                 illustratedPageNumbers: illustrated,
                 hasTitle: row.title !== null && row.dedication !== null,
@@ -280,6 +296,7 @@ export async function runGenerateStory(
             parseSkeleton(loaded.skeleton),
             loaded.profile,
             loaded.intake,
+            { steers: loaded.steers },
         );
 
         // Progress counts every expensive unit: a text and an illustration

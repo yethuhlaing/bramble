@@ -143,10 +143,25 @@ export type StoryBlueprint = {
         overridden: boolean;
     };
     cast: string[];
-    arc: Array<{ beatId: string; label: string; line: string }>;
+    /**
+     * Each line is either the authored text of the Beat's Variant or the one
+     * an agent wrote for this Child (E17.5, revised). `source` says which,
+     * because "a clinician wrote this page's plan" and "a model did" are
+     * different facts and the audit log must be able to tell them apart.
+     */
+    arc: Array<{
+        beatId: string;
+        label: string;
+        line: string;
+        source?: "composed" | "authored";
+    }>;
     doing: string;
     lexicon: Array<{ canonical: string; family: string }>;
     answers: Array<{ key: string; label: string; value: string | boolean }>;
+    /** Whether any arc line was composed. Absent on Stories predating it. */
+    composed?: boolean;
+    /** Composed lines refused before the Guardian saw them, and why. */
+    rejected?: Array<{ beatId: string; reason: string; terms?: string[] }>;
 };
 
 /**

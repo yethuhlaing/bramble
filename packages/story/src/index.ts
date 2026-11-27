@@ -9,4 +9,6 @@ export * from "./parent-letter";
 export * from "./lexicon";
 export * from "./mapping";
 export * from "./prefill";
+export * from "./conversation";
+export * from "./compose";
 export * from "./blueprint";

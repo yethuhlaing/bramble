@@ -16,28 +16,42 @@ type ScenarioGetOutput = inferProcedureOutput<AppRouter["scenario"]["get"]>;
 type StoryBlueprintOutput = inferProcedureOutput<
     AppRouter["story"]["blueprint"]
 >;
+type StoryPlanOutput = inferProcedureOutput<AppRouter["story"]["plan"]>;
 type StoryStartInput = inferProcedureInput<AppRouter["story"]["start"]>;
+
+/**
+ * The agent's plan, line by line (E17.5 revised): what `story.plan` wrote
+ * and the browser carries back to `story.blueprint` and `story.start`. Only
+ * ever the lines that survived the server's checks, so what is held is
+ * always what was shown.
+ */
+export type ComposedPlan = StoryPlanOutput["composed"];
 
 /** How a Story reached its Scenario, as `story.start` records it. */
 export type StoryMappingInput = NonNullable<StoryStartInput["mapping"]>;
 
 /**
- * What the Composer answers when a Situation maps to a Scenario (E17.2), as
- * the browser sees it. Written by hand rather than inferred, because the
- * HTTP client serialises the row's dates and the flow never reads them: this
- * is the slice the screens use, and the real answer is assignable to it.
+ * The Scenario a Conversation settles on (E17.1 revised), as the browser
+ * sees it. Written by hand rather than inferred, because the HTTP client
+ * serialises the row's dates and the flow never reads them: this is the
+ * slice the screens use, and the real answer is assignable to it.
  */
-export type ComposeMapped = {
-    outcome: "mapped";
-    confident: boolean;
-    confidence: number;
-    scenario: GalleryScenario & {
-        safety: ScenarioDetail["safety"];
-        intakeQuestions?: unknown;
-    };
+export type ConverseScenario = GalleryScenario & {
+    safety: ScenarioDetail["safety"];
+    intakeQuestions?: unknown;
+};
+
+/**
+ * The hand-over to the shelf when a conversation runs its budget of
+ * questions without landing on a Scenario (17.8). The fallback, never the
+ * front door.
+ */
+export type ConverseStuck = {
+    outcome: "stuck";
+    reply: string;
+    answers: Record<string, string | boolean>;
+    best: ConverseScenario;
     alternatives: Array<GalleryScenario & { confidence: number }>;
-    prefill: Record<string, string | boolean>;
-    mapping: StoryMappingInput;
 };
 
 /** The Blueprint as the screen renders it (E17.5), with the safety notice. */

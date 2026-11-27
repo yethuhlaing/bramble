@@ -1,11 +1,6 @@
 "use client";
 
 import {
-    ChoiceMark,
-    NoMark,
-    YesMark,
-} from "@bramble/ui/components/brand/choice-marks";
-import {
     CharacterPortrait,
     portraitTone,
 } from "@bramble/ui/components/brand/character-portrait";
@@ -13,13 +8,15 @@ import type { ResourceLink } from "@bramble/story";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { SquiggleWord } from "@/components/chrome/page";
 import type { HomeChild } from "@/types/home";
 import type {
-    ComposeMapped,
+    ComposedPlan,
+    ConverseScenario,
+    ConverseStuck,
     GalleryScenario,
     ScenarioDetail,
     StoryMappingInput,
@@ -27,26 +24,37 @@ import type {
 import { useTRPC } from "@/utils/trpc";
 
 import { BlueprintStep } from "./blueprint-step";
-import { ChooseStep, ComposerStep, RoutedStep } from "./composer-step";
+import { ChooseStep, RoutedStep, ScenarioTile } from "./composer-step";
+import { ConversationStep, type ChatTurn } from "./conversation-step";
 import { BackLink, NOTE_LINK, PRIMARY, SHELL, TILE } from "./furniture";
 
 /**
- * Making a story, as a conversation rather than a form (W5, E17).
+ * Making a story (W5, E17.1 and 17.5, revised).
  *
- * `Child → Composer → Intake → Blueprint → Generate`. Who it is for; what is
- * going on, in the Guardian's own words, with the shelf beneath as examples;
- * the questions the text did not already answer; then the plan — what we
- * understood — to confirm or correct before anything is made. Each is one
- * screen with one decision on it.
+ * `Child → Conversation → Blueprint → Generate`, and the Blueprint is the
+ * only screen between talking and making. Two doors open onto it:
  *
- * The semantics belong to the routers: `story.compose` gates and maps the
- * Situation and pre-fills the Intake, `story.blueprint` renders the plan
- * from the pinned Skeleton, `story.start` and `story.generate` make the
- * Story. This validates nothing itself. The Story's own URL takes over
- * from there (`/stories/[storyId]`), because generation outlives this page.
+ *   - **the conversation**, which is the way in. The Guardian says what is
+ *     going on, the product asks a couple of short things back, and then an
+ *     agent *writes the plan* for this Child from what they said.
+ *   - **a template**, for a Guardian who would rather not talk to anything.
+ *     The same Blueprint opens with the authored plan and whatever the
+ *     Scenario still needs, every field editable in place.
  *
- * ADR 0004: the kind is always the Short Skeleton here. The full Book is a
- * purchase moment (W7), not a radio button in the middle of Intake.
+ * Either way nothing is a form and nothing is final: the Blueprint is
+ * corrected — answers, who is in it, the family's words, the plan itself —
+ * as often as a Guardian likes before a Credit is spent.
+ *
+ * The semantics belong to the routers. `story.converse` gates every turn and
+ * resolves the Scenario; `story.plan` writes and rewrites the Blueprint;
+ * `story.blueprint` re-renders it for free; `story.start` / `story.generate`
+ * make the Story. This validates nothing itself. The Story's own URL takes
+ * over from there, because generation outlives this page.
+ *
+ * ADR 0006 holds: the Scenario is still chosen from the catalogue and the
+ * arc is still the pinned Skeleton's Beats in their order. What is new is
+ * who writes each Beat's plan line. ADR 0004: the kind is always the Short
+ * Skeleton here; the full Book is a purchase moment (W7).
  */
 
 export type StoryFlowProps = {
@@ -59,11 +67,22 @@ export type StoryFlowProps = {
 type Answers = Record<string, string | boolean>;
 
 type Stage =
-    | { kind: "compose"; note?: string }
+    | { kind: "talk"; note?: string }
     | { kind: "routed"; resources: readonly ResourceLink[] }
-    | { kind: "choose"; result: ComposeMapped }
-    | { kind: "intake" }
+    | { kind: "choose"; stuck: ConverseStuck }
+    | { kind: "templates" }
     | { kind: "blueprint" };
+
+/** The Situation a Story records: every Guardian line, within the limit. */
+const SITUATION_MAX = 600;
+function situationOf(transcript: ChatTurn[]): string {
+    return transcript
+        .filter((turn) => turn.role === "guardian")
+        .map((turn) => turn.text)
+        .join(" ")
+        .slice(0, SITUATION_MAX)
+        .trim();
+}
 
 export default function StoryFlow({
     children,
@@ -73,35 +92,42 @@ export default function StoryFlow({
     const router = useRouter();
     const trpc = useTRPC();
 
-    // One Child needs no choosing: the flow starts at the Composer instead.
+    // One Child needs no choosing: the flow starts at the Conversation.
     const [childId, setChildId] = useState<string | null>(
         children.length === 1 ? (children[0]?.id ?? null) : null,
     );
-    const [stage, setStage] = useState<Stage>({ kind: "compose" });
-    const [situation, setSituation] = useState(initialSituation);
-    /** The Scenario, by slug, when it has to be fetched (a tap, an alternative). */
+    const [stage, setStage] = useState<Stage>({ kind: "talk" });
+
+    /** The conversation itself. The browser holds it; `converse` is stateless. */
+    const [transcript, setTranscript] = useState<ChatTurn[]>([]);
+    const [draft, setDraft] = useState("");
+    /** The Scenario the conversation is heading towards, by slug. */
+    const [leadingSlug, setLeadingSlug] = useState<string | null>(null);
+    /** The authored questions still unanswered, as the server last said. */
+    const [outstanding, setOutstanding] = useState<
+        { key: string; label: string }[]
+    >([]);
+
+    /** The Scenario as the conversation handed it over, questions included. */
+    const [settled, setSettled] = useState<ConverseScenario | null>(null);
+    /** The Scenario by slug, when it has to be fetched (a template tap). */
     const [slug, setSlug] = useState<string | null>(null);
-    /** The Scenario as the Composer handed it over, questions included. */
-    const [composed, setComposed] = useState<ComposeMapped["scenario"] | null>(
-        null,
-    );
     const [mapping, setMapping] = useState<StoryMappingInput | null>(null);
     const [answers, setAnswers] = useState<Answers>({});
-    /** Keys the Situation already answered (17.4): shown as answered, not asked. */
-    const [prefilled, setPrefilled] = useState<string[]>([]);
-    const [questionIndex, setQuestionIndex] = useState(0);
+    /** What the agent planned. Empty until `plan` has written something. */
+    const [composed, setComposed] = useState<ComposedPlan>([]);
 
     const scenarioQuery = useQuery(
         trpc.scenario.get.queryOptions(
             { slug: slug ?? "" },
-            { enabled: slug !== null && composed === null },
+            { enabled: slug !== null && settled === null },
         ),
     );
 
-    const detail: ScenarioDetail | null = composed
+    const detail: ScenarioDetail | null = settled
         ? {
-              ...composed,
-              intakeQuestions: (composed.intakeQuestions ??
+              ...settled,
+              intakeQuestions: (settled.intakeQuestions ??
                   []) as ScenarioDetail["intakeQuestions"],
           }
         : scenarioQuery.data
@@ -114,11 +140,18 @@ export default function StoryFlow({
 
     const complain = (error: { message: string }) => toast.error(error.message);
 
-    const compose = useMutation(
-        trpc.story.compose.mutationOptions({ onError: complain }),
+    const converse = useMutation(
+        trpc.story.converse.mutationOptions({ onError: complain }),
     );
     const prefill = useMutation(
         trpc.story.prefill.mutationOptions({ onError: complain }),
+    );
+    /**
+     * Writing the Blueprint. Costs a model call and no Credit: correcting an
+     * answer re-renders for free, and only coming back here pays.
+     */
+    const plan = useMutation(
+        trpc.story.plan.mutationOptions({ onError: complain }),
     );
     /**
      * The Character Sheet is the Hero's likeness, and every Page is drawn
@@ -139,105 +172,156 @@ export default function StoryFlow({
     const working =
         ensureSheet.isPending || start.isPending || generate.isPending;
 
+    /** What the Scenario still needs before any plan can be drawn. */
+    const missingRequired = (detail?.intakeQuestions ?? []).filter(
+        (question) => question.required && answers[question.key] === undefined,
+    );
+
     /* ------------------------------------------------------------ moves */
 
-    function resetAnswers(next: Answers, keys: string[]) {
-        setAnswers(next);
-        setPrefilled(keys);
-        setQuestionIndex(0);
-    }
-
-    async function runCompose(text: string) {
+    /**
+     * One Guardian turn. The line goes up straight away — it is theirs, and
+     * waiting for the server to echo it would feel like a form submitting —
+     * and comes back down only if the gate refuses it, because in that case
+     * it never became anything.
+     */
+    async function say(text: string) {
         if (!childId) return;
-        const result = await compose.mutateAsync({ childId, situation: text });
+        const next: ChatTurn[] = [...transcript, { role: "guardian", text }];
+        setTranscript(next);
+        setDraft("");
+
+        const result = await converse.mutateAsync({
+            childId,
+            transcript: next,
+            leadingSlug,
+            answers,
+        });
+
         if (result.outcome === "routed") {
             setStage({ kind: "routed", resources: result.resources });
             return;
         }
         if (result.outcome === "rejected") {
+            setTranscript(transcript);
+            setDraft(text);
             toast.error(
                 "We can't make a story from that. Try describing what your child is facing.",
             );
             return;
         }
-        if (!result.confident) {
-            setStage({ kind: "choose", result });
+
+        const withReply: ChatTurn[] = [
+            ...next,
+            { role: "agent", text: result.reply },
+        ];
+        setTranscript(withReply);
+
+        if (result.outcome === "ready") {
+            setSettled(result.scenario);
+            setSlug(result.scenario.slug);
+            setMapping(result.mapping);
+            setAnswers(result.answers);
+            setOutstanding([]);
+            setComposed([]);
+            // A conversation that landed again is a new telling, even when
+            // it lands on the Scenario it landed on before: the plan is
+            // written from what was said, and more has been said.
+            planned.current = null;
+            setStage({ kind: "blueprint" });
             return;
         }
-        acceptMapped(result.scenario, result.mapping, result.prefill);
-    }
 
-    function acceptMapped(
-        scenario: ComposeMapped["scenario"],
-        nextMapping: StoryMappingInput,
-        nextPrefill: Answers,
-    ) {
-        setComposed(scenario);
-        setSlug(scenario.slug);
-        setMapping(nextMapping);
-        resetAnswers(nextPrefill, Object.keys(nextPrefill));
-        setStage({ kind: "intake" });
+        if (result.outcome === "stuck") {
+            setAnswers(result.answers);
+            setStage({ kind: "choose", stuck: result });
+            return;
+        }
+
+        setLeadingSlug(result.leadingSlug ?? null);
+        setAnswers(result.answers);
+        setOutstanding(result.outstanding);
     }
 
     /**
-     * A cover tapped, with or without words in the box. The tap is the
-     * Mapping (source "catalogue"); the words still pre-fill the Intake and
-     * still travel on the Story as what was typed.
+     * A template, or a Scenario chosen off the fallback shelf. The tap is
+     * the Mapping (source "catalogue" when it is a template or the nearest
+     * match, "composer" overridden when it is one of the alternatives);
+     * anything already said still pre-fills the answers and still travels on
+     * the Story as the Situation.
      */
-    async function pickFromShelf(item: GalleryScenario) {
-        setComposed(null);
+    async function pickScenario(
+        item: GalleryScenario,
+        over?: { proposedSlug: string; confidence: number },
+    ) {
+        setSettled(null);
         setSlug(item.slug);
-        setMapping(null);
-        resetAnswers({}, []);
-        setStage({ kind: "intake" });
-        if (childId && situation.trim().length >= 3) {
+        setMapping(
+            over
+                ? {
+                      source: "composer",
+                      scenarioId: item.id,
+                      slug: item.slug,
+                      confidence: over.confidence,
+                      overridden: true,
+                      proposedSlug: over.proposedSlug,
+                  }
+                : null,
+        );
+        setAnswers({});
+        setComposed([]);
+        planned.current = null;
+        setStage({ kind: "blueprint" });
+
+        const situation = situationOf(transcript);
+        if (childId && situation.length >= 3) {
             const { prefill: found } = await prefill.mutateAsync({
                 childId,
                 scenarioId: item.id,
-                situation: situation.trim(),
+                situation,
             });
-            resetAnswers(found, Object.keys(found));
+            setAnswers(found);
         }
     }
 
-    /** One of the nearest two, chosen over what the Composer proposed. */
-    async function pickAlternative(
-        result: ComposeMapped,
-        alternative: ComposeMapped["alternatives"][number],
-    ) {
-        setComposed(null);
-        setSlug(alternative.slug);
-        setMapping({
-            source: "composer",
-            scenarioId: alternative.id,
-            slug: alternative.slug,
-            confidence: alternative.confidence,
-            overridden: true,
-            proposedSlug: result.scenario.slug,
+    /**
+     * Asks the agent for the plan. Called once per Scenario, as soon as
+     * enough is known to draw one, and again only when a Guardian asks for a
+     * change — never on an ordinary correction, which re-renders for free.
+     */
+    async function writePlan(revisionInstruction?: string) {
+        if (!childId || !detail) return;
+        const situation = situationOf(transcript);
+        const result = await plan.mutateAsync({
+            childId,
+            scenarioId: detail.id,
+            kind: "short",
+            intakeAnswers: answers,
+            mapping: mapping ?? undefined,
+            transcript: transcript.length > 0 ? transcript : undefined,
+            situation:
+                transcript.length === 0 && situation.length >= 3
+                    ? situation
+                    : undefined,
+            revision: revisionInstruction
+                ? { instruction: revisionInstruction, current: composed }
+                : undefined,
         });
-        resetAnswers({}, []);
-        setStage({ kind: "intake" });
-        if (childId) {
-            const { prefill: found } = await prefill.mutateAsync({
-                childId,
-                scenarioId: alternative.id,
-                situation: situation.trim(),
-            });
-            resetAnswers(found, Object.keys(found));
-        }
+        setComposed(result.composed);
     }
 
     async function begin() {
         if (!childId || !detail) return;
         await ensureSheet.mutateAsync({ childId });
+        const situation = situationOf(transcript);
         const story = await start.mutateAsync({
             childId,
             scenarioId: detail.id,
             kind: "short",
             intakeAnswers: answers,
-            situation:
-                situation.trim().length >= 3 ? situation.trim() : undefined,
+            situation: situation.length >= 3 ? situation : undefined,
             mapping: mapping ?? undefined,
+            composed: composed.length > 0 ? composed : undefined,
         });
         await generate.mutateAsync({ childId, storyId: story.id });
         router.push(`/stories/${story.id}?child=${childId}`);
@@ -251,6 +335,39 @@ export default function StoryFlow({
     const safely = (work: Promise<unknown>) => {
         work.catch(() => {});
     };
+
+    /**
+     * The plan is written once per Scenario, when the Blueprint first has
+     * enough to draw one. A Guardian who then changes an answer gets the
+     * same plan re-rendered for free; only "tell us what to change" asks the
+     * agent again. Keyed by Scenario so picking a different one re-plans.
+     */
+    const planned = useRef<string | null>(null);
+    useEffect(() => {
+        if (stage.kind !== "blueprint") return;
+        if (!detail || !childId) return;
+        if (missingRequired.length > 0) return;
+        if (planned.current === detail.id) return;
+        planned.current = detail.id;
+        safely(writePlan());
+        // Deliberately keyed on the Scenario and on having enough to plan.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [stage.kind, detail?.id, childId, missingRequired.length]);
+
+    /**
+     * What the Home's Composer carried over is the opening line, sent once.
+     * A Guardian who already typed it there should not have to type it again.
+     */
+    const opened = useRef(false);
+    useEffect(() => {
+        if (opened.current) return;
+        if (!childId) return;
+        if (initialSituation.trim().length < 3) return;
+        opened.current = true;
+        safely(say(initialSituation.trim()));
+        // Deliberately once, on the first render that has a Child.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [childId]);
 
     /* ----------------------------------------------------------- screens */
 
@@ -268,47 +385,59 @@ export default function StoryFlow({
         return <RoutedStep resources={stage.resources} />;
     }
 
-    if (stage.kind === "compose") {
+    if (stage.kind === "talk") {
         return (
-            <ComposerStep
+            <ConversationStep
                 childName={child.name}
                 ageBand={child.ageBand}
-                situation={situation}
-                scenarios={scenarios}
-                working={compose.isPending}
+                transcript={transcript}
+                draft={draft}
+                working={converse.isPending}
+                outstanding={outstanding}
                 note={stage.note}
                 onBack={
                     children.length > 1 ? () => setChildId(null) : undefined
                 }
-                onSituationChange={setSituation}
-                onCompose={(text) => safely(runCompose(text))}
-                onPick={(item) => safely(pickFromShelf(item))}
+                onDraftChange={setDraft}
+                onSay={(text) => safely(say(text))}
+                onTemplates={() => setStage({ kind: "templates" })}
+            />
+        );
+    }
+
+    if (stage.kind === "templates") {
+        return (
+            <TemplatesStep
+                childName={child.name}
+                ageBand={child.ageBand}
+                scenarios={scenarios}
+                onPick={(item) => safely(pickScenario(item))}
+                onBack={() => setStage({ kind: "talk" })}
             />
         );
     }
 
     if (stage.kind === "choose") {
-        const { result } = stage;
+        const { stuck } = stage;
         return (
             <ChooseStep
                 childName={child.name}
-                situation={situation}
-                best={result.scenario}
-                alternatives={result.alternatives}
-                onPickBest={() =>
-                    acceptMapped(
-                        result.scenario,
-                        result.mapping,
-                        result.prefill,
-                    )
-                }
+                situation={situationOf(transcript)}
+                best={stuck.best}
+                alternatives={stuck.alternatives}
+                onPickBest={() => safely(pickScenario(stuck.best))}
                 onPickAlternative={(alternative) =>
-                    safely(pickAlternative(result, alternative))
+                    safely(
+                        pickScenario(alternative, {
+                            proposedSlug: stuck.best.slug,
+                            confidence: alternative.confidence,
+                        }),
+                    )
                 }
                 onNone={() =>
                     setStage({
-                        kind: "compose",
-                        note: "We've kept what you wrote. Say it another way, or pick a cover from the shelf.",
+                        kind: "talk",
+                        note: "We've kept what you told us. Say it another way and we'll try again.",
                     })
                 }
             />
@@ -316,85 +445,29 @@ export default function StoryFlow({
     }
 
     if (!detail || prefill.isPending) {
-        return <LoadingScenario onBack={() => setStage({ kind: "compose" })} />;
+        return <LoadingScenario onBack={() => setStage({ kind: "talk" })} />;
     }
-
-    // The questions still to ask: everything the Situation did not answer.
-    const order = detail.intakeQuestions.filter(
-        (question) => !prefilled.includes(question.key),
-    );
-
-    const toBlueprint = () => setStage({ kind: "blueprint" });
-    const changeAnswer = (key: string) => {
-        const remaining = prefilled.filter((item) => item !== key);
-        setPrefilled(remaining);
-        const nextOrder = detail.intakeQuestions.filter(
-            (question) => !remaining.includes(question.key),
-        );
-        setQuestionIndex(
-            Math.max(
-                0,
-                nextOrder.findIndex((question) => question.key === key),
-            ),
-        );
-        setStage({ kind: "intake" });
-    };
-
-    if (stage.kind === "blueprint" || order.length === 0) {
-        return (
-            <BlueprintStep
-                childId={childId}
-                child={child}
-                detail={detail}
-                answers={answers}
-                mapping={mapping}
-                working={working}
-                onBack={() => {
-                    if (order.length === 0) {
-                        setStage({ kind: "compose" });
-                    } else {
-                        setQuestionIndex(order.length - 1);
-                        setStage({ kind: "intake" });
-                    }
-                }}
-                onChangeScenario={() => setStage({ kind: "compose" })}
-                onChangeAnswer={changeAnswer}
-                onMake={() => safely(begin())}
-            />
-        );
-    }
-
-    const advance = (next: Answers) => {
-        setAnswers(next);
-        if (questionIndex + 1 < order.length) {
-            setQuestionIndex(questionIndex + 1);
-        } else {
-            toBlueprint();
-        }
-    };
 
     return (
-        <IntakeStep
-            scenario={detail}
-            questions={order}
-            index={questionIndex}
+        <BlueprintStep
+            childId={childId}
+            child={child}
+            detail={detail}
             answers={answers}
-            prefilled={prefilled}
-            onBack={() => {
-                if (questionIndex === 0) {
-                    setStage({ kind: "compose" });
-                } else {
-                    setQuestionIndex(questionIndex - 1);
-                }
-            }}
-            onAnswer={(key, value) => advance({ ...answers, [key]: value })}
-            onSkip={(key) => {
-                // An optional question left blank is *absent*, not empty:
-                // `validateIntakeAnswers` rejects an empty text answer.
-                const { [key]: _skipped, ...rest } = answers;
-                advance(rest);
-            }}
-            onChangePrefilled={changeAnswer}
+            composed={composed}
+            composing={plan.isPending}
+            mapping={mapping}
+            working={working}
+            onAnswersChange={setAnswers}
+            onBack={() => setStage({ kind: "talk" })}
+            onChangeScenario={() =>
+                setStage({
+                    kind: "talk",
+                    note: "Tell us more and we'll look again.",
+                })
+            }
+            onRevise={(instruction) => safely(writePlan(instruction))}
+            onMake={() => safely(begin())}
         />
     );
 }
@@ -460,274 +533,82 @@ function ChildStep({
     );
 }
 
+/**
+ * The templates (E17.5, revised): ready-made stories for a Guardian who
+ * would rather not talk to anything tonight.
+ *
+ * A template is a Scenario with its authored plan — the same six Beats, the
+ * same clinical spine — and it opens straight onto the Blueprint, where
+ * every part of it is still theirs to change. It is the second door, not the
+ * fallback: the fallback is the `stuck` shelf, which looks the same and
+ * means something different.
+ */
+function TemplatesStep({
+    childName,
+    ageBand,
+    scenarios,
+    onPick,
+    onBack,
+}: {
+    childName: string;
+    ageBand?: string;
+    scenarios: GalleryScenario[];
+    onPick: (item: GalleryScenario) => void;
+    onBack: () => void;
+}) {
+    // A Scenario authored for other Age Bands is not for this Child, so it is
+    // not on the shelf at all — filtering beats explaining.
+    const suited = ageBand
+        ? scenarios.filter((item) => item.ageBands.includes(ageBand))
+        : scenarios;
+    const shelf = suited.length > 0 ? suited : scenarios;
+
+    return (
+        <main className={SHELL}>
+            <header>
+                <p className="hand text-coral text-xl">Ready-made —</p>
+                <h1 className="mt-1 text-3xl">
+                    Pick a <SquiggleWord>story</SquiggleWord> for {childName}
+                </h1>
+                <p className="mt-2 text-muted-foreground">
+                    Every one of these is a plan you can change before it is
+                    made. No talking to anything required.
+                </p>
+            </header>
+
+            {shelf.length === 0 ? (
+                <p className="text-muted-foreground">
+                    The shelf is still being painted. Come back soon.
+                </p>
+            ) : (
+                <ul className="grid gap-5 sm:grid-cols-2">
+                    {shelf.map((item) => (
+                        <li key={item.id}>
+                            <ScenarioTile
+                                item={item}
+                                onPick={() => onPick(item)}
+                            />
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            <button
+                type="button"
+                onClick={onBack}
+                className={`${NOTE_LINK} self-start`}
+            >
+                I&rsquo;d rather just say what&rsquo;s going on
+            </button>
+        </main>
+    );
+}
+
 function LoadingScenario({ onBack }: { onBack: () => void }) {
     return (
         <main className={SHELL}>
-            <h1 className="text-3xl">Opening the Scenario…</h1>
+            <h1 className="text-3xl">Opening the story…</h1>
             <BackLink onBack={onBack} />
         </main>
-    );
-}
-
-/* -------------------------------------------------------------- the Intake */
-
-function IntakeStep({
-    scenario,
-    questions,
-    index,
-    answers,
-    prefilled,
-    onBack,
-    onAnswer,
-    onSkip,
-    onChangePrefilled,
-}: {
-    scenario: ScenarioDetail;
-    /** The questions still to ask, in authored order. */
-    questions: ScenarioDetail["intakeQuestions"];
-    index: number;
-    answers: Answers;
-    prefilled: string[];
-    onBack: () => void;
-    onAnswer: (key: string, value: string | boolean) => void;
-    onSkip: (key: string) => void;
-    onChangePrefilled: (key: string) => void;
-}) {
-    const question = questions[index];
-    if (!question) return null;
-
-    const already = scenario.intakeQuestions.filter((item) =>
-        prefilled.includes(item.key),
-    );
-
-    return (
-        <main className={SHELL}>
-            <Stepper total={questions.length} index={index} />
-
-            {/*
-                The Medical Disclaimer travels with the Intake, not just the
-                cover: a Guardian who tapped through the gallery quickly must
-                still meet it before answering anything (S14).
-            */}
-            {scenario.safety ? <SafetyNotice safety={scenario.safety} /> : null}
-
-            {/* What the Situation already answered (17.4): shown, never asked. */}
-            {already.length > 0 ? (
-                <aside className="sketch-line bg-sage-soft rounded-2xl px-5 py-4">
-                    <p className="hand text-ink text-lg">
-                        From what you wrote —
-                    </p>
-                    <ul className="mt-1 flex flex-col gap-1">
-                        {already.map((item) => (
-                            <li
-                                key={item.key}
-                                className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm"
-                            >
-                                <span>
-                                    <span className="text-muted-foreground">
-                                        {item.label}{" "}
-                                    </span>
-                                    <span className="font-semibold">
-                                        {typeof answers[item.key] === "boolean"
-                                            ? answers[item.key]
-                                                ? "Yes"
-                                                : "Not yet"
-                                            : String(answers[item.key] ?? "")}
-                                    </span>
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => onChangePrefilled(item.key)}
-                                    className={NOTE_LINK}
-                                >
-                                    Change
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </aside>
-            ) : null}
-
-            <h1 className="text-balance text-3xl sm:text-4xl">
-                {question.label}
-            </h1>
-
-            <AnswerField
-                key={question.key}
-                question={question}
-                value={answers[question.key]}
-                last={index === questions.length - 1}
-                onAnswer={(value) => onAnswer(question.key, value)}
-            />
-
-            <div className="mt-auto flex items-center gap-4">
-                <BackLink onBack={onBack} />
-                {question.required ? null : (
-                    <button
-                        type="button"
-                        onClick={() => onSkip(question.key)}
-                        className={NOTE_LINK}
-                    >
-                        Skip
-                    </button>
-                )}
-            </div>
-        </main>
-    );
-}
-
-/** The visual stepper: drawn beads on a thread, not a progress bar. */
-function Stepper({ total, index }: { total: number; index: number }) {
-    return (
-        <div className="flex items-center gap-2" aria-hidden>
-            {Array.from({ length: total }, (_, position) => (
-                <span
-                    key={position}
-                    className={`sketch-line h-3 flex-1 rounded-full transition duration-base ease-gentle ${
-                        position < index
-                            ? "bg-sage"
-                            : position === index
-                              ? "bg-coral"
-                              : "bg-paper"
-                    }`}
-                />
-            ))}
-            <span className="sr-only">
-                Question {index + 1} of {total}
-            </span>
-        </div>
-    );
-}
-
-function SafetyNotice({
-    safety,
-}: {
-    safety: NonNullable<ScenarioDetail["safety"]>;
-}) {
-    return (
-        <aside className="sketch-line bg-sun-soft rounded-2xl px-5 py-4">
-            <p className="text-sm">{safety.medicalDisclaimer}</p>
-            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                {safety.resources.map((resource) => (
-                    <li key={resource.name}>
-                        {resource.url ? (
-                            <a
-                                href={resource.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-sm font-semibold underline underline-offset-4"
-                            >
-                                {resource.name}
-                            </a>
-                        ) : (
-                            <span className="text-sm font-semibold">
-                                {resource.name}
-                                {resource.phone ? ` — ${resource.phone}` : ""}
-                            </span>
-                        )}
-                    </li>
-                ))}
-            </ul>
-        </aside>
-    );
-}
-
-/**
- * One question's answer. A pick (select, yes/no) commits on tap and carries
- * the Guardian to the next screen in one thumb movement; typed answers need a
- * confirm, because there is no way to know they have finished typing.
- */
-function AnswerField({
-    question,
-    value,
-    last,
-    onAnswer,
-}: {
-    question: ScenarioDetail["intakeQuestions"][number];
-    value: string | boolean | undefined;
-    last: boolean;
-    onAnswer: (value: string | boolean) => void;
-}) {
-    const [typed, setTyped] = useState(typeof value === "string" ? value : "");
-
-    if (question.type === "select") {
-        return (
-            <ul className="grid gap-4 sm:grid-cols-2">
-                {(question.options ?? []).map((option, position) => (
-                    <li key={option}>
-                        <button
-                            type="button"
-                            onClick={() => onAnswer(option)}
-                            aria-pressed={value === option}
-                            className={`${TILE} flex items-center gap-4 px-5 py-5 ${
-                                value === option ? "bg-coral-soft" : ""
-                            }`}
-                        >
-                            <ChoiceMark
-                                index={position}
-                                className="size-12 shrink-0"
-                            />
-                            <span className="font-display text-xl">
-                                {option}
-                            </span>
-                        </button>
-                    </li>
-                ))}
-            </ul>
-        );
-    }
-
-    if (question.type === "boolean") {
-        return (
-            <div className="grid grid-cols-2 gap-4">
-                {([true, false] as const).map((answer) => (
-                    <button
-                        key={String(answer)}
-                        type="button"
-                        onClick={() => onAnswer(answer)}
-                        aria-pressed={value === answer}
-                        className={`${TILE} flex flex-col items-center gap-3 px-5 py-8 ${
-                            value === answer ? "bg-coral-soft" : ""
-                        }`}
-                    >
-                        {answer ? (
-                            <YesMark className="size-14" />
-                        ) : (
-                            <NoMark className="size-14" />
-                        )}
-                        <span className="font-display text-xl">
-                            {answer ? "Yes" : "Not yet"}
-                        </span>
-                    </button>
-                ))}
-            </div>
-        );
-    }
-
-    return (
-        <form
-            className="flex flex-col gap-5"
-            onSubmit={(event) => {
-                event.preventDefault();
-                if (typed.trim()) onAnswer(typed);
-            }}
-        >
-            <input
-                type={question.type === "date" ? "date" : "text"}
-                value={typed}
-                autoFocus
-                enterKeyHint={last ? "go" : "next"}
-                onChange={(event) => setTyped(event.target.value)}
-                aria-label={question.label}
-                className="sketch-line bg-card w-full rounded-2xl px-5 py-4 font-display text-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <button
-                type="submit"
-                disabled={!typed.trim()}
-                className={`${PRIMARY} self-start`}
-            >
-                {last ? "See the plan" : "Next"}
-            </button>
-        </form>
     );
 }

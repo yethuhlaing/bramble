@@ -169,4 +169,44 @@ describe("buildPagePlan", () => {
             EngineError,
         );
     });
+
+    /**
+     * E17.5 revised — a confirmed Blueprint steers the page it describes.
+     * This is what makes correcting the plan change the Book rather than a
+     * caption about it.
+     */
+    describe("the Blueprint's steer", () => {
+        it("reaches the prompt of the page it plans, and no other", () => {
+            const plan = buildPagePlan(skeleton, profileWithDog, intake, {
+                steers: { opening: "Maya wakes to the sound of the cot." },
+            });
+            const opening = plan.pages.find((p) => p.beatId === "opening");
+            const worry = plan.pages.find((p) => p.beatId === "worry");
+            expect(opening?.steer).toBe("Maya wakes to the sound of the cot.");
+            expect(opening?.prompt).toContain(
+                "Maya wakes to the sound of the cot.",
+            );
+            expect(worry?.steer).toBeUndefined();
+            expect(worry?.prompt).not.toContain("cot");
+        });
+
+        it("never touches the fixed text a Beat's Variant owns", () => {
+            const plain = buildPagePlan(skeleton, profileWithDog, intake);
+            const steered = buildPagePlan(skeleton, profileWithDog, intake, {
+                steers: { opening: "Maya wakes to the sound of the cot." },
+            });
+            expect(steered.pages.map((p) => p.template)).toEqual(
+                plain.pages.map((p) => p.template),
+            );
+            expect(steered.pages.map((p) => p.slots)).toEqual(
+                plain.pages.map((p) => p.slots),
+            );
+        });
+
+        it("plans identically to before composition existed when there is none", () => {
+            expect(buildPagePlan(skeleton, profileWithDog, intake, {})).toEqual(
+                buildPagePlan(skeleton, profileWithDog, intake),
+            );
+        });
+    });
 });
