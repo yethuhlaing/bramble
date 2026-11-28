@@ -80,7 +80,10 @@ export default function GeneratingScene({
             />
 
             <div className="max-w-md">
-                <h1 className="text-balance text-3xl sm:text-4xl">
+                <p className="eyebrow text-coral">
+                    {failed ? "Stopped" : "In the making"}
+                </p>
+                <h1 className="mt-2 text-balance text-3xl sm:text-4xl">
                     {failed
                         ? "Pip put the pencil down"
                         : title
@@ -152,6 +155,13 @@ type TileState = "waiting" | "written" | "painted";
  * progress stream is not the place for it — so a finished tile is a drawn
  * stand-in, and the Preview a moment later is the first sight of the real
  * thing.
+ *
+ * Each state moves differently, so the desk can be read at a glance from
+ * across a dark room: a page still queued breathes, the page being worked
+ * on has a light passing over it and a pencil moving on it, and a finished
+ * page pops into place and stays still. The thin rule underneath is the
+ * same three states counted up — honest arithmetic over the job's own
+ * events, never a timer.
  */
 function Spread({
     pageCount,
@@ -166,13 +176,15 @@ function Spread({
 }) {
     // Before the first event the plan's size is unknown. An invented count
     // would be a lie of exactly the kind the bar used to tell, so the grid
-    // simply waits a beat.
+    // shows the shape of a book and waits a beat.
     if (pageCount < 1) {
-        return <p className="hand">Laying out the pages…</p>;
+        return <WaitingForPlan />;
     }
 
     const pages = Array.from({ length: pageCount }, (_, index) => index + 1);
     const painted = illustrated.size + (cover ? 1 : 0);
+    const total = pageCount * 2 + 1; // every page written, every page painted, the cover
+    const done = written.size + painted;
 
     return (
         <div className="w-full">
@@ -183,12 +195,14 @@ function Spread({
                 <Tile
                     key="cover"
                     label="Cover"
+                    index={0}
                     state={cover ? "painted" : "waiting"}
                 />
                 {pages.map((pageNumber) => (
                     <Tile
                         key={pageNumber}
                         label={`Page ${pageNumber}`}
+                        index={pageNumber}
                         state={
                             illustrated.has(pageNumber)
                                 ? "painted"
@@ -199,10 +213,55 @@ function Spread({
                     />
                 ))}
             </ul>
-            <p className="mt-3 font-semibold text-muted-foreground text-sm">
+
+            <Rule done={done} total={total} />
+
+            <p className="mt-2 text-sm font-semibold text-muted-foreground">
                 {written.size} of {pageCount} written · {painted} of{" "}
                 {pageCount + 1} painted
             </p>
+        </div>
+    );
+}
+
+/** The plan has not arrived, so the desk is empty paper, still breathing. */
+function WaitingForPlan() {
+    return (
+        <div className="w-full">
+            <ul aria-hidden className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[0, 1, 2, 3].map((slot) => (
+                    <li
+                        key={slot}
+                        className="ink-breathe aspect-[3/4] rounded-2xl border-2 border-dashed border-ink/15 bg-card/40"
+                        style={{ animationDelay: `${slot * 220}ms` }}
+                    />
+                ))}
+            </ul>
+            <p className="hand mt-3">Laying out the pages…</p>
+        </div>
+    );
+}
+
+/**
+ * One hairline of progress under the grid. It counts finished work only —
+ * a page written is one step, that page painted is another — so it can
+ * never run ahead of the book.
+ */
+function Rule({ done, total }: { done: number; total: number }) {
+    const percent = Math.round((done / total) * 100);
+    return (
+        <div
+            className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-ink/8"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={done}
+            aria-label="How much of the book is finished"
+        >
+            <div
+                className="h-full rounded-full bg-coral transition-[width] duration-slow ease-gentle"
+                style={{ width: `${Math.max(percent, 2)}%` }}
+            />
         </div>
     );
 }
@@ -213,30 +272,51 @@ const STATE_LABEL: Record<TileState, string> = {
     painted: "painted",
 };
 
-function Tile({ label, state }: { label: string; state: TileState }) {
+function Tile({
+    label,
+    index,
+    state,
+}: {
+    label: string;
+    index: number;
+    state: TileState;
+}) {
     return (
         <li
             className={[
                 "relative flex aspect-[3/4] flex-col items-center justify-center gap-1.5",
-                "rounded-2xl transition duration-base ease-gentle",
+                "rounded-2xl transition duration-slow ease-gentle",
                 // A page that exists is paper on the desk; one still to come
                 // is only pencilled in, a soft dashed promise.
                 state === "waiting"
                     ? "border-2 border-dashed border-ink/15 bg-card/40"
                     : "sketch-panel",
+                // The page being written has the light moving over it.
+                state === "written" ? "ink-shimmer bg-sun-soft/50" : "",
                 state === "painted" ? "bg-coral-soft" : "",
             ].join(" ")}
+            style={
+                {
+                    // The queued pages breathe out of step with each other,
+                    // so the grid looks alive rather than strobing.
+                    "--shimmer-delay": `${index * 90}ms`,
+                } as React.CSSProperties
+            }
             aria-label={`${label}: ${STATE_LABEL[state]}`}
         >
             {state === "painted" ? (
-                <TickMark aria-hidden className="size-7 text-primary" />
+                <TickMark aria-hidden className="ink-pop size-7 text-primary" />
             ) : state === "written" ? (
                 <PencilMark
                     aria-hidden
-                    className="size-7 text-ink motion-safe:animate-pulse"
+                    className="ink-scribble size-7 text-ink"
                 />
             ) : (
-                <SparkMark aria-hidden className="size-6 text-ink/25" />
+                <SparkMark
+                    aria-hidden
+                    className="ink-breathe size-6 text-ink/25"
+                    style={{ animationDelay: `${index * 220}ms` }}
+                />
             )}
             <span
                 className={[

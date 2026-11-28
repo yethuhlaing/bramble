@@ -76,8 +76,8 @@ export function RoutedStep({
     return (
         <main className={SHELL}>
             <header>
-                <p className="hand text-coral text-xl">Please read this —</p>
-                <h1 className="mt-1 text-3xl">This is bigger than a story</h1>
+                <p className="eyebrow text-coral">Please read this</p>
+                <h1 className="mt-2 text-3xl">This is bigger than a story</h1>
                 <p className="mt-2 text-base">
                     What you described needs a person, not a book. These are
                     people who can help right now. Nothing you typed has been

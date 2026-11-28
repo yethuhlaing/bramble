@@ -247,8 +247,8 @@ function FinaliseMoment({
     return (
         <div className="flex max-w-md flex-col items-center gap-5 text-center">
             <div>
-                <p className="hand text-coral text-xl">The last page —</p>
-                <h2 className="mt-1 text-balance text-3xl sm:text-4xl">
+                <p className="eyebrow text-coral">The last page</p>
+                <h2 className="mt-2 text-balance text-3xl sm:text-4xl">
                     {title ? `That's ${title}.` : "That's the whole story."}
                 </h2>
             </div>

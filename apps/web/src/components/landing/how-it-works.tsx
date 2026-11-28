@@ -53,7 +53,7 @@ export function HowItWorks() {
             className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 py-16 md:px-8 md:py-20"
         >
             <div className="mx-auto max-w-2xl text-center">
-                <p className="hand text-coral text-xl">
+                <p className="eyebrow text-coral">
                     One impactful story at a time
                 </p>
                 <h2 className="mt-2 text-4xl text-balance md:text-5xl">

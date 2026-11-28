@@ -67,8 +67,8 @@ export function Hero() {
 
             <div className="grid grid-cols-2 items-end gap-x-4 gap-y-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2.3fr)_minmax(0,1.1fr)] lg:gap-x-2">
                 <div className="col-span-2 self-center text-center lg:order-2 lg:col-span-1">
-                    <p className="hand text-coral text-2xl md:text-3xl">
-                        Tonight&rsquo;s bedtime story, written today —
+                    <p className="eyebrow text-coral text-sm md:text-base">
+                        Tonight&rsquo;s bedtime story, written today
                     </p>
                     <h1 className="mt-4 text-6xl leading-[0.98] text-balance md:text-7xl xl:text-8xl">
                         Putting your child inside{" "}

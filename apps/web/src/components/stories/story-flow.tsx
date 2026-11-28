@@ -404,8 +404,8 @@ function NoChildYet() {
     return (
         <main className={SHELL}>
             <header>
-                <p className="hand text-coral text-xl">First things first —</p>
-                <h1 className="mt-1 text-3xl">
+                <p className="eyebrow text-coral">First things first</p>
+                <h1 className="mt-2 text-3xl">
                     A story needs someone to be about
                 </h1>
                 <p className="mt-2 text-muted-foreground">
@@ -493,8 +493,8 @@ function TemplatesStep({
     return (
         <main className={SHELL}>
             <header>
-                <p className="hand text-coral text-xl">Ready-made —</p>
-                <h1 className="mt-1 text-3xl">
+                <p className="eyebrow text-coral">Ready-made</p>
+                <h1 className="mt-2 text-3xl">
                     Start from a <SquiggleWord>template</SquiggleWord> for{" "}
                     {childName}
                 </h1>

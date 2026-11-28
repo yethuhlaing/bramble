@@ -43,7 +43,7 @@ export function Pricing() {
             className="mx-auto w-full max-w-5xl scroll-mt-24 px-5 py-16 md:px-8 md:py-20"
         >
             <div className="mx-auto max-w-2xl text-center">
-                <p className="hand text-coral text-xl">Simple on purpose</p>
+                <p className="eyebrow text-coral">Simple on purpose</p>
                 <h2 className="mt-2 text-4xl text-balance md:text-5xl">
                     One price, no subscription
                 </h2>

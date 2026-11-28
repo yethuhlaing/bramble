@@ -1,26 +1,22 @@
 import { InkDefs } from "@bramble/ui/components/sketch/ink-defs";
 import type { Metadata } from "next";
-import { Andika, Caveat, DM_Sans, Fredoka, Nunito } from "next/font/google";
+import { Andika, DM_Sans, Fredoka } from "next/font/google";
 
 import "../index.css";
 import Providers from "@/components/providers";
 
 /*
- * Five faces, five jobs — see the header of globals.css.
- *   Fredoka    hero titles, the wordmark, badges: personality in small doses
- *   Nunito     every other heading and every button: soft, rounded, polished
- *   DM Sans    everything a parent actually has to read
+ * Three faces, three jobs — see the header of globals.css.
+ *   Fredoka    every heading, the wordmark, badges and buttons
+ *   DM Sans    everything a parent reads or types, and every aside
  *   Andika     the story's own text: letterforms kids are taught to write
- *   Caveat     the pencil in the margin: captions, asides, counts
+ *
+ * It used to be five. Nunito and Caveat went because a single screen was
+ * showing four of them at once, which reads as noise rather than character;
+ * the voices are carried by size, weight and colour instead.
  */
 const fredoka = Fredoka({
     variable: "--font-fredoka",
-    subsets: ["latin"],
-    display: "swap",
-});
-
-const nunito = Nunito({
-    variable: "--font-nunito",
     subsets: ["latin"],
     display: "swap",
 });
@@ -38,12 +34,6 @@ const andika = Andika({
     display: "swap",
 });
 
-const caveat = Caveat({
-    variable: "--font-caveat",
-    subsets: ["latin"],
-    display: "swap",
-});
-
 export const metadata: Metadata = {
     title: "Bramble",
     description: "Stories drawn for one child, by the grown-up who knows them.",
@@ -57,7 +47,7 @@ export default function RootLayout({
     return (
         <html lang="en">
             <body
-                className={`${fredoka.variable} ${nunito.variable} ${dmSans.variable} ${andika.variable} ${caveat.variable} antialiased`}
+                className={`${fredoka.variable} ${dmSans.variable} ${andika.variable} antialiased`}
             >
                 {/* The pen's filters. Painted once, used by every drawing. */}
                 <InkDefs />

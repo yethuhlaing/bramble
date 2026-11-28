@@ -35,7 +35,7 @@ export function Faq() {
             className="mx-auto w-full max-w-3xl scroll-mt-24 px-5 py-16 md:px-8 md:py-20"
         >
             <div className="text-center">
-                <p className="hand text-coral text-xl">Before you ask</p>
+                <p className="eyebrow text-coral">Before you ask</p>
                 <h2 className="mt-2 text-4xl text-balance md:text-5xl">
                     Questions, answered
                 </h2>

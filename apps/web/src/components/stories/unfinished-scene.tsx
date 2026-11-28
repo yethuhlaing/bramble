@@ -97,7 +97,7 @@ export default function UnfinishedScene({
                         key={page.pageNumber}
                         className="sketch-panel rounded-2xl px-5 py-4"
                     >
-                        <p className="hand text-coral text-base">
+                        <p className="eyebrow text-coral">
                             Page {page.pageNumber}
                         </p>
                         <p className="mt-1 text-pretty">{page.text}</p>

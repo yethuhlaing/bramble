@@ -17,6 +17,7 @@ import type {
 import { useTRPC } from "@/utils/trpc";
 
 import { BackLink, NOTE_LINK, PRIMARY, QUIET, SHELL } from "./furniture";
+import { PipAtWork, PlanSketch } from "./plan-sketch";
 
 /**
  * The Blueprint (E17.5, 17.6; ADR 0009): what we understood, before anything
@@ -119,26 +120,35 @@ export function BlueprintStep({
     if (!blueprint) {
         return (
             <main className={SHELL}>
-                <p className="hand text-coral text-xl">One moment —</p>
-                <h1 className="text-3xl">
-                    {query.error
-                        ? "That plan would not hold together"
-                        : "Drawing up the plan…"}
-                </h1>
-                {query.error ? (
-                    <>
-                        <p className="text-muted-foreground">
-                            {query.error.message}
+                <header className="flex items-start gap-4">
+                    <PipAtWork className="size-14 shrink-0 motion-safe:animate-bounce motion-safe:[animation-duration:2.4s]" />
+                    <div>
+                        <p className="eyebrow text-coral">One moment</p>
+                        <h1 className="mt-2 text-3xl">
+                            {query.error
+                                ? "That plan would not hold together"
+                                : "Drawing up the plan…"}
+                        </h1>
+                        <p className="mt-2 max-w-prose text-muted-foreground">
+                            {query.error
+                                ? query.error.message
+                                : `Working out the shape of ${child.name}'s story. Nothing is made yet, and you will read all of it before anything is.`}
                         </p>
-                        <button
-                            type="button"
-                            onClick={onStartOver}
-                            className={PRIMARY}
-                        >
-                            Tell us a bit more
-                        </button>
-                    </>
-                ) : null}
+                    </div>
+                </header>
+
+                {query.error ? (
+                    <button
+                        type="button"
+                        onClick={onStartOver}
+                        className={`${PRIMARY} self-start`}
+                    >
+                        Tell us a bit more
+                    </button>
+                ) : (
+                    <PlanSketch />
+                )}
+
                 <BackLink onBack={onBack} />
             </main>
         );
@@ -147,7 +157,7 @@ export function BlueprintStep({
     return (
         <main className={SHELL}>
             <header>
-                <p className="hand text-coral text-xl">Before we make it —</p>
+                <p className="eyebrow text-coral">Before we make it</p>
                 <h1 className="mt-1 text-3xl">
                     Here&rsquo;s the <SquiggleWord>plan</SquiggleWord> for{" "}
                     {child.name}
@@ -406,7 +416,7 @@ function Arc({
             >
                 {arc.map((step, index) => (
                     <li key={step.beatId} className="flex gap-3">
-                        <span className="hand text-coral w-5 shrink-0 text-right">
+                        <span className="w-5 shrink-0 text-right text-sm font-bold text-coral">
                             {index + 1}
                         </span>
                         <span>
@@ -422,7 +432,15 @@ function Arc({
             </ol>
 
             {composing ? (
-                <p className="hand text-muted-foreground text-lg">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                    {[0, 1, 2].map((dot) => (
+                        <span
+                            key={dot}
+                            aria-hidden
+                            className="ink-dot size-1.5 rounded-full bg-coral"
+                            style={{ animationDelay: `${dot * 160}ms` }}
+                        />
+                    ))}
                     Thinking it through again…
                 </p>
             ) : asking ? (

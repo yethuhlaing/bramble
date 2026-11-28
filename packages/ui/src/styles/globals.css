@@ -11,7 +11,7 @@
  * books — so the surface borrows the energy of a well-made children's brand:
  * warm cream paper, deep cocoa ink, and four crayon brights (orange, green,
  * blue, yellow) used in big confident fields. Headings are a friendly serif
- * (Fraunces); body is Inter; Caveat remains the pencil note in the margin.
+ * (Fredoka); body is DM Sans; asides are the same face set in italic.
  *
  * Light is the default page. `.dark` is the same room at night: the paper
  * darkens to warm cocoa, the brights stay bright.
@@ -26,13 +26,16 @@
  *   --sun     brand yellow                        --sun-soft   its wash
  *   --cocoa   the dark band (stats bars, footers) --cocoa-foreground
  *
- * Fonts — five faces, five jobs, all loaded via next/font in the app:
- *   --font-display  Fredoka    hero titles, wordmark, badges, big numbers
- *   --font-heading  Nunito     h2–h4 and every button
- *   --font-sans     DM Sans    parent-facing body text
- *   --font-story    Andika     the story's own text (reader pages) — the
- *                              letterforms children are taught to write
- *   --font-hand     Caveat     the pencil note in the margin
+ * Fonts — TWO faces for the interface, one for the book. Five faces on one
+ * screen read as a ransom note, so the voices are now carried by size,
+ * weight and colour rather than by swapping typeface:
+ *   --font-display  Fredoka    every heading, the wordmark, badges, buttons
+ *   --font-sans     DM Sans    everything a parent reads or types
+ *   --font-story    Andika     the story's own text (reader pages only) —
+ *                              the letterforms children are taught to write
+ *   --font-heading             alias of --font-display (kept for callers)
+ *   --font-hand                alias of --font-sans; `.hand` is now an
+ *                              italic aside, not a second handwriting face
  */
 
 :root,
@@ -136,15 +139,16 @@
     --font-sans:
         var(--font-dmsans, "DM Sans"), ui-sans-serif, system-ui, sans-serif;
     --font-display:
-        var(--font-fredoka, Fredoka), var(--font-nunito, Nunito), ui-rounded,
-        ui-sans-serif, system-ui, sans-serif;
+        var(--font-fredoka, Fredoka), ui-rounded, ui-sans-serif, system-ui,
+        sans-serif;
     --font-heading:
-        var(--font-nunito, Nunito), ui-rounded, ui-sans-serif, system-ui,
+        var(--font-fredoka, Fredoka), ui-rounded, ui-sans-serif, system-ui,
         sans-serif;
     --font-story:
         var(--font-andika, Andika), Verdana, ui-sans-serif, system-ui,
         sans-serif;
-    --font-hand: var(--font-caveat, Caveat), "Segoe Script", cursive;
+    --font-hand:
+        var(--font-dmsans, "DM Sans"), ui-sans-serif, system-ui, sans-serif;
     --font-serif: "Iowan Old Style", Palatino, Georgia, serif;
     --color-cream: var(--cream);
     --color-paper: var(--paper);
@@ -218,17 +222,18 @@
     html {
         @apply font-sans;
     }
-    /* Fredoka carries the hero; Nunito carries every working heading. */
+    /* Fredoka carries every heading; weight separates the hero from the
+       working headings, so nothing has to change typeface to be heard. */
     h1 {
         @apply font-display font-semibold tracking-tight;
     }
     h2,
     h3,
     h4 {
-        @apply font-heading font-bold tracking-tight;
+        @apply font-display font-semibold tracking-tight;
     }
     button {
-        @apply font-heading;
+        @apply font-display;
     }
 }
 
@@ -297,10 +302,18 @@
 
     /* -------------------------------------------------------- the margins */
 
-    /* Marginalia: a note in pencil beside the thing it is about. */
+    /* Marginalia: an aside beside the thing it is about. It used to be a
+       second handwriting face; it is now the same face, set smaller and
+       italic, which says "aside" without adding a font to the page. */
     .hand {
         font-family: var(--font-hand);
-        @apply text-muted-foreground text-lg leading-tight;
+        @apply text-muted-foreground text-base leading-snug italic;
+    }
+
+    /* The small line above a title that says where you are. One size, one
+       weight, everywhere — it replaces the handwritten eyebrow. */
+    .eyebrow {
+        @apply font-display text-xs font-bold uppercase tracking-[0.18em];
     }
 
     /* A word underlined with one confident crayon stroke. */
@@ -418,6 +431,148 @@
     @media (prefers-reduced-motion: reduce) {
         .pip-hop {
             animation: none !important;
+        }
+    }
+
+    /* ------------------------------------------------------- the waiting */
+
+    /*
+     * Three ways of saying "this is being made", and no spinners anywhere:
+     * a page not yet written breathes, a page being worked on has a light
+     * passing over it, and a page that just arrived pops into place.
+     */
+
+    /* A light passing over paper that is being worked on. */
+    @keyframes ink-shimmer {
+        0% {
+            background-position: -140% 0;
+        }
+        100% {
+            background-position: 240% 0;
+        }
+    }
+    .ink-shimmer {
+        position: relative;
+        overflow: hidden;
+    }
+    .ink-shimmer::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            100deg,
+            transparent 20%,
+            color-mix(in oklab, var(--sun) 40%, transparent) 50%,
+            transparent 80%
+        );
+        background-size: 220% 100%;
+        animation: ink-shimmer 1.9s var(--motion-ease-gentle) infinite;
+        /* The light reaches each line a beat apart: set --shimmer-delay on
+           the element, since inline styles cannot address the pseudo. */
+        animation-delay: var(--shimmer-delay, 0ms);
+        pointer-events: none;
+    }
+
+    /* A slow breath, for everything still queued. */
+    @keyframes ink-breathe {
+        0%,
+        100% {
+            opacity: 0.45;
+        }
+        50% {
+            opacity: 0.9;
+        }
+    }
+    .ink-breathe {
+        animation: ink-breathe 2.6s var(--motion-ease-gentle) infinite;
+    }
+
+    /* A finished thing landing on the desk. */
+    @keyframes ink-pop {
+        0% {
+            scale: 0.6;
+            opacity: 0;
+            rotate: -8deg;
+        }
+        60% {
+            scale: 1.12;
+            opacity: 1;
+            rotate: 3deg;
+        }
+        100% {
+            scale: 1;
+            opacity: 1;
+            rotate: 0deg;
+        }
+    }
+    .ink-pop {
+        animation: ink-pop 420ms var(--motion-ease-bounce) backwards;
+    }
+
+    /* A line of text arriving in a conversation. */
+    @keyframes ink-rise {
+        from {
+            opacity: 0;
+            translate: 0 8px;
+        }
+        to {
+            opacity: 1;
+            translate: 0 0;
+        }
+    }
+    .ink-rise {
+        animation: ink-rise var(--motion-duration-base)
+            var(--motion-ease-gentle) backwards;
+    }
+
+    /* The pencil moving while a page is written. */
+    @keyframes ink-scribble {
+        0%,
+        100% {
+            rotate: -9deg;
+            translate: -1px 1px;
+        }
+        50% {
+            rotate: 9deg;
+            translate: 1px -1px;
+        }
+    }
+    .ink-scribble {
+        animation: ink-scribble 900ms var(--motion-ease-gentle) infinite;
+        transform-origin: 70% 80%;
+    }
+
+    /* Waiting dots that bounce rather than blink. */
+    @keyframes ink-dot {
+        0%,
+        70%,
+        100% {
+            translate: 0 0;
+            opacity: 0.35;
+        }
+        35% {
+            translate: 0 -5px;
+            opacity: 1;
+        }
+    }
+    .ink-dot {
+        animation: ink-dot 1.1s var(--motion-ease-gentle) infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ink-shimmer::after,
+        .ink-breathe,
+        .ink-pop,
+        .ink-rise,
+        .ink-scribble,
+        .ink-dot {
+            animation: none !important;
+        }
+        .ink-rise,
+        .ink-pop {
+            opacity: 1;
+            translate: none;
+            scale: 1;
         }
     }
 }

@@ -164,13 +164,13 @@ export default function DesignPage() {
             <Section title="Type scale">
                 <div className="space-y-2">
                     <p className="font-display text-4xl">
-                        Display 4xl — Baloo 2
+                        Display 4xl — Fredoka
                     </p>
                     <p className="font-display text-2xl">
                         Display 2xl — for section headings
                     </p>
                     <p className="text-base">
-                        Body base — Nunito, for short parent-facing copy that
+                        Body base — DM Sans, for short parent-facing copy that
                         stays easy to read.
                     </p>
                     <p className="text-sm text-muted-foreground">

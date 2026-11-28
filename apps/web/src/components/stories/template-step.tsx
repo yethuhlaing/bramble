@@ -68,8 +68,8 @@ export function TemplateStep({
     return (
         <main className={SHELL}>
             <header>
-                <p className="hand text-coral text-xl">{scenario.title} —</p>
-                <h1 className="mt-1 text-3xl">
+                <p className="eyebrow text-coral">{scenario.title}</p>
+                <h1 className="mt-2 text-3xl">
                     Tell us how this one goes for{" "}
                     <SquiggleWord>{childName}</SquiggleWord>
                 </h1>
