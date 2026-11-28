@@ -1,11 +1,18 @@
 import { book } from "@bramble/db/schema/book";
-import { scenario, skeletonVersion, story } from "@bramble/db/schema/story";
-import type { Skeleton } from "@bramble/story";
+import { story } from "@bramble/db/schema/story";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import {
+    ALLOW,
+    promptFor,
+    startComposedStory,
+    stubSafeStory,
+    STORY_BACK_MATTER,
+    STORY_PROFILE,
+} from "../testing/story-fixture";
 
 /**
  * S10: preview, inline text edit, Page text regenerate with a retry budget,
@@ -16,155 +23,36 @@ import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
  * Art regeneration is S9's; here only the text half of "Page regenerate".
  */
 
-const bands = (guidance: string) =>
-    Object.fromEntries(
-        ["2-4", "5-7", "8-10"].map((band) => [band, [{ id: "v1", guidance }]]),
-    ) as Skeleton["beats"][number]["variants"];
-
-const SKELETON: Skeleton = {
-    kind: "short",
-    beats: [
-        {
-            id: "opening",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} wakes up. {{slot:narration}}"),
-        },
-        {
-            id: "worry",
-            requiredVariables: ["childName", "worry"],
-            variants: bands(
-                "{{childName}} worries about {{worry}}. {{slot:narration}}",
-            ),
-        },
-        {
-            id: "comfort",
-            requiredVariables: ["childName"],
-            variants: bands(
-                "{{childName}} breathes deeply. {{slot:narration}}",
-            ),
-        },
-        {
-            id: "try",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} tries. {{slot:narration}}"),
-        },
-        {
-            id: "succeed",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} manages it. {{slot:narration}}"),
-        },
-        {
-            id: "close",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} sleeps. {{slot:narration}}"),
-        },
-    ],
-};
-
-const INTAKE_QUESTIONS = [
-    { key: "worry", label: "What is the worry?", type: "text", required: true },
-    {
-        key: "firstDay",
-        label: "When is the first day?",
-        type: "date",
-        required: false,
-    },
-    {
-        key: "excited",
-        label: "Is there any excitement too?",
-        type: "boolean",
-        required: false,
-    },
-];
-
-const PROFILE = {
-    name: "Ayla",
-    ageBand: "5-7",
-    readingLevel: "early_reader",
-    pronouns: "she/her",
-    familyStructure: "single_parent",
-    appearance: {
-        skinTone: "light brown",
-        hairColour: "black",
-        hairTexture: "curly",
-        hairLength: "short",
-        eyeColour: "brown",
-        glasses: false,
-        freckles: false,
-        wheelchair: false,
-        hearingAid: false,
-        prosthetic: false,
-        birthmark: false,
-        feedingTube: false,
-    },
-    worldDetails: {},
-} as const;
-
-const WORRY = "the first day at a new school";
-const ALLOW = { allowed: true, reason: null };
-
-const TITLE = "Ayla and the New School";
-const DEDICATION = "For Ayla, who is braver than she knows.";
-const PARENT_LETTER = {
-    whatItDoes: "This Story helps Ayla rehearse a big change in a safe place.",
-    howToUse: "Read it together at bedtime and pause where she pauses.",
-    promptOne: "What do you think Ayla was most worried about?",
-    promptTwo: "What helped Ayla feel braver?",
-    promptThree: "What would you pack for your own first day?",
-};
-
 describe("story preview, edit, regenerate and Finalise (S10)", () => {
     let h: AuthedHarness;
-    let scenarioId: string;
 
-    /** One allow per moderation call, as in story.test.ts (S14). */
-    function stubSafeGeneration() {
-        h.ai.stubText(WORRY, ALLOW);
-        h.ai.stubText("the title and the dedication", {
-            title: TITLE,
-            dedication: DEDICATION,
-        });
-        h.ai.stubText(TITLE, ALLOW);
-        h.ai.stubText("Parent Letter", PARENT_LETTER);
-        h.ai.stubText("This Story helps", ALLOW);
-        const narrations: Array<[string, string]> = [
-            ["wakes up. {{slot:", "SAFE-PAGE-OPENING"],
-            [`worries about ${WORRY}. {{slot:`, "SAFE-PAGE-WORRY"],
-            ["breathes deeply. {{slot:", "SAFE-PAGE-COMFORT"],
-            ["tries. {{slot:", "SAFE-PAGE-TRY"],
-            ["manages it. {{slot:", "SAFE-PAGE-SUCCEED"],
-            ["sleeps. {{slot:", "SAFE-PAGE-CLOSE"],
-        ];
-        for (const [fragment, narration] of narrations) {
-            h.ai.stubText(fragment, { narration });
-            h.ai.stubText(narration, ALLOW);
-        }
-    }
+    const TITLE = STORY_BACK_MATTER.title;
+    const DEDICATION = STORY_BACK_MATTER.dedication;
 
-    /** Stubs are one-shot: re-arm the "worry" Page for one regeneration. */
-    function stubWorryRegeneration(narration: string) {
-        h.ai.stubText(`worries about ${WORRY}. {{slot:`, { narration });
-        h.ai.stubText(narration, ALLOW);
+    /**
+     * What one Page-text regeneration (S10) comes back with, and its
+     * moderation allow. Keyed on the page's own prompt fragment — a composed
+     * page's prompt carries the whole plan, so a plan line would match every
+     * page rather than this one.
+     */
+    function stubWorryRegeneration(line: string) {
+        h.ai.stubText(promptFor("worry"), { narration: line });
+        h.ai.stubText(line, ALLOW);
     }
 
     async function createChild() {
-        const view = await h.caller.child.create({ ...PROFILE });
+        const view = await h.caller.child.create({ ...STORY_PROFILE });
         await h.caller.characterSheet.generate({ childId: view.id });
         return view;
     }
 
     async function startStory(childId: string) {
-        return h.caller.story.start({
-            childId,
-            scenarioId,
-            kind: "short",
-            intakeAnswers: { worry: WORRY },
-        });
+        return h.caller.story.start(startComposedStory(childId));
     }
 
     async function readyStory(childId: string) {
         const started = await startStory(childId);
-        stubSafeGeneration();
+        stubSafeStory(h);
         await h.caller.story.generate({ childId, storyId: started.id });
         const after = await h.caller.story.get({
             childId,
@@ -195,26 +83,6 @@ describe("story preview, edit, regenerate and Finalise (S10)", () => {
         });
         const health = await h.caller.platform.health();
         expect(health.dependencies.database).toBe(true);
-
-        scenarioId = crypto.randomUUID();
-        await h.db.insert(scenario).values({
-            id: scenarioId,
-            slug: `new-school-${scenarioId}`,
-            category: "life_change",
-            title: "A new school",
-            blurb: "Starting somewhere new",
-            ageBands: ["2-4", "5-7", "8-10"],
-            intakeQuestions: INTAKE_QUESTIONS,
-            liveAt: new Date(),
-        });
-        await h.db.insert(skeletonVersion).values({
-            id: crypto.randomUUID(),
-            scenarioId,
-            kind: "short",
-            version: 1,
-            content: SKELETON,
-            status: "live",
-        });
     });
 
     it("only a previewed Story can be finalised: nothing reaches a Child before the Guardian has reviewed it", async () => {
@@ -312,7 +180,7 @@ describe("story preview, edit, regenerate and Finalise (S10)", () => {
         await h.caller.child.update({
             childId: child.id,
             name: "Zeynep",
-            appearance: { ...PROFILE.appearance, hairColour: "red" },
+            appearance: { ...STORY_PROFILE.appearance, hairColour: "red" },
         });
 
         const [after] = await h.db

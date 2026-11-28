@@ -127,14 +127,43 @@ export type StoryMapping = {
 };
 
 /**
- * The Blueprint (E17.5) as confirmed before generation, frozen at `generate`.
- * Rendered by `buildBlueprint` in @bramble/story from the pinned Skeleton
- * version, Profile Version and Intake; this is the record of what the
- * Guardian was shown, for the audit log (12.9).
+ * The Brief (E17.1, revised): what the Conversation gathered, or what a
+ * Template prefilled. Shaped by `storyBriefSchema` in @bramble/story. The
+ * agent chooses its own labels, so this is deliberately not a fixed field
+ * set — see ADR 0009.
+ */
+export type StoryBrief = {
+    summary: string;
+    notes: Array<{ label: string; value: string }>;
+};
+
+/**
+ * The Blueprint (E17.5) as confirmed before generation, frozen at `start`.
+ * Rendered by `buildBlueprint` in @bramble/story from the Brief and the
+ * composed Arc; this is the record of what the Guardian was shown, for the
+ * audit log (12.9), and the only record of the Arc a composed Story was
+ * generated from.
+ *
+ * Several fields are optional, and all of them for the same reason: Stories
+ * made before ADR 0009 carry a Blueprint rendered from a pinned Skeleton and
+ * a catalogue Scenario. They are read back as they were written — a frozen
+ * Blueprint is a record of what someone confirmed, so it is never migrated
+ * into a shape they did not see.
  */
 export type StoryBlueprint = {
     kind: string;
-    scenario: {
+    /** The working title the agent proposed. Absent before ADR 0009. */
+    title?: string;
+    /** What this Story is about, from the Brief. Absent before ADR 0009. */
+    summary?: string;
+    /** The Template this began from, if any. Null for a composed Story. */
+    template?: {
+        id: string;
+        slug: string;
+        title: string;
+    } | null;
+    /** How the Scenario was reached. Only on Stories predating ADR 0009. */
+    scenario?: {
         id: string;
         slug: string;
         title: string;
@@ -144,10 +173,10 @@ export type StoryBlueprint = {
     };
     cast: string[];
     /**
-     * Each line is either the authored text of the Beat's Variant or the one
-     * an agent wrote for this Child (E17.5, revised). `source` says which,
-     * because "a clinician wrote this page's plan" and "a model did" are
-     * different facts and the audit log must be able to tell them apart.
+     * Each line is either one the agent wrote for this Child or the plain
+     * arc's line for that position. `source` says which, because "a model
+     * wrote this page's plan" and "it fell back" are different facts and the
+     * audit log must be able to tell them apart.
      */
     arc: Array<{
         beatId: string;
@@ -155,9 +184,13 @@ export type StoryBlueprint = {
         line: string;
         source?: "composed" | "authored";
     }>;
-    doing: string;
+    /** The Scenario's blurb. Only on Stories predating ADR 0009. */
+    doing?: string;
     lexicon: Array<{ canonical: string; family: string }>;
-    answers: Array<{ key: string; label: string; value: string | boolean }>;
+    /** The Brief's notes, correctable on the Blueprint. */
+    notes?: Array<{ label: string; value: string }>;
+    /** The Intake as answered. Only on Stories predating ADR 0009. */
+    answers?: Array<{ key: string; label: string; value: string | boolean }>;
     /** Whether any arc line was composed. Absent on Stories predating it. */
     composed?: boolean;
     /** Composed lines refused before the Guardian saw them, and why. */
@@ -178,12 +211,21 @@ export const story = pgTable(
         childId: text("child_id")
             .notNull()
             .references(() => child.id, { onDelete: "cascade" }),
-        scenarioId: text("scenario_id")
-            .notNull()
-            .references(() => scenario.id),
-        skeletonVersionId: text("skeleton_version_id")
-            .notNull()
-            .references(() => skeletonVersion.id),
+        /**
+         * The catalogue Template this Story began from, or null for one
+         * composed from a conversation (ADR 0009). Provenance only: a
+         * Template prefills the Brief and the Story is then composed exactly
+         * as any other is.
+         */
+        scenarioId: text("scenario_id").references(() => scenario.id),
+        /**
+         * The pinned Skeleton version, for Stories made before ADR 0009. A
+         * composed Story has no authored Skeleton to pin: its Arc is frozen
+         * in the Blueprint instead, which is what generation reads.
+         */
+        skeletonVersionId: text("skeleton_version_id").references(
+            () => skeletonVersion.id,
+        ),
         profileVersionId: text("profile_version_id")
             .notNull()
             .references(() => profileVersion.id),
@@ -198,10 +240,21 @@ export const story = pgTable(
         dedication: text("dedication"),
         /** Shaped by `parentLetterSchema` from @bramble/story. */
         parentLetter: jsonb("parent_letter").$type<StoryParentLetter>(),
-        /** Validated with `validateIntakeAnswers` before the Story starts. */
+        /**
+         * The Intake as answered, for a Story made before ADR 0009 against
+         * a Scenario's authored questions. A composed Story has none: what
+         * it knows is in the Brief.
+         */
         intakeAnswers: jsonb("intake_answers")
             .$type<StoryIntakeAnswers>()
-            .notNull(),
+            .notNull()
+            .default({}),
+        /**
+         * What the Conversation gathered (E17.1, revised), or what a
+         * Template prefilled. The input composition reads, and the record of
+         * what was asked for. Null for a Story made before ADR 0009.
+         */
+        brief: jsonb("brief").$type<StoryBrief>(),
         /**
          * The Situation (E17.1): what the Guardian typed into the Composer,
          * verbatim. The audit record of what was asked for. Null when the

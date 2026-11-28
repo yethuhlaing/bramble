@@ -2,13 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
     acceptComposed,
+    arcSteers,
     COMPOSE_LINE_MAX_LENGTH,
     composePrompt,
-    compositionSchemaFor,
     steersFrom,
 } from "./compose";
+import type { StoryBrief } from "./brief";
 import type { Sensitivities } from "./safety";
 
+/**
+ * The plain arc a composed Story falls back to, position by position. These
+ * stand in for `fallbackArc`'s lines in these tests: what matters is that a
+ * refused line is replaced by *something* readable, not which line.
+ */
 const authored = [
     { beatId: "ordinary-world", line: "Maya's day begins as it always does." },
     { beatId: "the-change", line: "Something is different today." },
@@ -20,35 +26,6 @@ const none: Sensitivities = {
     wordsToAvoid: [],
     knownTriggers: [],
 };
-
-describe("compositionSchemaFor", () => {
-    it("constrains beat ids to the pinned Skeleton", () => {
-        const schema = compositionSchemaFor(["a", "b"]);
-        expect(
-            schema.safeParse({
-                beats: [
-                    { beatId: "a", line: "one" },
-                    { beatId: "invented", line: "two" },
-                ],
-            }).success,
-        ).toBe(false);
-    });
-
-    it("requires exactly one line per Beat", () => {
-        const schema = compositionSchemaFor(["a", "b"]);
-        expect(
-            schema.safeParse({ beats: [{ beatId: "a", line: "x" }] }).success,
-        ).toBe(false);
-        expect(
-            schema.safeParse({
-                beats: [
-                    { beatId: "a", line: "x" },
-                    { beatId: "b", line: "y" },
-                ],
-            }).success,
-        ).toBe(true);
-    });
-});
 
 describe("acceptComposed", () => {
     it("keeps the Skeleton's order whatever order the agent answered in", () => {
@@ -194,7 +171,28 @@ describe("steersFrom", () => {
     });
 });
 
+describe("arcSteers", () => {
+    it("steers every page, fallbacks included", () => {
+        // A composed page has no authored template, so a page left without a
+        // steer would be generated from nothing at all.
+        const { arc } = acceptComposed({
+            authored,
+            proposed: [{ beatId: "the-change", line: "A cot appears." }],
+        });
+        expect(arcSteers(arc)).toEqual({
+            "ordinary-world": "Maya's day begins as it always does.",
+            "the-change": "A cot appears.",
+            "the-feeling": "Maya does not like how that feels.",
+        });
+    });
+});
+
 describe("composePrompt", () => {
+    const brief: StoryBrief = {
+        summary: "Maya is meeting her new baby brother Theo.",
+        notes: [{ label: "What she does", value: "Keeps hitting the cot" }],
+    };
+
     const base = {
         child: {
             name: "Maya",
@@ -202,36 +200,26 @@ describe("composePrompt", () => {
             pronouns: "she/her",
             cast: ["Maya", "their two mums"],
         },
-        scenario: {
-            id: "s1",
-            slug: "new-sibling",
-            title: "A new baby",
-            blurb: "For a child meeting a new sibling.",
-        },
-        arc: authored.map((step) => ({
-            beatId: step.beatId,
-            label: step.beatId,
-            authored: step.line,
-        })),
-        questions: [
-            {
-                key: "babyName",
-                label: "What is the baby called?",
-                type: "text" as const,
-                required: true,
-            },
-        ],
-        answers: { babyName: "Theo" },
+        brief,
+        beatCount: 6,
     };
 
-    it("names every Beat the agent must answer for", () => {
+    it("gives the agent the Brief, not a Scenario", () => {
         const prompt = composePrompt(base);
-        for (const step of authored) {
-            expect(prompt).toContain(step.beatId);
-        }
+        expect(prompt).toContain("Maya is meeting her new baby brother Theo.");
+        expect(prompt).toContain("Keeps hitting the cot");
+        expect(prompt).toContain("Maya, she/her, age band 5-7");
+        expect(prompt).toContain("their two mums");
     });
 
-    it("carries the Guardian's own words, not a summary", () => {
+    it("fixes the page count, so a Short Story is never a long one cut off", () => {
+        expect(composePrompt(base)).toContain("exactly 6 pages");
+        expect(composePrompt({ ...base, beatCount: 12 })).toContain(
+            "exactly 12 pages",
+        );
+    });
+
+    it("carries the Guardian's own words, not a summary of them", () => {
         const prompt = composePrompt({
             ...base,
             transcript: [
@@ -241,20 +229,22 @@ describe("composePrompt", () => {
         expect(prompt).toContain("She keeps hitting the cot.");
     });
 
-    it("tells a template Blueprint to stay close to the authored line", () => {
-        const prompt = composePrompt(base);
-        expect(prompt).toContain("Stay close to the authored line");
-    });
-
     it("gives a revision the plan it is correcting", () => {
         const prompt = composePrompt({
             ...base,
             revision: {
                 instruction: "Make it gentler.",
-                current: [{ beatId: "the-change", line: "A cot appears." }],
+                current: [
+                    {
+                        id: "the-change",
+                        label: "The change",
+                        line: "A cot appears.",
+                    },
+                ],
             },
         });
         expect(prompt).toContain("Make it gentler.");
         expect(prompt).toContain("A cot appears.");
+        expect(prompt).toContain("ids included");
     });
 });

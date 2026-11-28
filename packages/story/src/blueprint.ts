@@ -1,73 +1,83 @@
 import {
+    acceptArc,
+    ARC_BEAT_COUNTS,
+    fallbackArc,
+    fallbackTitle,
+    type ArcBeat,
+    type ComposedArc,
+} from "./arc";
+import type { BriefNote, StoryBrief } from "./brief";
+import {
     acceptComposed,
     type ComposeRejection,
     type ComposedBeat,
 } from "./compose";
-import { buildPagePlan, type EngineProfile } from "./engine";
-import type { IntakeAnswers, IntakeQuestion } from "./intake";
+import type { EngineProfile } from "./engine";
 import { applyLexicon, type LexiconTerm } from "./lexicon";
-import type { StoryMapping } from "./mapping";
 import type { Sensitivities } from "./safety";
-import type { Skeleton } from "./skeleton";
+import type { SkeletonKind } from "./skeleton";
 
 /**
- * The Blueprint (E17.5): the plan shown before generation — the Scenario and
- * how it was reached, the Cast, the arc in plain language, what the Story is
- * doing, and which family words it will use. A Guardian confirms or corrects
- * it; then it is frozen on the Story at `generate`.
+ * The Blueprint (E17.5): the plan shown before generation — what the Story
+ * is about, who is in it, what happens on each page, and which family words
+ * it will use. A Guardian confirms or corrects it; then it is frozen on the
+ * Story at `start`.
  *
- * The arc is always the pinned Skeleton's Beats, in their order. What each
- * line *says* has two possible authors (E17.5, revised):
- *
- *   - **authored** — the fixed text of the Beat's chosen Variant with the
- *     model's slots left out, which is the part of the page already decided.
- *     This is what a template Blueprint shows, and the fallback everywhere.
- *   - **composed** — the line an agent wrote for this Child from what the
- *     Guardian said, accepted by `acceptComposed` and carried into
- *     generation as that page's steer.
+ * Under ADR 0009 both halves of it are composed. The arc is the one the
+ * agent wrote for this Child from the Brief, not a Scenario's pinned
+ * Skeleton printed out; a page whose composed line did not survive its
+ * checks falls back to the plain arc's line for that position, so the
+ * Blueprint is always complete and always readable.
  *
  * Building a Blueprint is still pure and still free: composition happens in
- * the router, once, and its result is passed in here. So correcting answers,
- * cast or family words re-renders for nothing and spends no Credit (17.6),
- * and what is shown is what the audit log keeps.
+ * the router, once, and its result is passed in here. So correcting the
+ * Brief, the cast or the family words re-renders for nothing and spends no
+ * Credit (17.6), and what is shown is what the audit log keeps.
  */
 
 export type BlueprintArcStep = {
     beatId: string;
-    /** The Beat's id, as words: "ordinary-world" → "Ordinary world". */
+    /** This page's heading, as the agent labelled it. */
     label: string;
-    /** What happens on this page: the agent's line, or the authored one. */
+    /** What happens on this page: the agent's line, or the plain one. */
     line: string;
     /** Who wrote that line. A Guardian is told which is which. */
     source: "composed" | "authored";
 };
 
+/** The Template a Story started from, when it started from one. */
+export type BlueprintTemplate = {
+    id: string;
+    slug: string;
+    title: string;
+};
+
 export type Blueprint = {
-    kind: Skeleton["kind"];
-    scenario: {
-        id: string;
-        slug: string;
-        title: string;
-        /** How it was reached, and at what confidence (null for a catalogue tap). */
-        source: StoryMapping["source"];
-        confidence: number | null;
-        overridden: boolean;
-    };
+    kind: SkeletonKind;
+    /** The working title. A Guardian edits it on the Story, after generation. */
+    title: string;
+    /** What this Story is about, in the Brief's words. */
+    summary: string;
+    /**
+     * The catalogue Template this began from, or null for a Story that came
+     * out of a conversation. It is a provenance record and nothing more: a
+     * Template prefills the Brief and then the Story is composed exactly as
+     * any other is (ADR 0009).
+     */
+    template: BlueprintTemplate | null;
     /** Who is in the Story: the Child first, then their people and pets. */
     cast: string[];
     arc: BlueprintArcStep[];
-    /** What the Story is doing, in the Scenario's own authored words. */
-    doing: string;
     /** The family words this Story will use verbatim. */
     lexicon: LexiconTerm[];
-    /** The Intake as answered, labelled, so each line is correctable. */
-    answers: Array<{ key: string; label: string; value: string | boolean }>;
-    /** Whether any arc line is the agent's rather than the authored one. */
+    /** What the Conversation learned, labelled, so each line is correctable. */
+    notes: BriefNote[];
+    /** Whether any arc line is the agent's rather than the plain fallback. */
     composed: boolean;
     /**
      * Composed lines that did not survive `acceptComposed`, with why. Never
-     * shown to a Guardian — the authored line simply stands in its place —
-     * but recorded, because a rejected line is the signal that an agent is
+     * shown to a Guardian — the plain line simply stands in its place — but
+     * recorded, because a rejected line is the signal that an agent is
      * drifting towards something a Child must not read.
      */
     rejected: ComposeRejection[];
@@ -98,102 +108,169 @@ export function castFromProfile(profile: EngineProfile): string[] {
     return cast;
 }
 
-function beatLabel(beatId: string): string {
-    const words = beatId.replace(/[-_]+/g, " ").trim();
-    return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** The fixed text of a page: slots out, whitespace tidied, family words in. */
-function fixedLine(template: string, lexicon: readonly LexiconTerm[]): string {
-    const stripped = template
-        .replace(/\{\{slot:[a-zA-Z][a-zA-Z0-9]*\}\}/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-    return applyLexicon(stripped, lexicon);
-}
-
 export type BlueprintInput = {
-    scenario: { id: string; slug: string; title: string; blurb: string };
-    skeleton: Skeleton;
+    kind: SkeletonKind;
+    brief: StoryBrief;
     profile: EngineProfile;
-    questions: readonly IntakeQuestion[];
-    intake: IntakeAnswers;
-    mapping: Pick<StoryMapping, "source" | "confidence" | "overridden">;
     /**
-     * What the composing agent wrote, if anything. Untrusted by the time it
-     * arrives — a Guardian's browser may have held it across a revision —
-     * so every line is re-checked here against this Child's Sensitivities,
-     * and a line that fails is replaced by its authored one.
+     * The Arc the agent composed. Untrusted by the time it arrives — a
+     * Guardian's browser may have held it across a revision — so every line
+     * is re-checked here against this Child's Sensitivities, and a line that
+     * fails is replaced by the plain arc's line for its position.
      */
-    composed?: readonly ComposedBeat[];
+    arc: ComposedArc;
     /** This Child's declared Sensitivities. A hard block on a composed line. */
     sensitivities?: Sensitivities;
+    /** The catalogue Template this began from, if any. */
+    template?: BlueprintTemplate | null;
+    /**
+     * Whether an agent actually wrote this Arc, or it is the plain one
+     * standing in because none could be reached.
+     *
+     * It cannot be inferred. A plain Arc arrives here looking exactly like a
+     * composed one — lines in, lines out — so without being told, a
+     * Blueprint built from the fallback would report itself as written for
+     * this Child, which is the one thing a Guardian is entitled not to be
+     * misled about. Defaults true, because the ordinary caller has an Arc an
+     * agent wrote.
+     */
+    composed?: boolean;
 };
 
 /**
- * Deterministic: the same pinned inputs give the same Blueprint, which is
- * what lets `generate` freeze a copy that equals what the Guardian confirmed.
- * Throws `EngineError` exactly where `buildPagePlan` would, so an
- * unsatisfiable Skeleton is a Blueprint-time failure, not a generation one.
+ * Deterministic: the same Arc, Brief and Profile give the same Blueprint,
+ * which is what lets `start` freeze a copy that equals what the Guardian
+ * confirmed.
+ *
+ * Note what is *not* deterministic any more, and why that is fine: the Arc
+ * itself came from a model call and is therefore an input here rather than
+ * something re-derived. That is exactly why the Blueprint is frozen at
+ * `start` — re-deriving it later would quietly give the Child a different
+ * book from the one that was confirmed.
  */
 export function buildBlueprint(input: BlueprintInput): Blueprint {
     const lexicon = input.profile.lexicon ?? [];
-    const plan = buildPagePlan(input.skeleton, input.profile, input.intake);
-    const labels = new Map(input.questions.map((q) => [q.key, q.label]));
+    const plain = fallbackArc(input.kind);
 
-    const authored = plan.pages.map((page) => ({
-        beatId: page.beatId,
-        line: fixedLine(page.template, lexicon),
+    /**
+     * The page count is the kind's, always. The Arc arrives from a browser
+     * and could be any length by the time it gets here, so it is re-made
+     * rather than trusted: `acceptArc` pads a short one from the plain arc
+     * and cuts a long one, which is what keeps "a Short Story is a complete
+     * six-page arc" (ADR 0004) true of what is actually generated rather
+     * than only of what the agent was asked for.
+     */
+    const arcInput =
+        input.arc.beats.length === ARC_BEAT_COUNTS[input.kind]
+            ? input.arc
+            : acceptArc({
+                  kind: input.kind,
+                  proposed: input.arc,
+                  childName: input.profile.name,
+              }).arc;
+
+    /**
+     * The fallback is positional, not keyed: the agent's ids are its own, so
+     * there is no plain line that shares an id with a composed one. Pairing
+     * them by position is what lets a single refused line degrade to a plain
+     * line about the same moment of the arc rather than to nothing.
+     */
+    const authored = arcInput.beats.map((beat, index) => ({
+        beatId: beat.id,
+        line: applyLexicon(
+            (plain[index] ?? plain[plain.length - 1]!).line,
+            lexicon,
+        ),
     }));
+    /**
+     * A plain Arc proposes nothing. Its lines *are* the fallback, so running
+     * them through as a proposal would come back marked "composed" — the
+     * Blueprint would tell a Guardian a model wrote this for their child
+     * when none could be reached.
+     *
+     * When the caller does not say, it is read off the Arc itself: an Arc
+     * whose every line is the plain one for its position is the plain arc.
+     * That matters because the Arc comes back through a browser at
+     * `blueprint` and `start`, where there is no call to have learned it
+     * from — and a flag a client could set is not a thing to let a client
+     * set about provenance.
+     */
+    const looksPlain = arcInput.beats.every(
+        (beat, index) =>
+            beat.line.trim() ===
+            (plain[index] ?? plain[plain.length - 1]!).line,
+    );
+    const proposed: ComposedBeat[] | undefined =
+        (input.composed ?? !looksPlain)
+            ? arcInput.beats.map((beat) => ({
+                  beatId: beat.id,
+                  line: applyLexicon(beat.line, lexicon),
+              }))
+            : undefined;
+
     const { arc, rejected, composed } = acceptComposed({
         authored,
-        proposed: input.composed,
+        proposed,
         sensitivities: input.sensitivities,
     });
 
+    const labels = new Map(
+        arcInput.beats.map((beat, index) => [
+            beat.id,
+            beat.label || (plain[index] ?? plain[plain.length - 1]!).label,
+        ]),
+    );
+
     return {
-        kind: input.skeleton.kind,
-        scenario: {
-            id: input.scenario.id,
-            slug: input.scenario.slug,
-            title: input.scenario.title,
-            source: input.mapping.source,
-            confidence: input.mapping.confidence,
-            overridden: input.mapping.overridden,
-        },
+        kind: input.kind,
+        title: arcInput.title.trim() || fallbackTitle(input.profile.name),
+        summary: input.brief.summary,
+        template: input.template ?? null,
         cast: castFromProfile(input.profile),
         arc: arc.map((step) => ({
             beatId: step.beatId,
-            label: beatLabel(step.beatId),
+            label: labels.get(step.beatId) ?? step.beatId,
             line: step.line,
             source: step.source,
         })),
-        doing: input.scenario.blurb,
         lexicon: [...lexicon],
-        answers: Object.entries(input.intake).map(([key, value]) => ({
-            key,
-            label: labels.get(key) ?? key,
-            value,
-        })),
+        notes: [...input.brief.notes],
         composed,
         rejected,
     };
 }
 
 /**
- * The arc to hand a composing agent: the authored line for every Beat, in
- * Skeleton order, with its label. Built from the same deterministic plan the
- * Blueprint is, so what the agent rewrites is exactly what a Guardian would
- * otherwise have read.
+ * The plain Blueprint: what a Guardian is shown when composition could not
+ * be used at all, because the agent was unreachable.
+ *
+ * It is a real Blueprint, not an error state. The arc is generic and the
+ * Guardian can correct it, which is a worse book than a composed one and a
+ * far better outcome than a screen that says the product is broken.
  */
-export function authoredArc(
-    input: Pick<BlueprintInput, "skeleton" | "profile" | "intake">,
-): Array<{ beatId: string; label: string; authored: string }> {
-    const lexicon = input.profile.lexicon ?? [];
-    const plan = buildPagePlan(input.skeleton, input.profile, input.intake);
-    return plan.pages.map((page) => ({
-        beatId: page.beatId,
-        label: beatLabel(page.beatId),
-        authored: fixedLine(page.template, lexicon),
-    }));
+export function plainBlueprint(input: {
+    kind: SkeletonKind;
+    brief: StoryBrief;
+    profile: EngineProfile;
+    sensitivities?: Sensitivities;
+    template?: BlueprintTemplate | null;
+}): Blueprint {
+    const { arc } = acceptArc({
+        kind: input.kind,
+        proposed: undefined,
+        childName: input.profile.name,
+    });
+    return buildBlueprint({ ...input, arc, composed: false });
+}
+
+/** The Arc a Blueprint carries, for a browser to hand back unchanged. */
+export function arcFromBlueprint(blueprint: Blueprint): ComposedArc {
+    return {
+        title: blueprint.title,
+        beats: blueprint.arc.map((step): ArcBeat => ({
+            id: step.beatId,
+            label: step.label,
+            line: step.line,
+        })),
+    };
 }

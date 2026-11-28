@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import type { IntakeAnswers, IntakeQuestion } from "./intake";
-import type { MappableScenario } from "./mapping";
+import { briefLines, type StoryBrief } from "./brief";
 import {
     detectCrisis,
     findSensitivityViolations,
@@ -15,21 +14,21 @@ import type { ConversationTurn } from "./conversation";
  * Until now the plan a Guardian confirmed was the pinned Skeleton printed
  * out — the same six stock sentences for every child with the same Scenario.
  * It read like a lookup because it was one. This module is the agentic half:
- * after the Conversation settles a Scenario, the agent writes one plan line
- * per Beat, about *this* child, from what the Guardian actually said.
+ * the agent reads the Brief the Conversation gathered and writes the plan —
+ * the working title, and one line per page — about *this* child, from what
+ * the Guardian actually said.
  *
- * ADR 0006 holds, because composition is bounded on every axis that matters:
+ * Under ADR 0009 the arc is composed too (`arc.ts`), so this module is no
+ * longer rewriting authored prose. What bounds it:
  *
- *   - the Scenario is still resolved from the catalogue by the same
- *     threshold — composition never chooses one;
- *   - the arc is still the pinned Skeleton. The beats, their order and their
- *     clinical guidance are authored; the schema is keyed to the Skeleton's
- *     own beat ids, so a beat cannot be invented, dropped or reordered;
+ *   - the page count is exact and set by the kind, so a Short Story is a
+ *     complete arc in six pages and never a long one cut off (ADR 0004);
  *   - a composed line is a *plan* for a page, never its prose. It is capped
  *     short, stripped of template syntax, and re-checked against the Child's
  *     Sensitivities and Crisis Routing before it is shown or used;
- *   - any line that fails falls back to the authored one, per beat. A bad
- *     composition degrades to today's Blueprint rather than to nothing.
+ *   - any line that fails falls back to its position in the plain arc
+ *     (`fallbackArc`), per page. A bad composition degrades to a plain,
+ *     serviceable Blueprint rather than to an error a Guardian must read.
  *
  * The lines are load-bearing: `buildPagePlan` carries each one into its
  * page's prompt as a steer, which is what makes correcting the Blueprint
@@ -55,27 +54,6 @@ export type ComposedBeat = z.infer<typeof composedBeatSchema>;
 /** The whole composition, as it travels between client, router and Story. */
 export const compositionSchema = z.array(composedBeatSchema).min(1).max(12);
 export type Composition = z.infer<typeof compositionSchema>;
-
-/**
- * The typed output contract for one composition, against one Skeleton.
- *
- * `beatId` is an enum of the pinned Skeleton's own ids and the array is
- * exactly as long as the Skeleton, so "invent a beat", "drop a beat" and
- * "write seven" are all inexpressible. Order is restored by `acceptComposed`
- * regardless of what the model returns, so reordering is inexpressible too.
- */
-export function compositionSchemaFor(beatIds: readonly string[]) {
-    return z.object({
-        beats: z
-            .array(
-                z.object({
-                    beatId: z.enum(beatIds as [string, ...string[]]),
-                    line: z.string().min(1).max(COMPOSE_LINE_MAX_LENGTH),
-                }),
-            )
-            .length(beatIds.length),
-    });
-}
 
 /** One step of the arc after composition: which line won, and why. */
 export type ComposedArcStep = {
@@ -212,26 +190,51 @@ export function steersFrom(
     return steers;
 }
 
+/**
+ * The composition as the engine consumes it: a steer per Beat, by id.
+ *
+ * Every line is a steer for a composed Story, including a line that fell
+ * back. A composed page has no authored template — its Variant is a bare
+ * slot — so the line is the only thing the page's prompt has to go on, and
+ * leaving a fallback line out would generate a page about nothing.
+ */
+export function arcSteers(
+    arc: readonly { beatId: string; line: string }[],
+): Record<string, string> {
+    const steers: Record<string, string> = {};
+    for (const step of arc) {
+        steers[step.beatId] = step.line;
+    }
+    return steers;
+}
+
 /* ------------------------------------------------------------------ the prompt */
 
 /**
- * What the composing agent is. A planner, not an author: it writes what
- * happens on each page for this child, in the order the Skeleton fixes,
- * and it never writes the page.
+ * What the composing agent is. A planner, not an author: it decides what
+ * happens on each page of this child's book, and it never writes the page.
+ *
+ * It now writes the arc itself (ADR 0009). The one thing it does not choose
+ * is how many pages there are: the count is fixed by the kind, so a Short
+ * Story is always a complete arc in six pages rather than a long one cut
+ * off (ADR 0004).
  */
 export const COMPOSE_SYSTEM = [
     "You are planning a therapeutic picture book for one specific child, from what their parent has told you.",
     "",
-    "The book's shape is already fixed by a clinician: a numbered list of beats, in order, each with the job it must do. You cannot add a beat, remove one, or change the order.",
+    "You decide what the book is: its working title, and what happens on each page. The number of pages is fixed and given to you. Plan a complete story in exactly that many pages — never a long story cut short.",
     "",
-    "For every beat, write ONE short sentence saying what happens on that page for THIS child — the real names, the real situation, the real detail the parent gave you. Write it as a plan a parent would read and recognise, not as the page's words.",
+    "For every page, write: a short label (a few words, like a chapter heading), and ONE sentence saying what happens on that page for THIS child — the real names, the real situation, the real details the parent gave you. Write it as a plan a parent would read and recognise, not as the page's words.",
+    "",
+    "What makes it a therapeutic book rather than a nice one. Open in the child's ordinary world before anything changes, so there is something to be moved from. Let the hard feeling be named plainly and do not argue with it, fix it early, or have an adult explain it away. Let the child be met in the feeling by someone who stays. Let the child do something small and possible, not something brave. End in a new ordinary that holds them — never a lesson, never a promise that the hard thing has gone. Shape those into the page count you are given, with the middle carrying the weight.",
     "",
     "Rules:",
-    "- Keep each line under 200 characters. One sentence.",
-    "- Use what the parent actually said. Do not invent events they did not describe.",
-    "- Keep each beat doing its clinical job. The job is given; your line is how it looks for this child.",
+    "- One sentence per page, under 200 characters.",
+    "- Use what the parent actually said. Do not invent events they did not describe. Where you need a detail they did not give, keep it small and ordinary.",
     "- Never write the book's prose, dialogue or narration. No quotation marks around story text.",
-    "- Never mention beats, skeletons, scenarios, slots or any machinery.",
+    "- Never mention beats, plans, slots, pages or any machinery inside a line.",
+    "- Never include a moral, a lesson, or a sentence telling the child how to feel.",
+    "- Page ids are lowercase words joined by hyphens, and each is used once.",
     "- Plain, warm and concrete. A parent should read the list and think: yes, that is my child's week.",
 ].join("\n");
 
@@ -243,84 +246,46 @@ export type ComposePromptInput = {
         /** Who may appear, as the Blueprint lists them. */
         cast: readonly string[];
     };
-    scenario: Pick<MappableScenario, "slug" | "title"> & { blurb: string };
-    /**
-     * The arc to plan over: each Beat's id, its human label and its authored
-     * line. The authored line *is* the Beat's clinical job stated in words,
-     * so the agent is rewriting something concrete rather than guessing at a
-     * shape it cannot see.
-     */
-    arc: readonly {
-        beatId: string;
-        label: string;
-        authored: string;
-    }[];
-    /** Everything the Guardian said, in their words. Empty for a template. */
+    /** What the Conversation learned, or what a Template prefilled. */
+    brief: StoryBrief;
+    /** How many pages this kind of Story has. The arc must be exactly this long. */
+    beatCount: number;
+    /** Everything the Guardian said, in their words. Empty for a Template. */
     transcript?: readonly ConversationTurn[];
-    /** The Situation, when there is no transcript to show. */
-    situation?: string;
-    questions: readonly IntakeQuestion[];
-    answers: IntakeAnswers;
     /**
      * A Guardian's correction of a Blueprint they have already seen, with
-     * the composition it corrects. Present only on a revision.
+     * the plan it corrects. Present only on a revision.
      */
     revision?: {
         instruction: string;
-        current: readonly { beatId: string; line: string }[];
+        current: readonly { id: string; label: string; line: string }[];
     };
 };
 
 export function composePrompt(input: ComposePromptInput): string {
-    const { child, scenario, arc, transcript, situation, questions, answers } =
-        input;
-    const labels = new Map(questions.map((q) => [q.key, q.label]));
+    const { child, brief, beatCount, transcript } = input;
 
     const lines: string[] = [
         `The child: ${child.name}, ${child.pronouns}, age band ${child.ageBand}.`,
         `Who may appear: ${child.cast.join(", ")}.`,
         "",
-        `The book: ${scenario.title} — ${scenario.blurb}`,
+        ...briefLines(brief),
         "",
     ];
 
     if (transcript && transcript.length > 0) {
-        lines.push("What the parent told you:");
+        lines.push("The conversation it came from:");
         for (const turn of transcript) {
             lines.push(
                 `${turn.role === "guardian" ? "Parent" : "You"}: ${turn.text}`,
             );
         }
         lines.push("");
-    } else if (situation && situation.trim().length > 0) {
-        lines.push("What the parent told you:", situation.trim(), "");
-    } else {
-        lines.push(
-            "The parent has not described anything beyond their answers below, so plan from those and the child's profile alone. Stay close to the authored line where you have nothing specific to add.",
-            "",
-        );
-    }
-
-    const answered = Object.entries(answers);
-    if (answered.length > 0) {
-        lines.push("What they answered:");
-        for (const [key, value] of answered) {
-            const shown =
-                typeof value === "boolean" ? (value ? "yes" : "no") : value;
-            lines.push(`- ${labels.get(key) ?? key}: ${shown}`);
-        }
-        lines.push("");
     }
 
     lines.push(
-        "The beats, in order. Each one shows the generic page a clinician authored — that is the job this page must still do. Write one line for each, by id, doing that same job for this child:",
+        `Plan this book in exactly ${beatCount} pages, in order, each with an id, a label and one sentence.`,
     );
-    arc.forEach((step, index) => {
-        lines.push(
-            `${index + 1}. ${step.beatId} — ${step.label}`,
-            `   generic: ${step.authored}`,
-        );
-    });
 
     if (input.revision) {
         lines.push(
@@ -328,12 +293,12 @@ export function composePrompt(input: ComposePromptInput): string {
             "You already planned this book and the parent has read it. Your plan was:",
         );
         for (const step of input.revision.current) {
-            lines.push(`- ${step.beatId}: ${step.line}`);
+            lines.push(`- ${step.id} (${step.label}): ${step.line}`);
         }
         lines.push(
             "",
             `They asked for this change: "${input.revision.instruction}"`,
-            "Rewrite the whole plan with that change applied. Keep everything they did not ask you to change as close to your previous plan as you can.",
+            "Rewrite the whole plan with that change applied. Keep everything they did not ask you to change as close to your previous plan as you can, ids included.",
         );
     }
 

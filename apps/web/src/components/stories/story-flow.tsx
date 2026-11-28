@@ -14,47 +14,52 @@ import { toast } from "sonner";
 import { SquiggleWord } from "@/components/chrome/page";
 import type { HomeChild } from "@/types/home";
 import type {
-    ComposedPlan,
-    ConverseScenario,
-    ConverseStuck,
+    BriefNote,
+    ComposedArc,
     GalleryScenario,
-    ScenarioDetail,
-    StoryMappingInput,
+    StoryBrief,
 } from "@/types/stories";
 import { useTRPC } from "@/utils/trpc";
 
 import { BlueprintStep } from "./blueprint-step";
-import { ChooseStep, RoutedStep, ScenarioTile } from "./composer-step";
+import { RoutedStep, ScenarioTile } from "./composer-step";
 import { ConversationStep, type ChatTurn } from "./conversation-step";
+import { TemplateStep } from "./template-step";
 import { BackLink, NOTE_LINK, PRIMARY, SHELL, TILE } from "./furniture";
 
 /**
- * Making a story (W5, E17.1 and 17.5, revised).
+ * Making a story (W5, E17.1 and 17.5; ADR 0009).
  *
  * `Child → Conversation → Blueprint → Generate`, and the Blueprint is the
  * only screen between talking and making. Two doors open onto it:
  *
  *   - **the conversation**, which is the way in. The Guardian says what is
- *     going on, the product asks a couple of short things back, and then an
- *     agent *writes the plan* for this Child from what they said.
+ *     going on, the product asks a couple of short things back about their
+ *     child's week, and an agent then *writes the whole plan* from what they
+ *     said — the title and what happens on each page.
  *   - **a template**, for a Guardian who would rather not talk to anything.
- *     The same Blueprint opens with the authored plan and whatever the
- *     Scenario still needs, every field editable in place.
+ *     It is a filled-in starting point, not a different kind of story: it
+ *     prefills the Brief with what that situation usually involves, they
+ *     change it, and from there it is composed exactly the same way.
+ *
+ * What is gone is the shelf as a destination. A conversation used to have to
+ * land on a catalogue Scenario, and when it could not, it handed over to the
+ * nearest two covers — so a family whose week did not match an entry got the
+ * nearest entry anyway. There is no catalogue to land on now and no
+ * fallback shelf, because there is nothing left to fall back from.
  *
  * Either way nothing is a form and nothing is final: the Blueprint is
- * corrected — answers, who is in it, the family's words, the plan itself —
+ * corrected — the Brief, who is in it, the family's words, the plan itself —
  * as often as a Guardian likes before a Credit is spent.
  *
  * The semantics belong to the routers. `story.converse` gates every turn and
- * resolves the Scenario; `story.plan` writes and rewrites the Blueprint;
- * `story.blueprint` re-renders it for free; `story.start` / `story.generate`
- * make the Story. This validates nothing itself. The Story's own URL takes
- * over from there, because generation outlives this page.
+ * keeps the Brief; `story.plan` writes and rewrites the plan; `story.blueprint`
+ * re-renders it for free; `story.start` / `story.generate` make the Story.
+ * This validates nothing itself. The Story's own URL takes over from there,
+ * because generation outlives this page.
  *
- * ADR 0006 holds: the Scenario is still chosen from the catalogue and the
- * arc is still the pinned Skeleton's Beats in their order. What is new is
- * who writes each Beat's plan line. ADR 0004: the kind is always the Short
- * Skeleton here; the full Book is a purchase moment (W7).
+ * ADR 0004: the kind is always the Short Story here; the full Book is a
+ * purchase moment (W7).
  */
 
 export type StoryFlowProps = {
@@ -64,13 +69,11 @@ export type StoryFlowProps = {
     initialSituation?: string;
 };
 
-type Answers = Record<string, string | boolean>;
-
 type Stage =
     | { kind: "talk"; note?: string }
     | { kind: "routed"; resources: readonly ResourceLink[] }
-    | { kind: "choose"; stuck: ConverseStuck }
     | { kind: "templates" }
+    | { kind: "filling"; scenario: GalleryScenario }
     | { kind: "blueprint" };
 
 /** The Situation a Story records: every Guardian line, within the limit. */
@@ -101,54 +104,26 @@ export default function StoryFlow({
     /** The conversation itself. The browser holds it; `converse` is stateless. */
     const [transcript, setTranscript] = useState<ChatTurn[]>([]);
     const [draft, setDraft] = useState("");
-    /** The Scenario the conversation is heading towards, by slug. */
-    const [leadingSlug, setLeadingSlug] = useState<string | null>(null);
-    /** The authored questions still unanswered, as the server last said. */
-    const [outstanding, setOutstanding] = useState<
-        { key: string; label: string }[]
-    >([]);
 
-    /** The Scenario as the conversation handed it over, questions included. */
-    const [settled, setSettled] = useState<ConverseScenario | null>(null);
-    /** The Scenario by slug, when it has to be fetched (a template tap). */
-    const [slug, setSlug] = useState<string | null>(null);
-    const [mapping, setMapping] = useState<StoryMappingInput | null>(null);
-    const [answers, setAnswers] = useState<Answers>({});
-    /** What the agent planned. Empty until `plan` has written something. */
-    const [composed, setComposed] = useState<ComposedPlan>([]);
-
-    const scenarioQuery = useQuery(
-        trpc.scenario.get.queryOptions(
-            { slug: slug ?? "" },
-            { enabled: slug !== null && settled === null },
-        ),
-    );
-
-    const detail: ScenarioDetail | null = settled
-        ? {
-              ...settled,
-              intakeQuestions: (settled.intakeQuestions ??
-                  []) as ScenarioDetail["intakeQuestions"],
-          }
-        : scenarioQuery.data
-          ? {
-                ...scenarioQuery.data,
-                intakeQuestions: (scenarioQuery.data.intakeQuestions ??
-                    []) as ScenarioDetail["intakeQuestions"],
-            }
-          : null;
+    /**
+     * Everything that is known about this Story. The Brief is what the
+     * Conversation gathered or a Template prefilled; the Arc is what the
+     * agent planned from it. Both travel to the server on every call, and
+     * both come back re-checked.
+     */
+    const [brief, setBrief] = useState<StoryBrief | null>(null);
+    const [arc, setArc] = useState<ComposedArc | null>(null);
+    /** The Template this began from, if any. Provenance, nothing more. */
+    const [templateId, setTemplateId] = useState<string | null>(null);
 
     const complain = (error: { message: string }) => toast.error(error.message);
 
     const converse = useMutation(
         trpc.story.converse.mutationOptions({ onError: complain }),
     );
-    const prefill = useMutation(
-        trpc.story.prefill.mutationOptions({ onError: complain }),
-    );
     /**
-     * Writing the Blueprint. Costs a model call and no Credit: correcting an
-     * answer re-renders for free, and only coming back here pays.
+     * Writing the plan. Costs a model call and no Credit: correcting the
+     * Brief re-renders for free, and only coming back here pays.
      */
     const plan = useMutation(
         trpc.story.plan.mutationOptions({ onError: complain }),
@@ -172,9 +147,21 @@ export default function StoryFlow({
     const working =
         ensureSheet.isPending || start.isPending || generate.isPending;
 
-    /** What the Scenario still needs before any plan can be drawn. */
-    const missingRequired = (detail?.intakeQuestions ?? []).filter(
-        (question) => question.required && answers[question.key] === undefined,
+    /**
+     * A Template's prefilled Brief and the prompts it suggests filling in.
+     * Keyed on the Template rather than on the screen, so the notice it
+     * carries is still there when the Blueprint asks for it two steps later.
+     */
+    const openTemplateId =
+        stage.kind === "filling" ? stage.scenario.id : templateId;
+    const templateQuery = useQuery(
+        trpc.story.template.queryOptions(
+            {
+                childId: childId ?? "",
+                scenarioId: openTemplateId ?? "",
+            },
+            { enabled: childId !== null && openTemplateId !== null },
+        ),
     );
 
     /* ------------------------------------------------------------ moves */
@@ -194,8 +181,7 @@ export default function StoryFlow({
         const result = await converse.mutateAsync({
             childId,
             transcript: next,
-            leadingSlug,
-            answers,
+            brief,
         });
 
         if (result.outcome === "routed") {
@@ -216,112 +202,65 @@ export default function StoryFlow({
             { role: "agent", text: result.reply },
         ];
         setTranscript(withReply);
+        setBrief(result.brief);
 
         if (result.outcome === "ready") {
-            setSettled(result.scenario);
-            setSlug(result.scenario.slug);
-            setMapping(result.mapping);
-            setAnswers(result.answers);
-            setOutstanding([]);
-            setComposed([]);
-            // A conversation that landed again is a new telling, even when
-            // it lands on the Scenario it landed on before: the plan is
-            // written from what was said, and more has been said.
-            planned.current = null;
+            setTemplateId(null);
+            setArc(null);
+            // A conversation that got here again is a new telling: the plan
+            // is written from what was said, and more has been said.
+            planned.current = false;
             setStage({ kind: "blueprint" });
-            return;
         }
-
-        if (result.outcome === "stuck") {
-            setAnswers(result.answers);
-            setStage({ kind: "choose", stuck: result });
-            return;
-        }
-
-        setLeadingSlug(result.leadingSlug ?? null);
-        setAnswers(result.answers);
-        setOutstanding(result.outstanding);
     }
 
     /**
-     * A template, or a Scenario chosen off the fallback shelf. The tap is
-     * the Mapping (source "catalogue" when it is a template or the nearest
-     * match, "composer" overridden when it is one of the alternatives);
-     * anything already said still pre-fills the answers and still travels on
-     * the Story as the Situation.
+     * A Template, filled in. What the Guardian wrote under each prompt
+     * becomes a note on the Brief under the same label, which is the only
+     * thing a Template contributes: from here the Story is composed exactly
+     * as a conversation's is (ADR 0009).
      */
-    async function pickScenario(
-        item: GalleryScenario,
-        over?: { proposedSlug: string; confidence: number },
-    ) {
-        setSettled(null);
-        setSlug(item.slug);
-        setMapping(
-            over
-                ? {
-                      source: "composer",
-                      scenarioId: item.id,
-                      slug: item.slug,
-                      confidence: over.confidence,
-                      overridden: true,
-                      proposedSlug: over.proposedSlug,
-                  }
-                : null,
-        );
-        setAnswers({});
-        setComposed([]);
-        planned.current = null;
+    function openFilled(summary: string, notes: BriefNote[]) {
+        if (stage.kind !== "filling") return;
+        setBrief({ summary, notes });
+        setTemplateId(stage.scenario.id);
+        setArc(null);
+        planned.current = false;
         setStage({ kind: "blueprint" });
-
-        const situation = situationOf(transcript);
-        if (childId && situation.length >= 3) {
-            const { prefill: found } = await prefill.mutateAsync({
-                childId,
-                scenarioId: item.id,
-                situation,
-            });
-            setAnswers(found);
-        }
     }
 
     /**
-     * Asks the agent for the plan. Called once per Scenario, as soon as
-     * enough is known to draw one, and again only when a Guardian asks for a
-     * change — never on an ordinary correction, which re-renders for free.
+     * Asks the agent for the plan. Called once as soon as there is a Brief to
+     * draw one from, and again only when a Guardian asks for a change — never
+     * on an ordinary correction, which re-renders for free.
      */
     async function writePlan(revisionInstruction?: string) {
-        if (!childId || !detail) return;
-        const situation = situationOf(transcript);
+        if (!childId || !brief) return;
         const result = await plan.mutateAsync({
             childId,
-            scenarioId: detail.id,
             kind: "short",
-            intakeAnswers: answers,
-            mapping: mapping ?? undefined,
+            brief,
             transcript: transcript.length > 0 ? transcript : undefined,
-            situation:
-                transcript.length === 0 && situation.length >= 3
-                    ? situation
+            templateId,
+            revision:
+                revisionInstruction && arc
+                    ? { instruction: revisionInstruction, current: arc }
                     : undefined,
-            revision: revisionInstruction
-                ? { instruction: revisionInstruction, current: composed }
-                : undefined,
         });
-        setComposed(result.composed);
+        setArc(result.arc);
     }
 
     async function begin() {
-        if (!childId || !detail) return;
+        if (!childId || !brief || !arc) return;
         await ensureSheet.mutateAsync({ childId });
         const situation = situationOf(transcript);
         const story = await start.mutateAsync({
             childId,
-            scenarioId: detail.id,
             kind: "short",
-            intakeAnswers: answers,
+            brief,
+            arc,
             situation: situation.length >= 3 ? situation : undefined,
-            mapping: mapping ?? undefined,
-            composed: composed.length > 0 ? composed : undefined,
+            templateId,
         });
         await generate.mutateAsync({ childId, storyId: story.id });
         router.push(`/stories/${story.id}?child=${childId}`);
@@ -337,22 +276,21 @@ export default function StoryFlow({
     };
 
     /**
-     * The plan is written once per Scenario, when the Blueprint first has
-     * enough to draw one. A Guardian who then changes an answer gets the
-     * same plan re-rendered for free; only "tell us what to change" asks the
-     * agent again. Keyed by Scenario so picking a different one re-plans.
+     * The plan is written once, when the Blueprint first has a Brief to draw
+     * one from. A Guardian who then corrects the Brief gets the same plan
+     * re-rendered for free; only "tell us what to change" asks the agent
+     * again.
      */
-    const planned = useRef<string | null>(null);
+    const planned = useRef(false);
     useEffect(() => {
         if (stage.kind !== "blueprint") return;
-        if (!detail || !childId) return;
-        if (missingRequired.length > 0) return;
-        if (planned.current === detail.id) return;
-        planned.current = detail.id;
+        if (!brief || !childId) return;
+        if (planned.current) return;
+        planned.current = true;
         safely(writePlan());
-        // Deliberately keyed on the Scenario and on having enough to plan.
+        // Deliberately keyed on arriving at the Blueprint with a Brief.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [stage.kind, detail?.id, childId, missingRequired.length]);
+    }, [stage.kind, childId, brief !== null]);
 
     /**
      * What the Home's Composer carried over is the opening line, sent once.
@@ -393,7 +331,7 @@ export default function StoryFlow({
                 transcript={transcript}
                 draft={draft}
                 working={converse.isPending}
-                outstanding={outstanding}
+                knows={brief?.notes ?? []}
                 note={stage.note}
                 onBack={
                     children.length > 1 ? () => setChildId(null) : undefined
@@ -411,59 +349,47 @@ export default function StoryFlow({
                 childName={child.name}
                 ageBand={child.ageBand}
                 scenarios={scenarios}
-                onPick={(item) => safely(pickScenario(item))}
+                onPick={(item) => setStage({ kind: "filling", scenario: item })}
                 onBack={() => setStage({ kind: "talk" })}
             />
         );
     }
 
-    if (stage.kind === "choose") {
-        const { stuck } = stage;
+    if (stage.kind === "filling") {
         return (
-            <ChooseStep
+            <TemplateStep
                 childName={child.name}
-                situation={situationOf(transcript)}
-                best={stuck.best}
-                alternatives={stuck.alternatives}
-                onPickBest={() => safely(pickScenario(stuck.best))}
-                onPickAlternative={(alternative) =>
-                    safely(
-                        pickScenario(alternative, {
-                            proposedSlug: stuck.best.slug,
-                            confidence: alternative.confidence,
-                        }),
-                    )
-                }
-                onNone={() =>
-                    setStage({
-                        kind: "talk",
-                        note: "We've kept what you told us. Say it another way and we'll try again.",
-                    })
-                }
+                scenario={stage.scenario}
+                opening={templateQuery.data ?? null}
+                onBack={() => setStage({ kind: "templates" })}
+                onReady={openFilled}
             />
         );
     }
 
-    if (!detail || prefill.isPending) {
-        return <LoadingScenario onBack={() => setStage({ kind: "talk" })} />;
+    if (!brief) {
+        return <LoadingStory onBack={() => setStage({ kind: "talk" })} />;
     }
 
     return (
         <BlueprintStep
             childId={childId}
             child={child}
-            detail={detail}
-            answers={answers}
-            composed={composed}
+            brief={brief}
+            arc={arc}
+            templateId={templateId}
+            // Only a Template carries a notice: a Story composed from a
+            // conversation has no catalogue entry to inherit one from, and
+            // the per-turn gate is what stands in its place.
+            safety={templateId ? (templateQuery.data?.safety ?? null) : null}
             composing={plan.isPending}
-            mapping={mapping}
             working={working}
-            onAnswersChange={setAnswers}
+            onBriefChange={setBrief}
             onBack={() => setStage({ kind: "talk" })}
-            onChangeScenario={() =>
+            onStartOver={() =>
                 setStage({
                     kind: "talk",
-                    note: "Tell us more and we'll look again.",
+                    note: "We've kept what you told us. Say a bit more and we'll plan it again.",
                 })
             }
             onRevise={(instruction) => safely(writePlan(instruction))}
@@ -534,14 +460,15 @@ function ChildStep({
 }
 
 /**
- * The templates (E17.5, revised): ready-made stories for a Guardian who
- * would rather not talk to anything tonight.
+ * The Templates (ADR 0009): a starting point for a Guardian who would rather
+ * not talk to anything tonight.
  *
- * A template is a Scenario with its authored plan — the same six Beats, the
- * same clinical spine — and it opens straight onto the Blueprint, where
- * every part of it is still theirs to change. It is the second door, not the
- * fallback: the fallback is the `stuck` shelf, which looks the same and
- * means something different.
+ * A Template is not a different kind of story and not a shelf of finished
+ * books. Tapping one opens a few prompts with the usual shape of that
+ * situation already filled in; the Guardian changes them to fit their child,
+ * and the Story is composed from that exactly as a conversation's is. The
+ * catalogue's only remaining job is knowing what a situation usually
+ * involves.
  */
 function TemplatesStep({
     childName,
@@ -568,11 +495,13 @@ function TemplatesStep({
             <header>
                 <p className="hand text-coral text-xl">Ready-made —</p>
                 <h1 className="mt-1 text-3xl">
-                    Pick a <SquiggleWord>story</SquiggleWord> for {childName}
+                    Start from a <SquiggleWord>template</SquiggleWord> for{" "}
+                    {childName}
                 </h1>
                 <p className="mt-2 text-muted-foreground">
-                    Every one of these is a plan you can change before it is
-                    made. No talking to anything required.
+                    Pick the one nearest to what is going on, fill in a few
+                    things, and we&rsquo;ll write the plan around them. No
+                    talking to anything required.
                 </p>
             </header>
 
@@ -604,7 +533,7 @@ function TemplatesStep({
     );
 }
 
-function LoadingScenario({ onBack }: { onBack: () => void }) {
+function LoadingStory({ onBack }: { onBack: () => void }) {
     return (
         <main className={SHELL}>
             <h1 className="text-3xl">Opening the story…</h1>

@@ -10,18 +10,22 @@ import {
     type StepRunner,
 } from "@bramble/jobs";
 import {
+    arcSteers,
     authoredText,
     buildPagePlan,
     checkReadingLevel,
     childDisplayName,
     parseSkeleton,
     renderPageText,
+    skeletonFromArc,
     steersFrom,
+    type StoryContext,
     type EngineProfile,
     type IntakeAnswers,
     type PagePlan,
     type ParentLetter,
     type Sensitivities,
+    type Skeleton,
 } from "@bramble/story";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -124,15 +128,23 @@ export async function runGenerateStory(
     };
 
     type Loaded = {
-        skeleton: unknown;
+        /**
+         * The authored Skeleton this Story pinned, or the one `skeletonFromArc`
+         * makes of its composed Arc (ADR 0009). Either way the engine plans
+         * it the same way and never learns which it was.
+         */
+        skeleton: Skeleton;
         profile: EngineProfile;
         intake: IntakeAnswers;
         /** What the Guardian typed into the Composer (E17.1), if anything. */
         situation: string | null;
         childId: string;
-        skeletonVersionId: string;
+        /** Null for a composed Story: its Arc is pinned in the Blueprint. */
+        skeletonVersionId: string | null;
         scenarioSensitive: boolean;
         scenarioTitle: string;
+        /** The book a composed page belongs to. Absent for an authored one. */
+        context: StoryContext | undefined;
         sensitivities: Sensitivities;
         /**
          * The confirmed Blueprint's composed lines, by Beat id (E17.5,
@@ -182,21 +194,30 @@ export async function runGenerateStory(
                 where: { id: storyId },
                 with: { skeletonVersion: true, profileVersion: true },
             });
-            if (!row || !row.skeletonVersion || !row.profileVersion) {
+            if (!row || !row.profileVersion) {
                 throw new Error(`Story ${storyId} not found`);
             }
             const existingPages = await db
                 .select({ pageNumber: page.pageNumber, artKey: page.artKey })
                 .from(page)
                 .where(eq(page.storyId, storyId));
-            const [scenarioRow] = await db
-                .select({
-                    sensitive: scenario.sensitive,
-                    title: scenario.title,
-                })
-                .from(scenario)
-                .where(eq(scenario.id, row.scenarioId))
-                .limit(1);
+            /**
+             * The Template this began from, if any. Only its `sensitive`
+             * flag is load-bearing, and only for a Story that began from a
+             * Template at all: a composed Story (ADR 0009) has no catalogue
+             * entry to inherit a sensitivity from, so the Guardian's own
+             * words are what the pre-generation gate reads.
+             */
+            const [scenarioRow] = row.scenarioId
+                ? await db
+                      .select({
+                          sensitive: scenario.sensitive,
+                          title: scenario.title,
+                      })
+                      .from(scenario)
+                      .where(eq(scenario.id, row.scenarioId))
+                      .limit(1)
+                : [];
             const loadedProfile = {
                 name: row.profileVersion.name,
                 pronouns: row.profileVersion.pronouns,
@@ -206,13 +227,52 @@ export async function runGenerateStory(
                 worldDetails: row.profileVersion.worldDetails,
                 lexicon: row.profileVersion.lexicon,
             } as EngineProfile;
+            /**
+             * Where this Story's arc comes from.
+             *
+             * A composed Story (ADR 0009) has no Skeleton version to pin:
+             * its Arc was written for this Child and frozen in the Blueprint
+             * at `start`, so the Blueprint *is* the pinned input, and
+             * `skeletonFromArc` turns it back into the Skeleton the engine
+             * already knows how to plan. A Story made before ADR 0009 still
+             * has its authored Skeleton and is generated exactly as it was.
+             */
+            const arc = row.blueprint?.arc ?? [];
+            const composedStory = row.skeletonVersionId === null;
+            if (composedStory && arc.length === 0) {
+                throw new NonRetriableError(
+                    `Story ${storyId} has no confirmed plan to generate from`,
+                );
+            }
+            const skeleton = composedStory
+                ? skeletonFromArc(
+                      arc.map((step) => ({
+                          id: step.beatId,
+                          label: step.label,
+                          line: step.line,
+                      })),
+                      row.blueprint?.kind === "full" ? "full" : "short",
+                  )
+                : parseSkeleton(row.skeletonVersion!.content);
+
+            /**
+             * A composed page has no authored template, so every line is its
+             * steer — including one that fell back, which would otherwise
+             * leave that page with nothing to be written from. A Story made
+             * before ADR 0009 keeps the old rule: only the lines an agent
+             * actually wrote steer anything, because the rest are already
+             * the page's own text.
+             */
+            const steers = composedStory ? arcSteers(arc) : steersFrom(arc);
+
             // The plan is pure and deterministic, so building it here costs
             // nothing and lets the first progress event carry the Story's
             // size — the Guardian sees six empty Pages, not an empty screen.
             const pageCount = buildPagePlan(
-                parseSkeleton(row.skeletonVersion.content),
+                skeleton,
                 loadedProfile,
                 row.intakeAnswers as IntakeAnswers,
+                { steers },
             ).pages.length;
             const written = existingPages.map((p) => p.pageNumber);
             const illustrated = existingPages
@@ -234,7 +294,7 @@ export async function runGenerateStory(
                 PROGRESS_TTL_SECONDS,
             );
             return {
-                skeleton: row.skeletonVersion.content,
+                skeleton,
                 pageCount,
                 profile: loadedProfile,
                 intake: row.intakeAnswers as IntakeAnswers,
@@ -242,7 +302,31 @@ export async function runGenerateStory(
                 childId: row.childId,
                 skeletonVersionId: row.skeletonVersionId,
                 scenarioSensitive: scenarioRow?.sensitive ?? false,
-                scenarioTitle: scenarioRow?.title ?? "",
+                scenarioTitle: row.blueprint?.title ?? scenarioRow?.title ?? "",
+                /**
+                 * What a composed page is written from besides its own line:
+                 * the book it belongs to. The authored templates used to
+                 * carry the continuity between pages; with no authored text
+                 * left, the whole plan goes into every page's prompt so page
+                 * four follows page three instead of restarting the story.
+                 */
+                context: composedStory
+                    ? ({
+                          title:
+                              row.blueprint?.title ??
+                              `A story for ${row.profileVersion.name}`,
+                          summary:
+                              row.blueprint?.summary ??
+                              row.brief?.summary ??
+                              row.situationText ??
+                              "",
+                          cast: row.blueprint?.cast ?? [],
+                          arc: arc.map((step) => ({
+                              label: step.label,
+                              line: step.line,
+                          })),
+                      } satisfies StoryContext)
+                    : undefined,
                 sensitivities: row.profileVersion.sensitivities,
                 displayName: childDisplayName(
                     row.profileVersion.name,
@@ -255,7 +339,7 @@ export async function runGenerateStory(
                  * Empty for a Blueprint that was never composed, which
                  * plans every Page from its authored template alone.
                  */
-                steers: steersFrom(row.blueprint?.arc ?? []),
+                steers,
                 donePageNumbers: written,
                 illustratedPageNumbers: illustrated,
                 hasTitle: row.title !== null && row.dedication !== null,
@@ -293,10 +377,10 @@ export async function runGenerateStory(
         // Pure and deterministic, so safe outside a step: every invocation
         // recomputes the identical plan from the pinned inputs.
         const plan: PagePlan = buildPagePlan(
-            parseSkeleton(loaded.skeleton),
+            loaded.skeleton,
             loaded.profile,
             loaded.intake,
-            { steers: loaded.steers },
+            { steers: loaded.steers, context: loaded.context },
         );
 
         // Progress counts every expensive unit: a text and an illustration

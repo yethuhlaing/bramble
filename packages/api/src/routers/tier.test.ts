@@ -1,12 +1,21 @@
 import { book } from "@bramble/db/schema/book";
-import { scenario, skeletonVersion, story } from "@bramble/db/schema/story";
+import { story } from "@bramble/db/schema/story";
 import type { BookContent } from "@bramble/db/schema/book";
-import type { Skeleton } from "@bramble/story";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import {
+    ALLOW,
+    fullPageTextOf,
+    pageTextOf,
+    promptFor,
+    startComposedStory,
+    stubSafeStory,
+    STORY_FULL_ARC,
+    STORY_PROFILE,
+} from "../testing/story-fixture";
 
 /**
  * S12: free tier and one-off unlock (ADR 0004). One test per acceptance
@@ -16,135 +25,21 @@ import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
  * is `setUnreachable`.
  */
 
-const bands = (guidance: string) =>
-    Object.fromEntries(
-        ["2-4", "5-7", "8-10"].map((band) => [band, [{ id: "v1", guidance }]]),
-    ) as Skeleton["beats"][number]["variants"];
-
-const beat = (id: string, phrase: string) => ({
-    id,
-    requiredVariables: ["childName"],
-    variants: bands(`{{childName}} ${phrase}. {{slot:narration}}`),
-});
-
-/** The Short Skeleton: six beats with a real arc and an ENDING (ADR 0004). */
-const SHORT_PHRASES: Array<[string, string]> = [
-    ["s-opening", "wakes with the sun"],
-    ["s-worry", "feels a flutter of worry"],
-    ["s-comfort", "takes a slow breath"],
-    ["s-try", "gives it a try"],
-    ["s-succeed", "finds it went well"],
-    ["s-close", "falls asleep smiling"],
-];
-
-/** The full Skeleton is a DIFFERENT story: nine beats of its own. */
-const FULL_PHRASES: Array<[string, string]> = [
-    ["f-opening", "hears the big news"],
-    ["f-question", "asks what will change"],
-    ["f-worry", "lies awake wondering"],
-    ["f-plan", "makes a little plan"],
-    ["f-setback", "hits a bump"],
-    ["f-help", "asks for help"],
-    ["f-retry", "tries once more"],
-    ["f-succeed", "feels ten feet tall"],
-    ["f-close", "tells the whole family"],
-];
-
-const SHORT_SKELETON: Skeleton = {
-    kind: "short",
-    beats: SHORT_PHRASES.map(([id, phrase]) => beat(id, phrase)),
-};
-const FULL_SKELETON: Skeleton = {
-    kind: "full",
-    beats: FULL_PHRASES.map(([id, phrase]) => beat(id, phrase)),
-};
-
-const INTAKE_QUESTIONS = [
-    { key: "worry", label: "What is the worry?", type: "text", required: true },
-    {
-        key: "firstDay",
-        label: "When is the first day?",
-        type: "date",
-        required: false,
-    },
-    {
-        key: "excited",
-        label: "Is there any excitement too?",
-        type: "boolean",
-        required: false,
-    },
-];
-
-const PROFILE = {
-    name: "Ayla",
-    ageBand: "5-7",
-    readingLevel: "early_reader",
-    pronouns: "she/her",
-    familyStructure: "single_parent",
-    appearance: {
-        skinTone: "light brown",
-        hairColour: "black",
-        hairTexture: "curly",
-        hairLength: "short",
-        eyeColour: "brown",
-        glasses: false,
-        freckles: false,
-        wheelchair: false,
-        hearingAid: false,
-        prosthetic: false,
-        birthmark: false,
-        feedingTube: false,
-    },
-    worldDetails: {},
-} as const;
-
-const WORRY = "the first day at a new school";
-const ALLOW = { allowed: true, reason: null };
-const TITLE = "Ayla and the New School";
-
 describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
     let h: AuthedHarness;
-    let scenarioId: string;
-    let shortVersionId: string;
-    let fullVersionId: string;
-
-    function stubSafeGeneration() {
-        h.ai.stubText(WORRY, ALLOW);
-        h.ai.stubText("the title and the dedication", {
-            title: TITLE,
-            dedication: "For Ayla.",
-        });
-        h.ai.stubText(TITLE, ALLOW);
-        h.ai.stubText("Parent Letter", {
-            whatItDoes: "This Story helps Ayla rehearse a big change.",
-            howToUse: "Read it together at bedtime.",
-            promptOne: "What was Ayla worried about?",
-            promptTwo: "What helped?",
-            promptThree: "What would you pack?",
-        });
-        h.ai.stubText("This Story helps", ALLOW);
-        for (const [id, phrase] of [...SHORT_PHRASES, ...FULL_PHRASES]) {
-            const narration = `SAFE-${id.toUpperCase()}`;
-            h.ai.stubText(`${phrase}. {{slot:`, { narration });
-            h.ai.stubText(narration, ALLOW);
-        }
-    }
 
     async function startedStory(kind: "short" | "full") {
-        const child = await h.caller.child.create({ ...PROFILE });
+        const child = await h.caller.child.create({ ...STORY_PROFILE });
         await h.caller.characterSheet.generate({ childId: child.id });
-        const started = await h.caller.story.start({
-            childId: child.id,
-            scenarioId,
-            kind,
-            intakeAnswers: { worry: WORRY },
-        });
+        const started = await h.caller.story.start(
+            startComposedStory(child.id, kind),
+        );
         return { childId: child.id, storyId: started.id, started };
     }
 
     async function finalisedBook(kind: "short" | "full") {
         const { childId, storyId } = await startedStory(kind);
-        stubSafeGeneration();
+        stubSafeStory(h);
         await h.caller.story.generate({ childId, storyId });
         const frozen = await h.caller.story.finalise({ childId, storyId });
         return { childId, storyId, book: frozen };
@@ -171,54 +66,24 @@ describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
         });
         const health = await h.caller.platform.health();
         expect(health.dependencies.database).toBe(true);
-
-        scenarioId = crypto.randomUUID();
-        shortVersionId = crypto.randomUUID();
-        fullVersionId = crypto.randomUUID();
-        await h.db.insert(scenario).values({
-            id: scenarioId,
-            slug: `new-school-${scenarioId}`,
-            category: "life_change",
-            title: "A new school",
-            blurb: "Starting somewhere new",
-            ageBands: ["2-4", "5-7", "8-10"],
-            intakeQuestions: INTAKE_QUESTIONS,
-            liveAt: new Date(),
-        });
-        await h.db.insert(skeletonVersion).values([
-            {
-                id: shortVersionId,
-                scenarioId,
-                kind: "short",
-                version: 1,
-                content: SHORT_SKELETON,
-                status: "live",
-            },
-            {
-                id: fullVersionId,
-                scenarioId,
-                kind: "full",
-                version: 1,
-                content: FULL_SKELETON,
-                status: "live",
-            },
-        ]);
     });
 
-    it("a free-tier Guardian gets a complete six-Page watermarked Book from the Short Skeleton — not a truncated full Book, and no card required", async () => {
+    it("a free-tier Guardian gets a complete six-Page watermarked Book — not a truncated full Book, and no card required", async () => {
         // No `setUnlocked` call anywhere: this Guardian has no payment state.
         const { childId, storyId, book: frozen } = await finalisedBook("short");
 
-        // Pinned to the SHORT Skeleton version, not the full one.
+        // A composed Story pins no Skeleton version (ADR 0009): the Arc the
+        // Guardian confirmed is frozen in the Blueprint instead, and its
+        // kind is what makes this the Short Story.
         const [storyRow] = await h.db
             .select()
             .from(story)
             .where(eq(story.id, storyId));
-        expect(storyRow?.skeletonVersionId).toBe(shortVersionId);
-        expect(storyRow?.skeletonVersionId).not.toBe(fullVersionId);
+        expect(storyRow?.skeletonVersionId).toBeNull();
+        expect(storyRow?.blueprint?.kind).toBe("short");
 
-        // Six Pages, each from a Short Skeleton beat, ending included —
-        // and none of them is a page of the nine-beat full story.
+        // Six Pages, a complete arc with its ending — never a long story cut
+        // off at six (ADR 0004).
         const [bookRow] = await h.db
             .select()
             .from(book)
@@ -227,10 +92,7 @@ describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
         expect(content.pages.map((p) => p.pageNumber)).toEqual([
             1, 2, 3, 4, 5, 6,
         ]);
-        expect(content.pages[5]?.text).toContain("SAFE-S-CLOSE");
-        for (const p of content.pages) {
-            expect(p.text).not.toContain("SAFE-F-");
-        }
+        expect(content.pages[5]?.text).toContain(pageTextOf("close"));
 
         // Rendering a free-tier Book is watermarked, whatever was asked for.
         await h.caller.edition.render({
@@ -250,24 +112,19 @@ describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
         const { childId } = await startedStory("short");
 
         await expect(
-            h.caller.story.start({
-                childId,
-                scenarioId,
-                kind: "full",
-                intakeAnswers: { worry: WORRY },
-            }),
+            h.caller.story.start(startComposedStory(childId, "full")),
         ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
         // The unlock flips in Polar (the fake here) and NOWHERE in our
         // database: the same call now passes with no row updated.
         h.payments.setUnlocked(h.userId);
-        const started = await h.caller.story.start({
-            childId,
-            scenarioId,
-            kind: "full",
-            intakeAnswers: { worry: WORRY },
-        });
-        expect(started.skeletonVersionId).toBe(fullVersionId);
+        const started = await h.caller.story.start(
+            startComposedStory(childId, "full"),
+        );
+        expect(started.blueprint?.kind).toBe("full");
+        expect(started.blueprint?.arc).toHaveLength(
+            STORY_FULL_ARC.beats.length,
+        );
     });
 
     it("a paid Guardian's Book renders unwatermarked", async () => {
@@ -284,14 +141,15 @@ describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
             bookId: frozen.id,
         });
         expect(reader.watermark).toBe(false);
-        expect(reader.pages).toHaveLength(9);
+        expect(reader.pages).toHaveLength(STORY_FULL_ARC.beats.length);
+        expect(reader.pages[0]?.text).toContain(fullPageTextOf("opening"));
     });
 
     it("the retry budget is the tier's, counted on the Story — and keeps enforcing when Polar is unreachable", async () => {
         h.payments.setUnlocked(h.userId);
         // A Story in review (generated, not finalised) can regenerate text.
         const { childId, storyId } = await startedStory("short");
-        stubSafeGeneration();
+        stubSafeStory(h);
         await h.caller.story.generate({ childId, storyId });
 
         // Past the free budget of 3, counted on the Story row itself.
@@ -301,16 +159,15 @@ describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
             .where(eq(story.id, storyId));
 
         // A paid Guardian still has budget (25) where free would be refused.
-        h.ai.stubText("wakes with the sun. {{slot:", {
-            narration: "SAFE-S-OPENING-RETRY",
-        });
-        h.ai.stubText("SAFE-S-OPENING-RETRY", ALLOW);
+        const retried = "Ayla wakes again, and the room is still still.";
+        h.ai.stubText(promptFor("opening"), { narration: retried });
+        h.ai.stubText(retried, ALLOW);
         const regenerated = await h.caller.story.regeneratePageText({
             childId,
             storyId,
             pageNumber: 1,
         });
-        expect(regenerated.text).toContain("SAFE-S-OPENING-RETRY");
+        expect(regenerated.text).toContain(retried);
         const [afterPaid] = await h.db
             .select()
             .from(story)

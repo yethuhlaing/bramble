@@ -1,44 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { buildBlueprint, castFromProfile } from "./blueprint";
-import { EngineError, type EngineProfile } from "./engine";
-import type { Skeleton } from "./skeleton";
+import { ARC_BEAT_COUNTS, fallbackArc, type ComposedArc } from "./arc";
+import {
+    arcFromBlueprint,
+    buildBlueprint,
+    castFromProfile,
+    plainBlueprint,
+} from "./blueprint";
+import type { StoryBrief } from "./brief";
+import type { EngineProfile } from "./engine";
 
 /**
- * E17.5 — the Blueprint is rendered from the pinned Skeleton, never invented:
- * the arc is the fixed text of each Beat's chosen Variant with the model's
- * slots left out, and no model is called.
+ * E17.5 under ADR 0009 — the Blueprint is composed, not looked up. What is
+ * tested here is the part that is still deterministic: given an Arc and a
+ * Brief, the same Blueprint comes out, the family's words are applied, and
+ * any line that fails its safety checks degrades to the plain arc's line for
+ * that position rather than to an error.
  */
-const bands = (guidance: string, id = "v1") => ({
-    "2-4": [{ id, guidance }],
-    "5-7": [{ id, guidance }],
-    "8-10": [{ id, guidance }],
-});
-
-const skeleton: Skeleton = {
-    kind: "short",
-    beats: [
-        {
-            id: "meets-the-noise",
-            requiredVariables: ["childName"],
-            variants: bands(
-                "{{childName}} hears the hand dryer. {{slot:narration}}",
-            ),
-        },
-        {
-            id: "too-big",
-            requiredVariables: ["childName", "feeling"],
-            variants: bands(
-                "{{childName}} feels {{feeling}}. Dad is near. {{slot:narration}}",
-            ),
-        },
-        ...["tool", "tries", "owns", "ends"].map((id) => ({
-            id,
-            requiredVariables: ["childName"],
-            variants: bands(`${id}: {{childName}}. {{slot:narration}}`),
-        })),
-    ],
-};
 
 const profile: EngineProfile = {
     name: "Maya",
@@ -53,191 +31,178 @@ const profile: EngineProfile = {
     ],
 };
 
-const scenario = {
-    id: "s1",
-    slug: "loud-noises",
-    title: "Sudden loud noises",
-    blurb: "For a child who finds sudden sounds too big.",
+const brief: StoryBrief = {
+    summary: "Maya is starting swimming lessons and dreads the deep end.",
+    notes: [
+        { label: "When", value: "Saturday mornings" },
+        { label: "What she does", value: "Hides her swim bag behind the sofa" },
+    ],
 };
 
-const questions = [
-    {
-        key: "feeling",
-        label: "How does it feel?",
-        type: "text" as const,
-        required: true,
-    },
-];
+const line = (n: number) => `Page ${n}: something happens to Maya.`;
 
-describe("blueprint", () => {
-    it("renders the arc from the pinned Skeleton with the model's part left out", () => {
-        const blueprint = buildBlueprint({
-            scenario,
-            skeleton,
-            profile,
-            questions,
-            intake: { feeling: "scared" },
-            mapping: { source: "composer", confidence: 0.9, overridden: false },
-        });
-        expect(blueprint.arc).toHaveLength(6);
-        expect(blueprint.arc[0]).toEqual({
-            beatId: "meets-the-noise",
-            label: "Meets the noise",
-            line: "Maya hears the hand dryer.",
-            source: "authored",
-        });
-        // Variables are in; slots are out; the family's words are used.
-        expect(blueprint.arc[1]?.line).toBe("Maya feels wobbly. Baba is near.");
-        expect(JSON.stringify(blueprint)).not.toMatch(/\{\{/);
-    });
-
-    it("carries the Scenario, how it was reached, the Cast, the Lexicon and the answers", () => {
-        const blueprint = buildBlueprint({
-            scenario,
-            skeleton,
-            profile,
-            questions,
-            intake: { feeling: "scared" },
-            mapping: { source: "composer", confidence: 0.72, overridden: true },
-        });
-        expect(blueprint.scenario).toEqual({
-            id: "s1",
-            slug: "loud-noises",
-            title: "Sudden loud noises",
-            source: "composer",
-            confidence: 0.72,
-            overridden: true,
-        });
-        expect(blueprint.cast).toEqual(["Maya", "their parent", "Pip (dog)"]);
-        expect(blueprint.doing).toBe(scenario.blurb);
-        expect(blueprint.lexicon).toEqual(profile.lexicon);
-        expect(blueprint.answers).toEqual([
-            { key: "feeling", label: "How does it feel?", value: "scared" },
-        ]);
-    });
-
-    it("is deterministic for the same pinned inputs", () => {
-        const input = {
-            scenario,
-            skeleton,
-            profile,
-            questions,
-            intake: { feeling: "scared" },
-            mapping: {
-                source: "catalogue" as const,
-                confidence: null,
-                overridden: false,
-            },
-        };
-        expect(buildBlueprint(input)).toEqual(buildBlueprint(input));
-    });
-
-    it("fails where the plan would, before anything is generated", () => {
-        expect(() =>
-            buildBlueprint({
-                scenario,
-                skeleton,
-                profile,
-                questions,
-                intake: {},
-                mapping: {
-                    source: "catalogue",
-                    confidence: null,
-                    overridden: false,
-                },
-            }),
-        ).toThrow(EngineError);
-    });
-
-    it("never defaults the Cast to a mother and a father", () => {
-        expect(
-            castFromProfile({
-                ...profile,
-                familyStructure: "two_mums",
-                worldDetails: {},
-            }),
-        ).toEqual(["Maya", "their two mums"]);
-    });
+const arcOf = (overrides: Record<number, string> = {}): ComposedArc => ({
+    title: "The Deep End",
+    beats: Array.from({ length: ARC_BEAT_COUNTS.short }, (_, index) => ({
+        id: `beat-${index + 1}`,
+        label: `Beat ${index + 1}`,
+        line: overrides[index] ?? line(index + 1),
+    })),
 });
 
-/**
- * E17.5 revised — the Blueprint is written, not looked up. The agent's lines
- * replace the authored ones where they survive; the Skeleton's beats and
- * their order never move.
- */
-describe("a composed blueprint", () => {
-    const base = {
-        scenario,
-        skeleton,
-        profile,
-        questions,
-        intake: { feeling: "scared" },
-        mapping: {
-            source: "composer" as const,
-            confidence: 0.9,
-            overridden: false,
-        },
-    };
-
-    it("shows the agent's line in place of the authored one", () => {
+describe("buildBlueprint", () => {
+    it("is the composed arc, in order, with the Brief and a title", () => {
         const blueprint = buildBlueprint({
-            ...base,
-            composed: [
-                {
-                    beatId: "meets-the-noise",
-                    line: "Maya is washing her hands when the dryer roars.",
-                },
-            ],
+            kind: "short",
+            brief,
+            profile,
+            arc: arcOf(),
         });
+
+        expect(blueprint.title).toBe("The Deep End");
+        expect(blueprint.summary).toBe(brief.summary);
+        expect(blueprint.notes).toEqual(brief.notes);
+        expect(blueprint.template).toBeNull();
+        expect(blueprint.arc).toHaveLength(ARC_BEAT_COUNTS.short);
+        expect(blueprint.arc.map((step) => step.beatId)).toEqual([
+            "beat-1",
+            "beat-2",
+            "beat-3",
+            "beat-4",
+            "beat-5",
+            "beat-6",
+        ]);
+        expect(blueprint.arc.every((step) => step.source === "composed")).toBe(
+            true,
+        );
         expect(blueprint.composed).toBe(true);
-        expect(blueprint.arc[0]).toEqual({
-            beatId: "meets-the-noise",
-            label: "Meets the noise",
-            line: "Maya is washing her hands when the dryer roars.",
-            source: "composed",
-        });
-        expect(blueprint.arc[1]?.source).toBe("authored");
+        expect(blueprint.rejected).toEqual([]);
     });
 
-    it("keeps the Skeleton's beats and order whatever the agent returns", () => {
-        const plain = buildBlueprint(base);
-        const blueprint = buildBlueprint({
-            ...base,
-            composed: [
-                { beatId: "ends", line: "Last." },
-                { beatId: "meets-the-noise", line: "First." },
-            ],
+    it("is deterministic: the same inputs give the same Blueprint", () => {
+        const once = buildBlueprint({
+            kind: "short",
+            brief,
+            profile,
+            arc: arcOf(),
         });
-        expect(blueprint.arc.map((step) => step.beatId)).toEqual(
-            plain.arc.map((step) => step.beatId),
+        const twice = buildBlueprint({
+            kind: "short",
+            brief,
+            profile,
+            arc: arcOf(),
+        });
+        expect(once).toEqual(twice);
+    });
+
+    it("writes the family's own words into every line", () => {
+        const blueprint = buildBlueprint({
+            kind: "short",
+            brief,
+            profile,
+            arc: arcOf({ 0: "Maya is scared, and Dad sits down beside her." }),
+        });
+        expect(blueprint.arc[0]?.line).toBe(
+            "Maya is wobbly, and Baba sits down beside her.",
         );
     });
 
-    it("replaces a line naming a Sensitivity with the authored one", () => {
-        const plain = buildBlueprint(base);
+    it("replaces a line that names a Sensitivity with the plain one", () => {
         const blueprint = buildBlueprint({
-            ...base,
-            composed: [
-                { beatId: "meets-the-noise", line: "Maya goes to hospital." },
-            ],
+            kind: "short",
+            brief,
+            profile,
+            arc: arcOf({ 2: "Maya thinks about the hospital again." }),
             sensitivities: {
                 topicsToAvoid: ["hospital"],
                 wordsToAvoid: [],
                 knownTriggers: [],
             },
         });
-        expect(blueprint.arc[0]).toEqual(plain.arc[0]);
-        expect(blueprint.composed).toBe(false);
-        expect(blueprint.rejected).toContainEqual({
-            beatId: "meets-the-noise",
-            reason: "sensitive",
-            terms: ["hospital"],
-        });
+
+        const plain = fallbackArc("short");
+        expect(blueprint.arc[2]?.source).toBe("authored");
+        expect(blueprint.arc[2]?.line).toBe(plain[2]?.line);
+        expect(blueprint.rejected).toEqual([
+            { beatId: "beat-3", reason: "sensitive", terms: ["hospital"] },
+        ]);
+        // The rest of the arc is untouched: rejection is per line.
+        expect(blueprint.arc[1]?.source).toBe("composed");
+        expect(blueprint.composed).toBe(true);
     });
 
-    it("is the authored Blueprint when nothing was composed", () => {
-        expect(buildBlueprint({ ...base, composed: [] })).toEqual(
-            buildBlueprint(base),
-        );
+    it("keeps the Template it started from, as provenance", () => {
+        const blueprint = buildBlueprint({
+            kind: "short",
+            brief,
+            profile,
+            arc: arcOf(),
+            template: {
+                id: "s1",
+                slug: "new-sibling",
+                title: "A new baby is coming",
+            },
+        });
+        expect(blueprint.template).toEqual({
+            id: "s1",
+            slug: "new-sibling",
+            title: "A new baby is coming",
+        });
+    });
+});
+
+describe("plainBlueprint", () => {
+    it("is a complete, readable Blueprint when nothing could be composed", () => {
+        const blueprint = plainBlueprint({ kind: "short", brief, profile });
+
+        expect(blueprint.arc).toHaveLength(ARC_BEAT_COUNTS.short);
+        expect(blueprint.arc.every((step) => step.line.length > 0)).toBe(true);
+        expect(blueprint.title).toBe("A story for Maya");
+        expect(blueprint.summary).toBe(brief.summary);
+        // Nothing was attempted, so nothing is recorded as refused.
+        expect(blueprint.rejected).toEqual([]);
+    });
+
+    it("gives a Full Story twice the pages of a Short one", () => {
+        expect(
+            plainBlueprint({ kind: "full", brief, profile }).arc,
+        ).toHaveLength(ARC_BEAT_COUNTS.full);
+    });
+});
+
+describe("arcFromBlueprint", () => {
+    it("round-trips what a browser hands back", () => {
+        const blueprint = buildBlueprint({
+            kind: "short",
+            brief,
+            profile,
+            arc: arcOf(),
+        });
+        const arc = arcFromBlueprint(blueprint);
+
+        expect(arc.title).toBe("The Deep End");
+        expect(arc.beats).toHaveLength(ARC_BEAT_COUNTS.short);
+        expect(
+            buildBlueprint({ kind: "short", brief, profile, arc }).arc,
+        ).toEqual(blueprint.arc);
+    });
+});
+
+describe("castFromProfile", () => {
+    it("names the Child first, then their people and pets", () => {
+        expect(castFromProfile(profile)).toEqual([
+            "Maya",
+            "their parent",
+            "Pip (dog)",
+        ]);
+    });
+
+    it("never defaults a family to a mum and a dad", () => {
+        expect(
+            castFromProfile({ ...profile, familyStructure: "two_dads" }),
+        ).toContain("their two dads");
+        expect(
+            castFromProfile({ ...profile, familyStructure: "kinship_care" }),
+        ).toContain("kinship care");
     });
 });

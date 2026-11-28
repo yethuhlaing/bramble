@@ -13,8 +13,10 @@ type FlowData = {
 };
 
 /**
- * Reads the real catalogue (`child.list`, `scenario.list`). An empty shelf
- * is a real state — the Composer says so — and a failed read is a failure.
+ * Reads the Children and the Template catalogue (`child.list`,
+ * `scenario.list`). An empty catalogue is a real state and no longer a
+ * degraded one: Templates are the second door, and the conversation that is
+ * the first door needs none of them (ADR 0009). A failed read is a failure.
  */
 async function loadFlow(): Promise<FlowData> {
     const session = await requireSession();

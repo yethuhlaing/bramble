@@ -1,5 +1,4 @@
 import type { AppRouter } from "@bramble/api/routers/index";
-import type { IntakeQuestion } from "@bramble/story";
 import type { inferProcedureInput, inferProcedureOutput } from "@trpc/server";
 
 /**
@@ -7,61 +6,41 @@ import type { inferProcedureInput, inferProcedureOutput } from "@trpc/server";
  * in `./home.ts`.
  *
  * Typed as the routers' own outputs, so a change to `scenario.list`,
- * `scenario.get`, `story.blueprint` or `story.start` breaks the screens at
+ * `story.template`, `story.plan` or `story.blueprint` breaks the screens at
  * compile time.
  */
 
 type ScenarioListOutput = inferProcedureOutput<AppRouter["scenario"]["list"]>;
-type ScenarioGetOutput = inferProcedureOutput<AppRouter["scenario"]["get"]>;
 type StoryBlueprintOutput = inferProcedureOutput<
     AppRouter["story"]["blueprint"]
 >;
 type StoryPlanOutput = inferProcedureOutput<AppRouter["story"]["plan"]>;
-type StoryStartInput = inferProcedureInput<AppRouter["story"]["start"]>;
+type StoryTemplateOutput = inferProcedureOutput<AppRouter["story"]["template"]>;
+type StoryPlanInput = inferProcedureInput<AppRouter["story"]["plan"]>;
 
 /**
- * The agent's plan, line by line (E17.5 revised): what `story.plan` wrote
- * and the browser carries back to `story.blueprint` and `story.start`. Only
- * ever the lines that survived the server's checks, so what is held is
- * always what was shown.
+ * What the Conversation gathered (E17.1, revised): the only thing a Story is
+ * composed from. The agent chooses its own labels, so this is a list of
+ * facts rather than a fixed field set — see ADR 0009.
  */
-export type ComposedPlan = StoryPlanOutput["composed"];
+export type StoryBrief = StoryPlanInput["brief"];
 
-/** How a Story reached its Scenario, as `story.start` records it. */
-export type StoryMappingInput = NonNullable<StoryStartInput["mapping"]>;
+/** One thing the Conversation learned, as the Blueprint lists it. */
+export type BriefNote = { label: string; value: string };
 
 /**
- * The Scenario a Conversation settles on (E17.1 revised), as the browser
- * sees it. Written by hand rather than inferred, because the HTTP client
- * serialises the row's dates and the flow never reads them: this is the
- * slice the screens use, and the real answer is assignable to it.
+ * The agent's plan (E17.5, revised): what `story.plan` wrote and the browser
+ * carries back to `story.blueprint` and `story.start`. Only ever the lines
+ * that survived the server's checks, so what is held is always what was
+ * shown.
  */
-export type ConverseScenario = GalleryScenario & {
-    safety: ScenarioDetail["safety"];
-    intakeQuestions?: unknown;
-};
+export type ComposedArc = StoryPlanOutput["arc"];
 
-/**
- * The hand-over to the shelf when a conversation runs its budget of
- * questions without landing on a Scenario (17.8). The fallback, never the
- * front door.
- */
-export type ConverseStuck = {
-    outcome: "stuck";
-    reply: string;
-    answers: Record<string, string | boolean>;
-    best: ConverseScenario;
-    alternatives: Array<GalleryScenario & { confidence: number }>;
-};
+/** The Blueprint as the screen renders it (E17.5). */
+export type BlueprintView = StoryBlueprintOutput["blueprint"];
 
-/** The Blueprint as the screen renders it (E17.5), with the safety notice. */
-export type BlueprintView = StoryBlueprintOutput;
+/** A Template as `story.template` opens it: a prefilled Brief and prompts. */
+export type TemplateOpening = StoryTemplateOutput;
 
-/** One Scenario as the gallery needs it (the full `scenario.list` row). */
+/** One Scenario as the Template gallery needs it (`scenario.list`'s row). */
 export type GalleryScenario = ScenarioListOutput[number];
-
-/** What one Scenario's Intake screen needs, from `scenario.get`. */
-export type ScenarioDetail = Pick<
-    ScenarioGetOutput,
-    "id" | "slug" | "title" | "blurb" | "category" | "sensitive" | "safety"
-> & { intakeQuestions: IntakeQuestion[] };

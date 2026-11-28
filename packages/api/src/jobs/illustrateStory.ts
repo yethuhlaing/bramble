@@ -163,15 +163,23 @@ export async function generateCover(
         services,
         args.storyId,
     );
-    let title = storyRow.title;
-    if (!title) {
+    /**
+     * The Cover is lettered with the Story's own title once generation has
+     * written one. Before that, the Blueprint's working title is the best
+     * name this book has — it is what the Guardian confirmed, and under ADR
+     * 0009 it is about this child rather than about a catalogue entry. The
+     * Template's title is the last resort, for a Story that began from one.
+     */
+    let title = storyRow.title ?? storyRow.blueprint?.title ?? null;
+    if (!title && storyRow.scenarioId) {
         const [scenarioRow] = await db
             .select({ title: scenario.title })
             .from(scenario)
             .where(eq(scenario.id, storyRow.scenarioId))
             .limit(1);
-        title = scenarioRow?.title ?? "A story for you";
+        title = scenarioRow?.title ?? null;
     }
+    title ??= "A story for you";
 
     const generated = await ai.image.generate(
         {

@@ -60,6 +60,18 @@ function uniqueSlug(prefix: string): string {
     return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
+/** The prompts a Template offers. Three is the authoring floor (S3). */
+const INTAKE_QUESTIONS = [
+    { key: "petName", label: "What is the pet called?", type: "text" as const },
+    { key: "when", label: "When did it happen?", type: "date" as const },
+    {
+        key: "reaction",
+        label: "How is your child reacting so far?",
+        type: "select" as const,
+        options: ["excited", "worried", "hasn't noticed"],
+    },
+];
+
 async function createScenario(h: Harness, slug: string) {
     return h.caller.scenario.create({
         slug,
@@ -196,16 +208,22 @@ describe("scenario router", () => {
         expect(live.status).toBe("live");
     });
 
-    test("a Scenario cannot go live without both a full and a Short Skeleton signed off", async () => {
+    test("a Template cannot go live with nothing to fill in", async () => {
+        // A catalogue entry used to need both Skeleton kinds signed off and
+        // live, because a Scenario *was* the Story. Under ADR 0009 it is a
+        // Template: a prefilled Brief and a few prompts, with the Story
+        // composed from what a Guardian writes under them. So what it needs
+        // is the thing it actually contributes.
         const scenario = await createScenario(h, uniqueSlug("golive"));
-        await takeSkeletonLive(h, scenario.id, "full");
 
-        // Only the full Skeleton is live: the Scenario may not go live.
         await expect(
             h.caller.scenario.goLive({ scenarioId: scenario.id }),
         ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
 
-        await takeSkeletonLive(h, scenario.id, "short");
+        await h.caller.scenario.setIntakeQuestions({
+            scenarioId: scenario.id,
+            questions: INTAKE_QUESTIONS,
+        });
         const live = await h.caller.scenario.goLive({
             scenarioId: scenario.id,
         });
@@ -215,8 +233,10 @@ describe("scenario router", () => {
     test("the catalogue lists live Scenarios by category, stating what each is for and which Age Bands it suits", async () => {
         const slug = uniqueSlug("catalogue");
         const scenario = await createScenario(h, slug);
-        await takeSkeletonLive(h, scenario.id, "full");
-        await takeSkeletonLive(h, scenario.id, "short");
+        await h.caller.scenario.setIntakeQuestions({
+            scenarioId: scenario.id,
+            questions: INTAKE_QUESTIONS,
+        });
         await h.caller.scenario.goLive({ scenarioId: scenario.id });
 
         const catalogue = await h.caller.scenario.list({

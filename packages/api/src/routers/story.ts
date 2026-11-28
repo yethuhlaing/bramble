@@ -6,59 +6,50 @@ import type { StorageKey } from "@bramble/storage";
 import {
     page,
     scenario,
-    situationSignal,
     skeletonVersion,
     story,
-    type StoryIntakeAnswers,
-    type StoryMapping,
     type StoryStatus,
 } from "@bramble/db/schema/story";
 import {
-    acceptHeard,
-    acceptPrefill,
-    authoredArc,
+    acceptArc,
+    ARC_BEAT_COUNTS,
+    arcFromBlueprint,
+    arcSteers,
     authoredText,
-    composePrompt,
-    compositionSchema,
-    compositionSchemaFor,
-    COMPOSE_SYSTEM,
-    revisionSchema,
-    steersFrom,
-    conversationPrompt,
-    conversationSchemaFor,
-    conversationTranscriptSchema,
-    conversationVerdictSchema,
-    CONVERSATION_SYSTEM,
-    decideConversation,
-    guardianTurns,
-    situationFrom,
+    briefFromVerdict,
     buildBlueprint,
     buildPagePlan,
     castFromProfile,
     checkReadingLevel,
-    detectCrisis,
+    composePrompt,
+    composedArcSchema,
+    composedArcSchemaFor,
+    COMPOSE_SYSTEM,
+    conversationPrompt,
+    conversationSchema,
+    conversationTranscriptSchema,
+    conversationVerdictSchema,
+    CONVERSATION_SYSTEM,
+    decideConversation,
     EngineError,
-    intakeQuestionsSchema,
-    mappingVerdictSchema,
-    parseSkeleton,
+    guardianTurns,
     parentLetterSchema,
-    prefillSchemaFor,
+    parseSkeleton,
     renderPageText,
-    resolveMapping,
+    steersFrom,
+    revisionSchema,
     sensitiveScenarioNotice,
+    situationFrom,
     situationSchema,
+    skeletonFromArc,
     skeletonKindSchema,
-    storyMappingSchema,
-    validateIntakeAnswers,
-    type Blueprint,
-    type ComposedBeat,
+    storyBriefSchema,
+    type BlueprintTemplate,
     type EngineProfile,
-    type IntakeAnswers,
-    type IntakeQuestion,
-    type MappableScenario,
+    type StoryBrief,
 } from "@bramble/story";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Context } from "../context";
@@ -139,32 +130,7 @@ async function assertCharacterSheetExists(
     }
 }
 
-/** Parses, validates and returns the answers, or throws BAD_REQUEST (S3). */
-function validateAnswersOrThrow(
-    questions: unknown,
-    answers: Record<string, unknown>,
-): StoryIntakeAnswers {
-    const parsedQuestions = intakeQuestionsSchema.safeParse(questions);
-    if (!parsedQuestions.success) {
-        throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message: "This Scenario has no Intake questions authored yet",
-        });
-    }
-    const result = validateIntakeAnswers(parsedQuestions.data, answers);
-    if (!result.ok) {
-        throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: `Invalid Intake answers: ${result.errors
-                .map((e) => `${e.key}: ${e.message}`)
-                .join("; ")}`,
-        });
-    }
-    return result.answers;
-}
-
 type ScenarioRow = typeof scenario.$inferSelect;
-type SkeletonVersionRow = typeof skeletonVersion.$inferSelect;
 type ProfileVersionRow = typeof profileVersion.$inferSelect;
 
 /** The slice of a Profile Version the engine and the Blueprint read. */
@@ -214,401 +180,174 @@ async function getScenarioOrThrow(
     return row;
 }
 
-/** The live Skeleton version of one kind, newest first. */
-async function liveSkeletonOrThrow(
+/**
+ * The prompts a Template offers, from its authored Intake questions.
+ *
+ * Under ADR 0009 nothing is *validated* against these any more: a Guardian's
+ * answer becomes a Brief note, not a typed engine variable. They survive as
+ * the best record of what a given situation usually needs known, which is
+ * exactly what a Template is for.
+ *
+ * So the labels are read one at a time rather than through
+ * `intakeQuestionsSchema`. That schema asks for three to six questions,
+ * which was the right rule for an Intake a Story could not start without,
+ * and the wrong one for a list of suggestions: a Scenario authored with two
+ * would otherwise open as a Template with no prompts at all, silently.
+ */
+const templatePromptSchema = z.object({ label: z.string().trim().min(1) });
+
+function templatePrompts(scenarioRow: ScenarioRow): string[] {
+    if (!Array.isArray(scenarioRow.intakeQuestions)) return [];
+    return scenarioRow.intakeQuestions.flatMap((question) => {
+        const parsed = templatePromptSchema.safeParse(question);
+        return parsed.success ? [parsed.data.label] : [];
+    });
+}
+
+/**
+ * The Template a Story began from, or null. Provenance only — it prefilled
+ * the Brief and nothing else — so an id naming no live Scenario is simply
+ * no Template rather than an error: the Brief it produced is still the
+ * Guardian's.
+ */
+async function templateOf(
     db: Database,
-    scenarioId: string,
-    kind: "full" | "short",
-): Promise<SkeletonVersionRow> {
+    templateId: string | null | undefined,
+): Promise<BlueprintTemplate | null> {
+    if (!templateId) return null;
+    const [row] = await db
+        .select({
+            id: scenario.id,
+            slug: scenario.slug,
+            title: scenario.title,
+        })
+        .from(scenario)
+        .where(eq(scenario.id, templateId))
+        .limit(1);
+    return row ?? null;
+}
+
+/**
+ * The page plan a Story was generated from, rebuilt.
+ *
+ * A composed Story (ADR 0009) has no Skeleton version: its Arc was frozen
+ * in the Blueprint at `start`, so that is what the plan comes from, and
+ * `skeletonFromArc` turns it back into the Skeleton the engine plans. A
+ * Story made before ADR 0009 still has its authored Skeleton. Either way the
+ * result is the plan the job built, which is the only thing that makes a
+ * regenerated Page a new attempt at the same page.
+ */
+async function rebuildPagePlan(
+    db: Database,
+    storyRow: typeof story.$inferSelect,
+    engineProfile: EngineProfile,
+) {
+    const arc = storyRow.blueprint?.arc ?? [];
+    if (storyRow.skeletonVersionId === null) {
+        if (arc.length === 0) {
+            throw new TRPCError({
+                code: "PRECONDITION_FAILED",
+                message: "This Story has no confirmed plan to regenerate from",
+            });
+        }
+        return buildPagePlan(
+            skeletonFromArc(
+                arc.map((step) => ({
+                    id: step.beatId,
+                    label: step.label,
+                    line: step.line,
+                })),
+                storyRow.blueprint?.kind === "full" ? "full" : "short",
+            ),
+            engineProfile,
+            {},
+            {
+                steers: arcSteers(arc),
+                context: {
+                    title:
+                        storyRow.blueprint?.title ??
+                        `A story for ${engineProfile.name}`,
+                    summary:
+                        storyRow.blueprint?.summary ??
+                        storyRow.brief?.summary ??
+                        storyRow.situationText ??
+                        "",
+                    cast: storyRow.blueprint?.cast ?? [],
+                    arc: arc.map((step) => ({
+                        label: step.label,
+                        line: step.line,
+                    })),
+                },
+            },
+        );
+    }
+
     const [version] = await db
         .select()
         .from(skeletonVersion)
-        .where(
-            and(
-                eq(skeletonVersion.scenarioId, scenarioId),
-                eq(skeletonVersion.kind, kind),
-                eq(skeletonVersion.status, "live"),
-            ),
-        )
-        .orderBy(desc(skeletonVersion.version))
+        .where(eq(skeletonVersion.id, storyRow.skeletonVersionId))
         .limit(1);
     if (!version) {
-        throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message: `This Scenario has no live ${kind} Skeleton`,
-        });
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     }
-    return version;
-}
-
-/** The authored questions, or none: a Scenario without them has no Intake. */
-function questionsOf(scenarioRow: ScenarioRow): IntakeQuestion[] {
-    const parsed = intakeQuestionsSchema.safeParse(scenarioRow.intakeQuestions);
-    return parsed.success ? parsed.data : [];
-}
-
-/** How a Story reached its Scenario when a Guardian tapped the shelf. */
-function catalogueMapping(scenarioRow: ScenarioRow): StoryMapping {
-    return {
-        source: "catalogue",
-        scenarioId: scenarioRow.id,
-        slug: scenarioRow.slug,
-        confidence: null,
-        overridden: false,
-        proposedSlug: null,
-    };
-}
-
-/**
- * What `blueprint` and `start` share: the Scenario, its live Skeleton of the
- * asked kind, the Child's current Profile Version and the validated answers.
- * The paid tier check for a full Book lives here too (ADR 0004): the Short
- * Skeleton needs no card.
- */
-async function resolveStoryInputs(
-    ctx: Context & { child: { currentProfileVersionId: string | null } },
-    input: {
-        scenarioId: string;
-        kind: "full" | "short";
-        intakeAnswers: Record<string, unknown>;
-    },
-) {
-    const scenarioRow = await getScenarioOrThrow(ctx.db, input.scenarioId);
-
-    // The free tier is the complete Short Skeleton story (ADR 0004):
-    // no card, no tier check. A FULL Book is the one-off unlock,
-    // answered by Polar — never by a column of ours.
-    if (input.kind === "full") {
-        const tier = await resolveTier(ctx);
-        if (tier !== "paid") {
-            throw new TRPCError({
-                code: "FORBIDDEN",
-                message:
-                    "A full Book needs the one-off unlock; the free tier tells the complete short story",
-            });
-        }
-    }
-
-    const answers = validateAnswersOrThrow(
-        scenarioRow.intakeQuestions,
-        input.intakeAnswers,
+    return buildPagePlan(
+        parseSkeleton(version.content),
+        engineProfile,
+        storyRow.intakeAnswers,
+        { steers: steersFrom(arc) },
     );
-    const version = await liveSkeletonOrThrow(
-        ctx.db,
-        scenarioRow.id,
-        input.kind,
-    );
-    const profile = await currentProfileOrThrow(ctx.db, ctx.child);
-    return { scenarioRow, version, profile, answers };
 }
 
 /**
- * The Blueprint from pinned inputs (E17.5). Pure underneath: no model call,
- * so correcting one costs nothing (17.6). An unsatisfiable Skeleton is the
- * Guardian's problem to fix now, surfaced as BAD_REQUEST.
+ * The free tier is the complete Short Story (ADR 0004): no card, no tier
+ * check. A FULL Book is the one-off unlock, answered by Polar — never by a
+ * column of ours.
  */
-function renderBlueprint(input: {
-    scenarioRow: ScenarioRow;
-    version: SkeletonVersionRow;
-    profile: ProfileVersionRow;
-    answers: IntakeAnswers;
-    mapping: StoryMapping;
-    /**
-     * What a composing agent wrote, when there is one (E17.5, revised).
-     * Untrusted by the time it arrives — it has been through a browser —
-     * so `buildBlueprint` re-checks every line against this Child's
-     * Sensitivities and falls back to the authored line where one fails.
-     */
-    composed?: readonly ComposedBeat[];
-}): Blueprint {
-    try {
-        return buildBlueprint({
-            scenario: input.scenarioRow,
-            skeleton: parseSkeleton(input.version.content),
-            profile: engineProfileFrom(input.profile),
-            questions: questionsOf(input.scenarioRow),
-            intake: input.answers,
-            mapping: input.mapping,
-            composed: input.composed,
-            sensitivities: input.profile.sensitivities,
-        });
-    } catch (error) {
-        if (error instanceof EngineError) {
-            throw new TRPCError({
-                code: "BAD_REQUEST",
-                message: error.message,
-            });
-        }
-        throw error;
-    }
-}
-
-/** The shelf as the Composer sees it: live Scenarios suited to the Age Band. */
-async function liveCatalogueFor(db: Database, ageBand: string) {
-    const rows = await db
-        .select()
-        .from(scenario)
-        .where(isNotNull(scenario.liveAt));
-    const suited = rows.filter((row) => row.ageBands.includes(ageBand));
-    return suited.length > 0 ? suited : rows;
-}
-
-/**
- * Mapping (E17.2). The model ranks the catalogue; `resolveMapping` decides.
- * The slug is an enum of the catalogue at the schema level, so an invented
- * Scenario cannot even be expressed (ADR 0006).
- */
-const MAPPING_SYSTEM =
-    "You match what a parent wrote about their child to the catalogue Scenario it belongs to. " +
-    "You only choose from the Scenarios listed; you never invent one. " +
-    "Rank up to three, best first, each with a confidence from 0 to 1 that it is the right Scenario for this situation.";
-
-function mappingPrompt(
-    catalogue: readonly (MappableScenario & { blurb: string })[],
-    situation: string,
-): string {
-    return [
-        "Candidate Scenarios:",
-        ...catalogue.map((row) => `- ${row.slug}: ${row.title} — ${row.blurb}`),
-        "",
-        "What the parent wrote:",
-        situation,
-    ].join("\n");
-}
-
-/**
- * Intake pre-fill (E17.4): what the Situation already answers. The model
- * proposes against the Scenario's authored questions; `acceptPrefill` keeps
- * only what would pass Intake validation. A Guardian is never asked for
- * something they just typed.
- */
-const PREFILL_SYSTEM =
-    "You read what a parent wrote about their child and answer the listed questions only where the text clearly answers them. " +
-    "Never guess or infer beyond the text. A question the text does not answer is null.";
-
-function prefillPrompt(
-    questions: readonly IntakeQuestion[],
-    situation: string,
-): string {
-    const lines = questions.map((question) => {
-        const kind =
-            question.type === "select"
-                ? `one of: ${(question.options ?? []).join(", ")}`
-                : question.type === "date"
-                  ? "a date, YYYY-MM-DD"
-                  : question.type === "boolean"
-                    ? "yes or no"
-                    : "a short text";
-        return `- ${question.key} (${kind}): ${question.label}`;
-    });
-    return [
-        "Questions the Scenario asks:",
-        ...lines,
-        "",
-        "What the parent wrote:",
-        situation,
-    ].join("\n");
-}
-
-async function extractPrefill(
+async function assertKindAllowed(
     ctx: Context,
-    scenarioRow: ScenarioRow,
-    situation: string,
-): Promise<IntakeAnswers> {
-    const questions = questionsOf(scenarioRow);
-    if (questions.length === 0) return {};
-    const { value } = await ctx.ai.text.generate(
-        {
-            role: "text.bulk",
-            schema: prefillSchemaFor(questions),
-            system: PREFILL_SYSTEM,
-            prompt: prefillPrompt(questions, situation),
-        },
-        { requestId: ctx.requestId },
-    );
-    return acceptPrefill(questions, value as Record<string, unknown>);
+    kind: "full" | "short",
+): Promise<void> {
+    if (kind !== "full") return;
+    const tier = await resolveTier(ctx);
+    if (tier !== "paid") {
+        throw new TRPCError({
+            code: "FORBIDDEN",
+            message:
+                "A full Book needs the one-off unlock; the free tier tells the complete short story",
+        });
+    }
 }
 
 export const storyRouter = router({
     /**
-     * The Composer's front door (E17.1–17.4, 17.8).
-     *
-     * Order is the compensating control for opening the door (17.3, 18.7):
-     * Crisis Routing and input moderation run on the raw Situation BEFORE
-     * Mapping and before anything is stored. A routed Situation never
-     * reaches a Skeleton — the resources are the whole answer. Then the
-     * Situation is mapped to a live Scenario at a confidence; below the
-     * threshold the nearest two are offered and the verbatim text is kept
-     * as a content-ops signal with no Child reference (17.8). Finally the
-     * mapped Scenario's questions are pre-filled from the text (17.4).
-     *
-     * Stateless on the Story side: nothing is created until `start`, so the
-     * Blueprint can be corrected as often as needed without a row to clean
-     * up and without a Credit (17.6).
-     */
-    compose: childProcedure
-        .input(z.object({ situation: situationSchema }))
-        .mutation(async ({ ctx, input }) => {
-            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
-            // One audit row per Mapping (12.9), which is also what the
-            // "mapped at acceptable confidence" metric (§10) is read from.
-            const audit = (
-                outcome: "succeeded" | "refused",
-                outputs: unknown,
-            ) =>
-                recordGenerationEvent(ctx.db, {
-                    requestId: ctx.requestId,
-                    childId: ctx.child.id,
-                    kind: "mapping",
-                    inputs: { situation: input.situation },
-                    outputs,
-                    outcome,
-                });
-
-            const gate = await preGenerationGate(
-                ctx.ai,
-                {
-                    intakeText: input.situation,
-                    scenario: { sensitive: false },
-                    improvised: false,
-                },
-                { requestId: ctx.requestId },
-            );
-            if (!gate.ok) {
-                await audit("refused", { reason: gate.reason });
-                if (gate.reason === "crisis") {
-                    return {
-                        outcome: "routed" as const,
-                        resources: gate.resources,
-                    };
-                }
-                return { outcome: "rejected" as const };
-            }
-
-            const catalogue = await liveCatalogueFor(ctx.db, profile.ageBand);
-            if (catalogue.length === 0) {
-                throw new TRPCError({
-                    code: "PRECONDITION_FAILED",
-                    message:
-                        "The shelf is empty: there is no Scenario to map to",
-                });
-            }
-            const slugs = catalogue.map((row) => row.slug) as [
-                string,
-                ...string[],
-            ];
-            const { value: verdict } = await ctx.ai.text.generate(
-                {
-                    role: "text.bulk",
-                    schema: z.object({
-                        candidates: z
-                            .array(
-                                z.object({
-                                    slug: z.enum(slugs),
-                                    confidence: z.number().min(0).max(1),
-                                }),
-                            )
-                            .min(1)
-                            .max(3),
-                    }),
-                    system: MAPPING_SYSTEM,
-                    prompt: mappingPrompt(catalogue, input.situation),
-                },
-                { requestId: ctx.requestId },
-            );
-            // Nothing usable from the model still offers the nearest shelf
-            // rather than nothing (17.8): the first live Scenario, at zero.
-            const resolved = resolveMapping(
-                mappingVerdictSchema.parse(verdict),
-                catalogue,
-            ) ?? {
-                confident: false,
-                best: { ...catalogue[0]!, confidence: 0 },
-                alternatives: catalogue
-                    .slice(1, 3)
-                    .map((row) => ({ ...row, confidence: 0 })),
-            };
-
-            if (!resolved.confident) {
-                await ctx.db.insert(situationSignal).values({
-                    situationText: input.situation,
-                    ageBand: profile.ageBand,
-                    nearestSlug: resolved.best.slug,
-                    confidence: resolved.best.confidence,
-                });
-            }
-            await audit("succeeded", {
-                slug: resolved.best.slug,
-                confidence: resolved.best.confidence,
-                confident: resolved.confident,
-            });
-
-            const best = catalogue.find((row) => row.id === resolved.best.id)!;
-            const prefill = await extractPrefill(ctx, best, input.situation);
-            const byId = new Map(catalogue.map((row) => [row.id, row]));
-            return {
-                outcome: "mapped" as const,
-                confident: resolved.confident,
-                confidence: resolved.best.confidence,
-                scenario: { ...best, safety: sensitiveScenarioNotice(best) },
-                alternatives: resolved.alternatives.map((entry) => {
-                    const row = byId.get(entry.id)!;
-                    return {
-                        id: row.id,
-                        slug: row.slug,
-                        category: row.category,
-                        title: row.title,
-                        blurb: row.blurb,
-                        ageBands: row.ageBands,
-                        sensitive: row.sensitive,
-                        confidence: entry.confidence,
-                    };
-                }),
-                prefill,
-                mapping: {
-                    source: "composer",
-                    scenarioId: best.id,
-                    slug: best.slug,
-                    confidence: resolved.best.confidence,
-                    overridden: false,
-                    proposedSlug: best.slug,
-                } satisfies StoryMapping,
-            };
-        }),
-
-    /**
-     * The Conversation (E17.1, revised): the Composer as a conversation.
+     * The Conversation (E17.1, revised again): the front door, and now an
+     * open one.
      *
      * A Guardian says what is going on and the product asks back, one short
-     * question at a time, until it knows which Scenario this is and has the
-     * answers its Intake needs. There is no cover to pick and no form to
-     * fill: the shelf is now the fallback for a conversation that cannot
-     * land, not the front door.
+     * question at a time, about *their* child's week. It is no longer
+     * listening for which catalogue Scenario this is, because there is no
+     * longer a Scenario to land on (ADR 0009): what it keeps is a Brief —
+     * a one-line summary and a handful of labelled notes, in whatever terms
+     * the conversation turned out to need. The catalogue survives only as
+     * Templates, which prefill a Brief rather than supply a Story.
      *
-     * ADR 0006 is untouched, and the schema is where that is enforced:
-     * `conversationSchemaFor` makes `slug` an enum of the live catalogue and
-     * types every answer by its authored question, so the agent can neither
-     * invent a Scenario nor answer a select in words the Scenario does not
-     * use. `decideConversation` applies the same threshold Mapping applies.
-     * The agent asks; it never authors.
-     *
-     * Stateless, like `compose`: the browser carries the transcript and what
-     * has been heard so far, and nothing is created until `start`. The
-     * answers the client sends back are untrusted and re-validated here
-     * against the authored questions, and again at `start`.
+     * Stateless: the browser carries the transcript and the Brief so far,
+     * and nothing is created until `start`. Both come back untrusted and are
+     * re-accepted here by `briefFromVerdict`, which bounds everything.
      *
      * The gate runs on **every** Guardian turn, not just the first (17.3,
-     * 18.7). Opening the door to a conversation widens the input surface
-     * once per turn, so the compensating control runs once per turn too.
+     * 18.7). That was the compensating control for opening the door to a
+     * conversation, and it matters more now than it did: with no catalogue
+     * narrowing what a Story can be about, this gate and the per-line checks
+     * in `acceptComposed` are what stand between a Guardian's words and a
+     * Child's book.
      */
     converse: childProcedure
         .input(
             z.object({
                 transcript: conversationTranscriptSchema,
-                /** The Scenario the last turn was leading towards, if any. */
-                leadingSlug: z.string().min(1).nullish(),
-                /** What has been heard so far. Untrusted; re-validated here. */
-                answers: z.record(z.string(), z.unknown()).default({}),
+                /** The Brief as the last turn left it. Untrusted; re-accepted. */
+                brief: storyBriefSchema.nullish(),
             }),
         )
         .mutation(async ({ ctx, input }) => {
@@ -641,7 +380,7 @@ export const storyRouter = router({
                 });
 
             // Crisis Routing and moderation, on this turn's words, before the
-            // turn reaches a Scenario or is stored anywhere.
+            // turn reaches an agent or is stored anywhere.
             const gate = await preGenerationGate(
                 ctx.ai,
                 {
@@ -662,261 +401,174 @@ export const storyRouter = router({
                 return { outcome: "rejected" as const };
             }
 
-            const catalogue = await liveCatalogueFor(ctx.db, profile.ageBand);
-            if (catalogue.length === 0) {
-                throw new TRPCError({
-                    code: "PRECONDITION_FAILED",
-                    message:
-                        "The shelf is empty: there is no Scenario to map to",
-                });
-            }
-            const slugs = catalogue.map((row) => row.slug);
-
-            // The questions in play are the leading Scenario's. On the first
-            // turn there is no lead yet, so the agent asks what it needs to
-            // tell the Scenarios apart instead.
-            const leadingRow = input.leadingSlug
-                ? (catalogue.find((row) => row.slug === input.leadingSlug) ??
-                  null)
-                : null;
-            const leadingQuestions = leadingRow ? questionsOf(leadingRow) : [];
-            const carried = acceptHeard(leadingQuestions, input.answers);
-
+            const engineProfile = engineProfileFrom(profile);
             const { value: raw } = await ctx.ai.text.generate(
                 {
                     role: "text.bulk",
-                    schema: conversationSchemaFor(slugs, leadingQuestions),
+                    schema: conversationSchema(),
                     system: CONVERSATION_SYSTEM,
                     prompt: conversationPrompt({
                         child: {
                             name: profile.name,
                             ageBand: profile.ageBand,
                             pronouns: profile.pronouns,
+                            cast: castFromProfile(engineProfile),
                         },
-                        catalogue,
-                        questions: leadingQuestions,
-                        answers: carried,
+                        brief: input.brief ?? null,
                         transcript: input.transcript,
                     }),
                 },
                 { requestId: ctx.requestId },
             );
             const verdict = conversationVerdictSchema.parse(raw);
-
-            /**
-             * The Scenario this turn settles on — resolved exactly as Mapping
-             * resolves one, by the same threshold, from a slug the schema
-             * already constrained to the catalogue (ADR 0006).
-             */
-            const resolved = resolveMapping(verdict, catalogue);
-            const settledRow = resolved
-                ? (catalogue.find((row) => row.id === resolved.best.id) ?? null)
-                : null;
-            const settledQuestions = settledRow ? questionsOf(settledRow) : [];
-
-            /**
-             * When the turn settles somewhere other than the Scenario whose
-             * questions were in play, the answers the agent just gave were
-             * typed against the wrong contract — so what is known is re-read
-             * from the whole Situation against the right one, the same way
-             * `prefill` does for a Guardian who overrides the Composer.
-             */
-            const changed =
-                settledRow !== null && settledRow.slug !== input.leadingSlug;
-            const answers = changed
-                ? await extractPrefill(
-                      ctx,
-                      settledRow,
-                      situationFrom(input.transcript),
-                  )
-                : {
-                      ...carried,
-                      ...acceptHeard(settledQuestions, verdict.answers),
-                  };
+            const brief = briefFromVerdict(verdict, input.transcript);
 
             const decision = decideConversation({
-                resolved,
-                catalogue,
-                questions: settledQuestions,
-                answers,
+                brief,
                 reply: verdict.reply,
+                enough: verdict.enough,
+                // An agent that wrote no summary of its own has not
+                // understood yet, whatever it says about having enough: the
+                // Brief's summary is then only the Guardian's words echoed
+                // back, which is not a thing to plan a book from.
+                understood: verdict.summary.trim().length > 0,
                 guardianTurnCount: said.length,
             });
 
-            // A conversation that ran its budget without landing is the same
-            // signal an uncertain Mapping is (17.8): the catalogue has a gap,
-            // recorded verbatim with no Child reference.
-            if (decision.kind === "stuck") {
-                await ctx.db.insert(situationSignal).values({
-                    situationText: situationFrom(input.transcript),
-                    ageBand: profile.ageBand,
-                    nearestSlug: decision.best.slug,
-                    confidence: decision.best.confidence,
-                });
-            }
-
             await audit("succeeded", {
                 kind: decision.kind,
-                slug: settledRow?.slug ?? null,
-                confidence: resolved?.best.confidence ?? null,
                 turn: said.length,
+                summary: brief.summary,
+                notes: brief.notes.length,
             });
 
-            const detailOf = (row: ScenarioRow) => ({
-                ...row,
-                safety: sensitiveScenarioNotice(row),
-            });
-
-            if (decision.kind === "ready" && settledRow) {
+            if (decision.kind === "ready") {
                 return {
                     outcome: "ready" as const,
                     reply: decision.reply,
-                    scenario: detailOf(settledRow),
-                    answers: decision.answers,
-                    mapping: decision.mapping,
-                };
-            }
-
-            if (decision.kind === "stuck") {
-                const byId = new Map(catalogue.map((row) => [row.id, row]));
-                return {
-                    outcome: "stuck" as const,
-                    reply: decision.reply,
-                    answers: decision.answers,
-                    best: detailOf(byId.get(decision.best.id)!),
-                    alternatives: decision.alternatives.map((entry) => {
-                        const row = byId.get(entry.id)!;
-                        return {
-                            id: row.id,
-                            slug: row.slug,
-                            category: row.category,
-                            title: row.title,
-                            blurb: row.blurb,
-                            ageBands: row.ageBands,
-                            sensitive: row.sensitive,
-                            confidence: entry.confidence,
-                        };
-                    }),
+                    brief: decision.brief,
                 };
             }
 
             return {
                 outcome: "asking" as const,
                 reply: decision.reply,
-                leadingSlug: settledRow?.slug ?? null,
-                answers: decision.answers,
-                outstanding:
-                    decision.kind === "asking" ? decision.outstanding : [],
-                turnsLeft: decision.kind === "asking" ? decision.turnsLeft : 0,
+                brief: decision.brief,
+                turnsLeft: decision.turnsLeft,
             };
         }),
 
     /**
-     * Pre-fill alone (E17.4), for when a Guardian chooses a different
-     * Scenario than the Composer proposed: the same Situation, read against
-     * the new Scenario's questions. Crisis Routing is pure and re-run here
-     * for free; moderation ran at `compose`, and the Story's whole input is
-     * gated again at `generate`.
+     * A Template (ADR 0009): the catalogue's second job, and now its only
+     * one.
+     *
+     * A Scenario is no longer something a Story is *made of*. It is a
+     * starting point for a Guardian who would rather not talk to anything
+     * tonight: tapping one opens a Brief already filled in with what that
+     * situation usually involves, and the prompts it usually needs answered.
+     * They fill those in, and from there the Story is composed exactly as a
+     * conversation's is — same `plan`, same `start`, same checks.
+     *
+     * That is the whole difference from before. The Template supplies the
+     * Brief; it does not supply the book.
      */
-    prefill: childProcedure
-        .input(
-            z.object({
-                scenarioId: z.string().min(1),
-                situation: situationSchema,
-            }),
-        )
-        .mutation(async ({ ctx, input }) => {
-            if (detectCrisis(input.situation).crisis) {
-                throw new TRPCError({
-                    code: "BAD_REQUEST",
-                    message:
-                        "This Situation was routed to resources, not a Story",
-                });
-            }
+    template: childProcedure
+        .input(z.object({ scenarioId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
             const scenarioRow = await getScenarioOrThrow(
                 ctx.db,
                 input.scenarioId,
             );
             return {
-                prefill: await extractPrefill(
-                    ctx,
-                    scenarioRow,
-                    input.situation,
-                ),
-            };
-        }),
-
-    /**
-     * The Blueprint before any Story exists (E17.5, 17.6): the plan for these
-     * exact inputs — Scenario, kind, answers, the Child's current Profile
-     * Version — over the pinned Skeleton's Beats, in their order.
-     *
-     * A query, because it changes nothing and costs no model call: a Guardian
-     * corrects an answer, a family word or who is in it and asks again as
-     * often as they like without spending a Credit. The *composed* lines are
-     * passed in rather than written here, by `plan`, which is the one call
-     * that costs anything — so correcting an answer re-renders a composed
-     * Blueprint for free, and only asking the agent to think again pays.
-     */
-    blueprint: childProcedure
-        .input(
-            z.object({
-                scenarioId: z.string().min(1),
-                kind: skeletonKindSchema,
-                intakeAnswers: z.record(z.string(), z.unknown()),
-                mapping: storyMappingSchema.optional(),
-                /** What `plan` wrote, carried by the browser. Re-checked here. */
-                composed: compositionSchema.optional(),
-            }),
-        )
-        .query(async ({ ctx, input }) => {
-            if (
-                input.mapping &&
-                input.mapping.scenarioId !== input.scenarioId
-            ) {
-                throw new TRPCError({
-                    code: "BAD_REQUEST",
-                    message: "The Mapping names a different Scenario",
-                });
-            }
-            const { scenarioRow, version, profile, answers } =
-                await resolveStoryInputs(ctx, input);
-            return {
-                blueprint: renderBlueprint({
-                    scenarioRow,
-                    version,
-                    profile,
-                    answers,
-                    mapping: input.mapping ?? catalogueMapping(scenarioRow),
-                    composed: input.composed,
-                }),
+                template: {
+                    id: scenarioRow.id,
+                    slug: scenarioRow.slug,
+                    title: scenarioRow.title,
+                },
+                /**
+                 * The Brief a Template opens with. The summary is the
+                 * Scenario's own blurb and is meant to be edited: it says
+                 * what this kind of week is usually about, which is a
+                 * starting sentence and not this family's sentence.
+                 */
+                brief: {
+                    summary: scenarioRow.blurb,
+                    notes: [],
+                } satisfies StoryBrief,
+                /**
+                 * What this situation usually needs known, as plain prompts.
+                 * A Guardian's answer becomes a Brief note under the same
+                 * label — which is why these are the authored Intake
+                 * questions' labels and nothing more: the typed answer
+                 * machinery around them had no job left once the Story stopped
+                 * being rendered from a Scenario's Skeleton.
+                 */
+                prompts: templatePrompts(scenarioRow),
                 safety: sensitiveScenarioNotice(scenarioRow),
             };
         }),
 
     /**
-     * Composing the Blueprint (E17.5, revised): the agentic half of the
-     * front door.
+     * Re-rendering a Blueprint (E17.5), for free.
      *
-     * The Conversation settles *which* Scenario this is. This writes what
-     * the book will actually do for this Child — one plan line per Beat,
-     * from the Guardian's own words — and that is what they confirm. It is
-     * also what steers generation, so the plan they correct is the book they
-     * get, not a caption about it.
+     * A Guardian corrects the Brief, or a line of the plan, or a family word,
+     * and reads the result again. No model is called here, so correcting
+     * costs nothing and spends no Credit (17.6). Only asking the agent to
+     * think again goes to `plan`.
+     *
+     * The Arc that comes in has crossed a browser, so every line is
+     * re-checked against this Child's Sensitivities by `buildBlueprint`, the
+     * same way it will be again at `start`.
+     */
+    blueprint: childProcedure
+        .input(
+            z.object({
+                kind: skeletonKindSchema,
+                brief: storyBriefSchema,
+                arc: composedArcSchema,
+                templateId: z.string().min(1).nullish(),
+            }),
+        )
+        .query(async ({ ctx, input }) => {
+            await assertKindAllowed(ctx, input.kind);
+            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
+            const template = await templateOf(ctx.db, input.templateId);
+            return {
+                blueprint: buildBlueprint({
+                    kind: input.kind,
+                    brief: input.brief,
+                    profile: engineProfileFrom(profile),
+                    arc: input.arc,
+                    sensitivities: profile.sensitivities,
+                    template,
+                }),
+            };
+        }),
+
+    /**
+     * Composing the Blueprint (E17.5, revised; ADR 0009): the agentic half
+     * of the front door.
+     *
+     * The Conversation gathers the Brief. This writes the book's plan from
+     * it — the working title, and what happens on each page — and that is
+     * what a Guardian confirms. It is also what steers generation, so the
+     * plan they correct is the book they get, not a caption about it. With
+     * no authored Skeleton left, these lines are the *only* thing each page
+     * is written from.
      *
      * A mutation because it costs a model call. It is still not a Credit:
      * nothing is created, and `blueprint` re-renders the result for free
-     * every time an answer, a family word or the Cast changes. Only asking
-     * the agent to think again comes back here.
+     * every time the Brief or a family word changes. Only asking the agent
+     * to think again comes back here.
      *
-     * ADR 0006 holds throughout. The Scenario is already resolved and is not
-     * revisited; `compositionSchemaFor` keys the output to the pinned
-     * Skeleton's own Beat ids, one line each, so a Beat cannot be invented,
-     * dropped or reordered; `acceptComposed` re-checks every line against
-     * this Child's Sensitivities and Crisis Routing, and any line that fails
-     * is replaced by the authored one. A composition that fails entirely is
-     * the Blueprint as it was before composition existed — never an error a
-     * Guardian has to read.
+     * What bounds the agent: `composedArcSchemaFor` fixes the page count
+     * exactly, so a Short Story is a complete arc in six pages and never a
+     * long one cut off (ADR 0004); `acceptArc` fills anything missing from
+     * the plain arc, so the count holds whatever comes back; and
+     * `buildBlueprint` re-checks every line against this Child's
+     * Sensitivities and Crisis Routing, replacing any that fails with the
+     * plain arc's line for that position. A composition that fails entirely
+     * is the plain Blueprint — never an error a Guardian has to read.
      *
      * A revision carries a Guardian's own words, so it is gated exactly as a
      * Conversation turn is, before it reaches the agent.
@@ -924,39 +576,26 @@ export const storyRouter = router({
     plan: childProcedure
         .input(
             z.object({
-                scenarioId: z.string().min(1),
                 kind: skeletonKindSchema,
-                intakeAnswers: z.record(z.string(), z.unknown()),
-                mapping: storyMappingSchema.optional(),
+                brief: storyBriefSchema,
                 /** The Conversation that got here, when there was one. */
                 transcript: conversationTranscriptSchema.optional(),
-                /** The Situation, for a template Blueprint with no transcript. */
-                situation: situationSchema.optional(),
+                /** The Template this began from, when it began from one. */
+                templateId: z.string().min(1).nullish(),
                 /** A correction of a Blueprint the Guardian has already read. */
                 revision: z
                     .object({
                         instruction: revisionSchema,
-                        current: compositionSchema,
+                        current: composedArcSchema,
                     })
                     .optional(),
             }),
         )
         .mutation(async ({ ctx, input }) => {
-            if (
-                input.mapping &&
-                input.mapping.scenarioId !== input.scenarioId
-            ) {
-                throw new TRPCError({
-                    code: "BAD_REQUEST",
-                    message: "The Mapping names a different Scenario",
-                });
-            }
-
-            const { scenarioRow, version, profile, answers } =
-                await resolveStoryInputs(ctx, input);
-            const mapping = input.mapping ?? catalogueMapping(scenarioRow);
+            await assertKindAllowed(ctx, input.kind);
+            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
             const engineProfile = engineProfileFrom(profile);
-            const skeleton = parseSkeleton(version.content);
+            const template = await templateOf(ctx.db, input.templateId);
 
             const audit = (
                 outcome: "succeeded" | "refused" | "failed",
@@ -966,9 +605,9 @@ export const storyRouter = router({
                     requestId: ctx.requestId,
                     childId: ctx.child.id,
                     kind: "blueprint",
-                    skeletonVersionId: version.id,
                     inputs: {
-                        slug: scenarioRow.slug,
+                        summary: input.brief.summary,
+                        template: template?.slug ?? null,
                         revision: input.revision?.instruction ?? null,
                     },
                     outputs,
@@ -984,7 +623,7 @@ export const storyRouter = router({
                     ctx.ai,
                     {
                         intakeText: input.revision.instruction,
-                        scenario: { sensitive: scenarioRow.sensitive },
+                        scenario: { sensitive: false },
                         improvised: false,
                     },
                     { requestId: ctx.requestId },
@@ -1001,33 +640,12 @@ export const storyRouter = router({
                 }
             }
 
-            // The arc as it reads without an agent: both the fallback for
-            // every line and what the agent is asked to rewrite.
-            let arc: Array<{ beatId: string; label: string; authored: string }>;
-            try {
-                arc = authoredArc({
-                    skeleton,
-                    profile: engineProfile,
-                    intake: answers,
-                });
-            } catch (error) {
-                if (error instanceof EngineError) {
-                    throw new TRPCError({
-                        code: "BAD_REQUEST",
-                        message: error.message,
-                    });
-                }
-                throw error;
-            }
-
-            let composed: ComposedBeat[] = [];
+            let proposed: unknown;
             try {
                 const { value } = await ctx.ai.text.generate(
                     {
                         role: "text.bulk",
-                        schema: compositionSchemaFor(
-                            arc.map((step) => step.beatId),
-                        ),
+                        schema: composedArcSchemaFor(input.kind),
                         system: COMPOSE_SYSTEM,
                         prompt: composePrompt({
                             child: {
@@ -1036,119 +654,127 @@ export const storyRouter = router({
                                 pronouns: profile.pronouns,
                                 cast: castFromProfile(engineProfile),
                             },
-                            scenario: scenarioRow,
-                            arc,
+                            brief: input.brief,
+                            beatCount: ARC_BEAT_COUNTS[input.kind],
                             transcript: input.transcript,
-                            situation: input.situation,
-                            questions: questionsOf(scenarioRow),
-                            answers,
-                            revision: input.revision,
+                            revision: input.revision
+                                ? {
+                                      instruction: input.revision.instruction,
+                                      current: input.revision.current.beats,
+                                  }
+                                : undefined,
                         }),
                     },
                     { requestId: ctx.requestId },
                 );
-                composed = (value as { beats: ComposedBeat[] }).beats;
+                proposed = value;
             } catch (error) {
                 /**
                  * A Blueprint that could not be composed is still a
-                 * Blueprint: the authored arc is what every Story had until
-                 * now. Failing the whole screen over the agent would make
-                 * the front door less reliable than the shelf it replaced.
+                 * Blueprint: the plain arc is generic and a Guardian can
+                 * correct it. Failing the whole screen over the agent would
+                 * make the front door less reliable than the shelf it
+                 * replaced.
                  */
                 await audit("failed", {
                     error: error instanceof Error ? error.message : "unknown",
                 });
-                composed = [];
+                proposed = undefined;
             }
 
-            const blueprint = renderBlueprint({
-                scenarioRow,
-                version,
-                profile,
-                answers,
-                mapping,
+            const { arc, composed } = acceptArc({
+                kind: input.kind,
+                proposed: proposed as
+                    { title?: unknown; beats?: readonly unknown[] } | undefined,
+                childName: profile.name,
+            });
+
+            const blueprint = buildBlueprint({
+                kind: input.kind,
+                brief: input.brief,
+                profile: engineProfile,
+                arc,
+                sensitivities: profile.sensitivities,
+                template,
+                // Said rather than guessed: this is the one place that knows
+                // whether an agent actually wrote anything.
                 composed,
             });
 
             await audit("succeeded", {
                 composed: blueprint.composed,
                 rejected: blueprint.rejected,
+                title: blueprint.title,
                 arc: blueprint.arc,
             });
 
             return {
                 blueprint,
-                safety: sensitiveScenarioNotice(scenarioRow),
                 /**
-                 * Only the lines that survived. The browser carries these
-                 * back to `blueprint` and `start`, so what it holds is
+                 * The Arc as it survived its checks. The browser carries
+                 * this back to `blueprint` and `start`, so what it holds is
                  * always what was shown — never a line already refused.
                  */
-                composed: blueprint.arc
-                    .filter((step) => step.source === "composed")
-                    .map((step) => ({ beatId: step.beatId, line: step.line })),
+                arc: arcFromBlueprint(blueprint),
             };
         }),
 
     /**
-     * Creates a Story in `draft`: validates the Intake answers against the
-     * Scenario's questions, resolves the live Skeleton version of the asked
-     * kind, pins the Child's current Profile Version, and dry-runs the page
-     * plan so an unsatisfiable Skeleton fails here, not mid-generation.
-     * Records the Situation verbatim and how the Scenario was reached
-     * (E17.1, 17.2); a catalogue tap records exactly that.
+     * Creates a Story in `draft`: pins the Child's current Profile Version,
+     * freezes the confirmed Blueprint, and dry-runs the page plan so an
+     * unbuildable Arc fails here rather than mid-generation. Records the
+     * Situation verbatim (E17.1) and the Template it began from, if any.
      *
-     * The confirmed Blueprint is frozen here rather than at `generate`
-     * (E17.5, revised), because once a plan is composed it is no longer a
-     * function of the pinned inputs — re-deriving it later would quietly
-     * give the Child a different book from the one the Guardian confirmed.
-     * Every composed line is re-checked against this Child's Sensitivities
-     * on the way in, by `renderBlueprint`.
+     * The Blueprint is frozen here rather than at `generate` (E17.5,
+     * revised) because a composed plan is not a function of the pinned
+     * inputs: re-deriving it later would quietly give the Child a different
+     * book from the one the Guardian confirmed. Under ADR 0009 that is the
+     * whole record — there is no Skeleton version to pin, so the frozen
+     * Blueprint's arc *is* what generation reads.
+     *
+     * Every line is re-checked against this Child's Sensitivities on the way
+     * in, by `buildBlueprint`.
      */
     start: childProcedure
         .input(
             z.object({
-                scenarioId: z.string().min(1),
                 kind: skeletonKindSchema,
-                intakeAnswers: z.record(z.string(), z.unknown()),
+                brief: storyBriefSchema,
+                arc: composedArcSchema,
                 situation: situationSchema.optional(),
-                mapping: storyMappingSchema.optional(),
-                /** The composed plan the Guardian confirmed, if any. */
-                composed: compositionSchema.optional(),
+                templateId: z.string().min(1).nullish(),
             }),
         )
         .mutation(async ({ ctx, input }) => {
-            if (
-                input.mapping &&
-                input.mapping.scenarioId !== input.scenarioId
-            ) {
-                throw new TRPCError({
-                    code: "BAD_REQUEST",
-                    message: "The Mapping names a different Scenario",
-                });
-            }
-            const { scenarioRow, version, profile, answers } =
-                await resolveStoryInputs(ctx, input);
-            const mapping = input.mapping ?? catalogueMapping(scenarioRow);
+            await assertKindAllowed(ctx, input.kind);
+            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
+            const engineProfile = engineProfileFrom(profile);
+            const template = await templateOf(ctx.db, input.templateId);
 
-            // What the Guardian confirmed, re-checked and frozen. Rendering
-            // it also dry-runs the page plan, so an unsatisfiable Skeleton
-            // fails here rather than mid-generation.
-            const blueprint = renderBlueprint({
-                scenarioRow,
-                version,
-                profile,
-                answers,
-                mapping,
-                composed: input.composed,
+            const blueprint = buildBlueprint({
+                kind: input.kind,
+                brief: input.brief,
+                profile: engineProfile,
+                arc: input.arc,
+                sensitivities: profile.sensitivities,
+                template,
             });
 
+            // Dry-run: the same call generation will make, so an Arc that
+            // cannot be planned fails before a Story row exists.
             try {
                 buildPagePlan(
-                    parseSkeleton(version.content),
-                    engineProfileFrom(profile),
-                    answers,
-                    { steers: steersFrom(blueprint.arc) },
+                    skeletonFromArc(
+                        blueprint.arc.map((step) => ({
+                            id: step.beatId,
+                            label: step.label,
+                            line: step.line,
+                        })),
+                        input.kind,
+                    ),
+                    engineProfile,
+                    {},
+                    { steers: arcSteers(blueprint.arc) },
                 );
             } catch (error) {
                 if (error instanceof EngineError) {
@@ -1167,12 +793,14 @@ export const storyRouter = router({
                 .insert(story)
                 .values({
                     childId: ctx.child.id,
-                    scenarioId: scenarioRow.id,
-                    skeletonVersionId: version.id,
+                    // Provenance only: a Template prefilled the Brief, it did
+                    // not supply the Story (ADR 0009).
+                    scenarioId: template?.id ?? null,
+                    skeletonVersionId: null,
                     profileVersionId: profile.id,
-                    intakeAnswers: answers,
+                    intakeAnswers: {},
+                    brief: input.brief,
                     situationText: input.situation ?? null,
-                    mapping,
                     blueprint,
                 })
                 .returning();
@@ -1181,48 +809,6 @@ export const storyRouter = router({
             }
             return row;
         }),
-
-    /** An answer change is allowed only before generation starts (S3). */
-    updateIntakeAnswers: childProcedure
-        .input(
-            z.object({
-                storyId: z.string().min(1),
-                intakeAnswers: z.record(z.string(), z.unknown()),
-            }),
-        )
-        .mutation(async ({ ctx, input }) => {
-            const existing = await getStoryOrThrow(
-                ctx.db,
-                input.storyId,
-                ctx.child.id,
-            );
-            if (existing.status !== "draft") {
-                throw new TRPCError({
-                    code: "CONFLICT",
-                    message:
-                        "Intake answers can only change before generation starts",
-                });
-            }
-            const [scenarioRow] = await ctx.db
-                .select({ intakeQuestions: scenario.intakeQuestions })
-                .from(scenario)
-                .where(eq(scenario.id, existing.scenarioId))
-                .limit(1);
-            const answers = validateAnswersOrThrow(
-                scenarioRow?.intakeQuestions,
-                input.intakeAnswers,
-            );
-            const [row] = await ctx.db
-                .update(story)
-                .set({ intakeAnswers: answers })
-                .where(eq(story.id, existing.id))
-                .returning();
-            if (!row) {
-                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-            }
-            return row;
-        }),
-
     /**
      * Publishes the background generation job (F4) and moves the Story to
      * `generating`. The returned `jobId` is the Story id: progress streams
@@ -1260,36 +846,22 @@ export const storyRouter = router({
             // started against.
             await assertCharacterSheetExists(ctx.db, existing.profileVersionId);
 
-            // The Blueprint is frozen here (E17.5): rendered from the pinned
-            // Skeleton version, Profile Version and answers, so it equals
-            // what the Guardian confirmed. A resume keeps the one it has —
-            // the inputs have not changed, and neither may the record.
-            let blueprint = existing.blueprint;
-            if (!blueprint) {
-                const [scenarioRow] = await ctx.db
-                    .select()
-                    .from(scenario)
-                    .where(eq(scenario.id, existing.scenarioId))
-                    .limit(1);
-                const [version] = await ctx.db
-                    .select()
-                    .from(skeletonVersion)
-                    .where(eq(skeletonVersion.id, existing.skeletonVersionId))
-                    .limit(1);
-                const [profile] = await ctx.db
-                    .select()
-                    .from(profileVersion)
-                    .where(eq(profileVersion.id, existing.profileVersionId))
-                    .limit(1);
-                if (!scenarioRow || !version || !profile) {
-                    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-                }
-                blueprint = renderBlueprint({
-                    scenarioRow,
-                    version,
-                    profile,
-                    answers: existing.intakeAnswers as IntakeAnswers,
-                    mapping: existing.mapping ?? catalogueMapping(scenarioRow),
+            /**
+             * The Blueprint was frozen at `start` (E17.5, revised), and
+             * under ADR 0009 it is the Story's only record of its Arc —
+             * there is no Skeleton version to re-derive one from. A Story
+             * without one cannot be generated into the book its Guardian
+             * confirmed, so it is a precondition rather than something to
+             * reconstruct.
+             *
+             * A resume keeps the Blueprint it has: the inputs have not
+             * changed, and neither may the record.
+             */
+            if (!existing.blueprint) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "This Story has no confirmed plan, so there is nothing to generate",
                 });
             }
 
@@ -1299,7 +871,6 @@ export const storyRouter = router({
                     status: "generating",
                     failureReason: null,
                     failureCode: null,
-                    blueprint,
                 })
                 .where(eq(story.id, existing.id))
                 .returning();
@@ -1620,28 +1191,24 @@ export const storyRouter = router({
                 .set({ textRetryCount: existing.textRetryCount + 1 })
                 .where(eq(story.id, existing.id));
 
-            const [version] = await ctx.db
-                .select()
-                .from(skeletonVersion)
-                .where(eq(skeletonVersion.id, existing.skeletonVersionId))
-                .limit(1);
             const [profile] = await ctx.db
                 .select()
                 .from(profileVersion)
                 .where(eq(profileVersion.id, existing.profileVersionId))
                 .limit(1);
-            if (!version || !profile) {
+            if (!profile) {
                 throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
             }
 
-            // The identical deterministic plan the job built (S4): the pinned
-            // Skeleton and Profile Version guarantee the same planned Page.
+            /**
+             * The identical deterministic plan the job built (S4). For a
+             * composed Story that means rebuilding it from the frozen
+             * Blueprint's Arc, exactly as the job does: a regenerated Page
+             * must be a new attempt at the *same* page of the *same* plan,
+             * not a page of a book the Guardian never confirmed.
+             */
             const engineProfile = engineProfileFrom(profile);
-            const plan = buildPagePlan(
-                parseSkeleton(version.content),
-                engineProfile,
-                existing.intakeAnswers as IntakeAnswers,
-            );
+            const plan = await rebuildPagePlan(ctx.db, existing, engineProfile);
             const planned = plan.pages.find(
                 (p) => p.pageNumber === input.pageNumber,
             );

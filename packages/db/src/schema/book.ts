@@ -17,8 +17,12 @@ export type BookContent = {
     /** Pages in reading order, with the frozen art keys (private bucket). */
     pages: Array<{ pageNumber: number; text: string; artKey: string | null }>;
     coverKey: string | null;
-    /** The pinned bindings, frozen permanently (ADR 0002). */
-    skeletonVersionId: string;
+    /**
+     * The pinned bindings, frozen permanently (ADR 0002). A composed Story
+     * (ADR 0009) pinned no Skeleton version — its Arc was frozen in the
+     * Blueprint instead — so this is null for every Book made from one.
+     */
+    skeletonVersionId: string | null;
     profileVersionId: string;
 };
 

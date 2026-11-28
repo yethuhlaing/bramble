@@ -9,28 +9,30 @@ import { SquiggleWord } from "@/components/chrome/page";
 import type { HomeChild } from "@/types/home";
 import type {
     BlueprintView,
-    ComposedPlan,
-    ScenarioDetail,
-    StoryMappingInput,
+    BriefNote,
+    ComposedArc,
+    StoryBrief,
+    TemplateOpening,
 } from "@/types/stories";
 import { useTRPC } from "@/utils/trpc";
 
 import { BackLink, NOTE_LINK, PRIMARY, QUIET, SHELL } from "./furniture";
 
 /**
- * The Blueprint (E17.5, 17.6, revised): what we understood, before anything
+ * The Blueprint (E17.5, 17.6; ADR 0009): what we understood, before anything
  * is made — and the one screen a Story is configured on.
  *
  * Two doors open onto it. A Guardian who talked arrives with a plan an agent
- * wrote from their own words; a Guardian who tapped a template arrives with
- * the authored plan and the questions it still needs. Both land here, and
- * both leave from the same button.
+ * wrote from their own words; a Guardian who filled in a template arrives
+ * with a plan written from what they filled in. Both land here, and both
+ * leave from the same button — there is no longer a second kind of Story
+ * underneath, only a second way of reaching one.
  *
- * Everything on it is changeable and nothing costs a Credit: answers, who is
- * in it, the family's words and the plan itself. `story.blueprint` is a
- * query with no model behind it, so correcting an answer redraws the plan
- * for free. Only "Ask for a change" goes back to the agent, and only "Make
- * the story" spends anything.
+ * Everything on it is changeable and nothing costs a Credit: what we
+ * understood, who is in it, the family's words and the plan itself.
+ * `story.blueprint` is a query with no model behind it, so correcting a note
+ * redraws the plan for free. Only "Ask for a change" goes back to the agent,
+ * and only "Make the story" spends anything.
  *
  * The Lexicon (E18.1) is captured here, inline, and nowhere on first run
  * (ADR 0008): a Guardian reading "Using: your words" is the moment they
@@ -39,36 +41,37 @@ import { BackLink, NOTE_LINK, PRIMARY, QUIET, SHELL } from "./furniture";
 
 const LEXICON_MAX_TERMS = 6;
 
-type Answers = Record<string, string | boolean>;
-
 export function BlueprintStep({
     childId,
     child,
-    detail,
-    answers,
-    composed,
+    brief,
+    arc,
+    templateId,
+    safety,
     composing,
-    mapping,
     working,
-    onAnswersChange,
+    onBriefChange,
     onBack,
-    onChangeScenario,
+    onStartOver,
     onRevise,
     onMake,
 }: {
     childId: string;
     child: HomeChild;
-    detail: ScenarioDetail;
-    answers: Answers;
-    /** What the agent planned, when it has. Empty for a template Blueprint. */
-    composed: ComposedPlan;
+    /** What we understood. Correctable here, line by line. */
+    brief: StoryBrief;
+    /** The plan, once the agent has written one. Null while it is thinking. */
+    arc: ComposedArc | null;
+    templateId: string | null;
+    /** The Template's notice, when this began from a gentle one. */
+    safety?: TemplateOpening["safety"] | null;
     /** The agent is writing or rewriting the plan right now. */
     composing: boolean;
-    mapping: StoryMappingInput | null;
     working: boolean;
-    onAnswersChange: (answers: Answers) => void;
+    onBriefChange: (brief: StoryBrief) => void;
     onBack: () => void;
-    onChangeScenario: () => void;
+    /** Back to the conversation, keeping what was said. */
+    onStartOver: () => void;
     /** Hands a Guardian's correction back to the agent. */
     onRevise: (instruction: string) => void;
     onMake: () => void;
@@ -77,28 +80,24 @@ export function BlueprintStep({
     const queryClient = useQueryClient();
 
     /**
-     * What the Scenario still needs before a plan can be drawn at all. A
-     * template Blueprint usually opens with some of these; a conversation
-     * almost never does, because the agent asked them.
+     * Re-rendering costs nothing, so it happens on every correction. It needs
+     * an Arc to render, so it waits for the agent's first pass — after which
+     * changing a note redraws the same plan against the new Brief without
+     * asking the agent anything.
      */
-    const missing = detail.intakeQuestions.filter(
-        (question) => question.required && answers[question.key] === undefined,
-    );
-
     const query = useQuery(
         trpc.story.blueprint.queryOptions(
             {
                 childId,
-                scenarioId: detail.id,
                 kind: "short",
-                intakeAnswers: answers,
-                mapping: mapping ?? undefined,
-                composed: composed.length > 0 ? composed : undefined,
+                brief,
+                arc: arc ?? { title: "", beats: [] },
+                templateId,
             },
-            { enabled: missing.length === 0 },
+            { enabled: arc !== null },
         ),
     );
-    const view: BlueprintView | null = query.data ?? null;
+    const blueprint: BlueprintView | null = query.data?.blueprint ?? null;
 
     /**
      * A new family word is a new Profile Version (ADR 0002, 0007), and the
@@ -115,57 +114,9 @@ export function BlueprintStep({
         }),
     );
 
-    const answer = (key: string, value: string | boolean) =>
-        onAnswersChange({ ...answers, [key]: value });
-
-    const clear = (key: string) => {
-        // An optional answer left blank is *absent*, not empty:
-        // `validateIntakeAnswers` rejects an empty text answer.
-        const { [key]: _cleared, ...rest } = answers;
-        onAnswersChange(rest);
-    };
-
-    /* ---------------------------------------------- before a plan can exist */
-
-    if (missing.length > 0) {
-        return (
-            <main className={SHELL}>
-                <header>
-                    <p className="hand text-coral text-xl">
-                        Nearly — just this first
-                    </p>
-                    <h1 className="mt-1 text-3xl">
-                        {detail.title} for{" "}
-                        <SquiggleWord>{child.name}</SquiggleWord>
-                    </h1>
-                    <p className="mt-2 text-muted-foreground">
-                        {missing.length === 1
-                            ? "One thing we need, then you'll see the whole plan."
-                            : `${missing.length} quick things, then you'll see the whole plan.`}
-                    </p>
-                </header>
-
-                {detail.safety ? <SafetyNotice safety={detail.safety} /> : null}
-
-                <div className="flex flex-col gap-7">
-                    {missing.map((question) => (
-                        <AnswerField
-                            key={question.key}
-                            question={question}
-                            value={answers[question.key]}
-                            onAnswer={(value) => answer(question.key, value)}
-                        />
-                    ))}
-                </div>
-
-                <BackLink onBack={onBack} />
-            </main>
-        );
-    }
-
     /* --------------------------------------------------- drawing the plan */
 
-    if (!view) {
+    if (!blueprint) {
         return (
             <main className={SHELL}>
                 <p className="hand text-coral text-xl">One moment —</p>
@@ -181,10 +132,10 @@ export function BlueprintStep({
                         </p>
                         <button
                             type="button"
-                            onClick={onChangeScenario}
+                            onClick={onStartOver}
                             className={PRIMARY}
                         >
-                            Try a different story
+                            Tell us a bit more
                         </button>
                     </>
                 ) : null}
@@ -192,18 +143,6 @@ export function BlueprintStep({
             </main>
         );
     }
-
-    const { blueprint, safety } = view;
-    const reached =
-        blueprint.scenario.source === "composer"
-            ? blueprint.scenario.overridden
-                ? "you chose it from what we offered"
-                : "matched from what you told us"
-            : "started from a template";
-
-    const questionsByKey = new Map(
-        detail.intakeQuestions.map((question) => [question.key, question]),
-    );
 
     return (
         <main className={SHELL}>
@@ -223,11 +162,11 @@ export function BlueprintStep({
 
             <dl className="sketch-panel divide-rule flex flex-col divide-y divide-dashed">
                 <Row
-                    term="Story"
+                    term="The story"
                     action={
                         <button
                             type="button"
-                            onClick={onChangeScenario}
+                            onClick={onStartOver}
                             className={NOTE_LINK}
                         >
                             Change
@@ -235,11 +174,22 @@ export function BlueprintStep({
                     }
                 >
                     <span className="font-display text-xl">
-                        {blueprint.scenario.title}
+                        {blueprint.title}
                     </span>
                     <span className="text-muted-foreground block text-sm">
-                        {reached}
+                        {blueprint.template
+                            ? `Started from the ${blueprint.template.title} template`
+                            : "Written from what you told us"}
                     </span>
+                </Row>
+
+                <Row term="What it's about">
+                    <BriefSummary
+                        summary={brief.summary}
+                        onChange={(summary) =>
+                            onBriefChange({ ...brief, summary })
+                        }
+                    />
                 </Row>
 
                 <Row
@@ -266,16 +216,13 @@ export function BlueprintStep({
                     />
                 </Row>
 
-                <Row term="What it's doing">{blueprint.doing}</Row>
-
-                {detail.intakeQuestions.length > 0 ? (
+                {brief.notes && brief.notes.length > 0 ? (
                     <Row term="What you told us">
-                        <AnswerList
-                            questions={detail.intakeQuestions}
-                            answers={answers}
-                            labels={questionsByKey}
-                            onAnswer={answer}
-                            onClear={clear}
+                        <NoteList
+                            notes={brief.notes}
+                            onChange={(notes) =>
+                                onBriefChange({ ...brief, notes })
+                            }
                         />
                     </Row>
                 ) : null}
@@ -308,13 +255,125 @@ export function BlueprintStep({
 }
 
 /**
+ * What the story is about, in one line, editable in place.
+ *
+ * It commits on blur rather than on every keystroke: the Blueprint re-renders
+ * from the Brief, and redrawing the whole plan letter by letter would make
+ * the screen flicker under the Guardian's hands.
+ */
+function BriefSummary({
+    summary,
+    onChange,
+}: {
+    summary: string;
+    onChange: (summary: string) => void;
+}) {
+    const [draft, setDraft] = useState(summary);
+    const [editing, setEditing] = useState(false);
+
+    if (!editing) {
+        return (
+            <button
+                type="button"
+                onClick={() => {
+                    setDraft(summary);
+                    setEditing(true);
+                }}
+                className="text-left"
+            >
+                <span className="block">{summary}</span>
+                <span className={`${NOTE_LINK} mt-1 inline-block text-sm`}>
+                    Change
+                </span>
+            </button>
+        );
+    }
+
+    const commit = () => {
+        const next = draft.trim();
+        setEditing(false);
+        if (next.length >= 3 && next !== summary) onChange(next);
+    };
+
+    return (
+        <textarea
+            value={draft}
+            autoFocus
+            rows={3}
+            maxLength={300}
+            aria-label="What this story is about"
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={commit}
+            className="sketch-line bg-card w-full rounded-2xl px-4 py-3 font-display outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        />
+    );
+}
+
+/**
+ * The facts the conversation gathered, each correctable, each removable.
+ *
+ * There is no fixed set of them and no required ones (ADR 0009): the agent
+ * labelled whatever it learned, so this is a list a Guardian edits rather
+ * than a form they complete. Removing one is as valid as changing it — a
+ * note that is wrong and cannot be fixed should be able to simply go.
+ */
+function NoteList({
+    notes,
+    onChange,
+}: {
+    notes: BriefNote[];
+    onChange: (notes: BriefNote[]) => void;
+}) {
+    return (
+        <ul className="flex flex-col gap-3">
+            {notes.map((note, index) => (
+                <li
+                    key={`${note.label}-${index}`}
+                    className="flex flex-wrap items-baseline gap-x-3 gap-y-1"
+                >
+                    <span className="text-muted-foreground text-sm font-semibold">
+                        {note.label}
+                    </span>
+                    <input
+                        type="text"
+                        value={note.value}
+                        maxLength={300}
+                        aria-label={note.label}
+                        onChange={(event) =>
+                            onChange(
+                                notes.map((item, at) =>
+                                    at === index
+                                        ? { ...item, value: event.target.value }
+                                        : item,
+                                ),
+                            )
+                        }
+                        className="sketch-line bg-card min-w-0 flex-1 rounded-xl px-3 py-1.5 font-display outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                    <button
+                        type="button"
+                        aria-label={`Remove ${note.label}`}
+                        onClick={() =>
+                            onChange(notes.filter((_, at) => at !== index))
+                        }
+                        className={NOTE_LINK}
+                    >
+                        Remove
+                    </button>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/**
  * The arc, and the one place a Guardian can talk back to the plan.
  *
- * A composed plan says so, because "a model wrote this" and "a clinician
- * wrote this" are different promises and the Guardian is entitled to know
- * which they are reading. Asking for a change goes back to the agent — the
- * only thing on this screen that does — and rewrites the whole plan with
- * that change applied.
+ * A composed plan says so, because "a model wrote this for my child" and
+ * "this is the standard shape" are different promises and the Guardian is
+ * entitled to know which they are reading. Asking for a change goes back to
+ * the agent — the only thing on this screen that does — and rewrites the
+ * whole plan with that change applied.
  */
 function Arc({
     childName,
@@ -324,7 +383,7 @@ function Arc({
     onRevise,
 }: {
     childName: string;
-    arc: BlueprintView["blueprint"]["arc"];
+    arc: BlueprintView["arc"];
     composed: boolean;
     composing: boolean;
     onRevise: (instruction: string) => void;
@@ -337,7 +396,7 @@ function Arc({
             <p className="text-muted-foreground text-sm">
                 {composed
                     ? `Written for ${childName}, from what you told us.`
-                    : "The standard plan for this story."}
+                    : "The plain shape, while we have trouble reaching the planner."}
             </p>
 
             <ol
@@ -418,93 +477,6 @@ function Arc({
     );
 }
 
-/**
- * The Intake, as a list that is read rather than a form that is filled. Each
- * line is a fact with a way to change it; changing one redraws the plan for
- * nothing, because `story.blueprint` calls no model (17.6).
- */
-function AnswerList({
-    questions,
-    answers,
-    labels,
-    onAnswer,
-    onClear,
-}: {
-    questions: ScenarioDetail["intakeQuestions"];
-    answers: Answers;
-    labels: Map<string, ScenarioDetail["intakeQuestions"][number]>;
-    onAnswer: (key: string, value: string | boolean) => void;
-    onClear: (key: string) => void;
-}) {
-    const [editing, setEditing] = useState<string | null>(null);
-
-    return (
-        <ul className="flex flex-col gap-3">
-            {questions.map((question) => {
-                const value = answers[question.key];
-                const open = editing === question.key;
-
-                if (open) {
-                    const field = labels.get(question.key) ?? question;
-                    return (
-                        <li key={question.key}>
-                            <AnswerField
-                                question={field}
-                                value={value}
-                                onAnswer={(next) => {
-                                    onAnswer(question.key, next);
-                                    setEditing(null);
-                                }}
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setEditing(null)}
-                                className={`${NOTE_LINK} mt-2`}
-                            >
-                                Leave it
-                            </button>
-                        </li>
-                    );
-                }
-
-                return (
-                    <li
-                        key={question.key}
-                        className="flex flex-wrap items-baseline justify-between gap-x-4"
-                    >
-                        <span>
-                            <span className="text-muted-foreground text-sm">
-                                {question.label}{" "}
-                            </span>
-                            <span className="font-semibold">
-                                {value === undefined ? "—" : answerLabel(value)}
-                            </span>
-                        </span>
-                        <span className="flex items-center gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setEditing(question.key)}
-                                className={NOTE_LINK}
-                            >
-                                Change
-                            </button>
-                            {value !== undefined && !question.required ? (
-                                <button
-                                    type="button"
-                                    onClick={() => onClear(question.key)}
-                                    className={NOTE_LINK}
-                                >
-                                    Leave out
-                                </button>
-                            ) : null}
-                        </span>
-                    </li>
-                );
-            })}
-        </ul>
-    );
-}
-
 function Row({
     term,
     action,
@@ -527,110 +499,10 @@ function Row({
     );
 }
 
-function answerLabel(value: string | boolean): string {
-    if (typeof value === "boolean") return value ? "Yes" : "Not yet";
-    return value;
-}
-
-/**
- * One question, answered in place. A pick commits on tap; typed answers need
- * a confirm, because there is no way to know they have finished typing.
- */
-function AnswerField({
-    question,
-    value,
-    onAnswer,
-}: {
-    question: ScenarioDetail["intakeQuestions"][number];
-    value: string | boolean | undefined;
-    onAnswer: (value: string | boolean) => void;
-}) {
-    const [typed, setTyped] = useState(typeof value === "string" ? value : "");
-
-    if (question.type === "select") {
-        return (
-            <fieldset className="flex flex-col gap-3">
-                <legend className="font-display text-lg">
-                    {question.label}
-                </legend>
-                <div className="flex flex-wrap gap-3">
-                    {(question.options ?? []).map((option) => (
-                        <button
-                            key={option}
-                            type="button"
-                            onClick={() => onAnswer(option)}
-                            aria-pressed={value === option}
-                            className={`sketch-btn bg-card px-4 py-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
-                                value === option ? "bg-coral-soft" : ""
-                            }`}
-                        >
-                            {option}
-                        </button>
-                    ))}
-                </div>
-            </fieldset>
-        );
-    }
-
-    if (question.type === "boolean") {
-        return (
-            <fieldset className="flex flex-col gap-3">
-                <legend className="font-display text-lg">
-                    {question.label}
-                </legend>
-                <div className="flex gap-3">
-                    {([true, false] as const).map((option) => (
-                        <button
-                            key={String(option)}
-                            type="button"
-                            onClick={() => onAnswer(option)}
-                            aria-pressed={value === option}
-                            className={`sketch-btn bg-card px-4 py-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
-                                value === option ? "bg-coral-soft" : ""
-                            }`}
-                        >
-                            {option ? "Yes" : "Not yet"}
-                        </button>
-                    ))}
-                </div>
-            </fieldset>
-        );
-    }
-
-    return (
-        <form
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-                event.preventDefault();
-                if (typed.trim()) onAnswer(typed);
-            }}
-        >
-            <label className="font-display text-lg">
-                {question.label}
-                <input
-                    type={question.type === "date" ? "date" : "text"}
-                    value={typed}
-                    autoFocus
-                    enterKeyHint="done"
-                    onChange={(event) => setTyped(event.target.value)}
-                    className="sketch-line bg-card mt-2 w-full rounded-2xl px-4 py-3 font-display text-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                />
-            </label>
-            <button
-                type="submit"
-                disabled={!typed.trim()}
-                className={`${QUIET} self-start`}
-            >
-                Keep it
-            </button>
-        </form>
-    );
-}
-
 function SafetyNotice({
     safety,
 }: {
-    safety: NonNullable<BlueprintView["safety"]>;
+    safety: NonNullable<TemplateOpening["safety"]>;
 }) {
     return (
         <aside className="sketch-line bg-sun-soft rounded-2xl px-5 py-4">

@@ -3,17 +3,18 @@
 import { ScenarioCover } from "@bramble/ui/components/brand/scenario-cover";
 import type { ResourceLink } from "@bramble/story";
 import Link from "next/link";
-import { useState } from "react";
-
-import type { ConverseStuck, GalleryScenario } from "@/types/stories";
+import type { GalleryScenario } from "@/types/stories";
 
 import { PRIMARY, SHELL, TILE } from "./furniture";
 
 /**
  * What is left of the Composer once the front door became a conversation
- * (E17.1 revised): the one tile the shelf is drawn with, the uncertain
- * hand-over to that shelf, and Crisis Routing. The free-text box and the
- * gallery under it now live in `conversation-step.tsx`.
+ * (E17.1 revised) and the catalogue became Templates (ADR 0009): the one
+ * tile a Template is drawn with, and Crisis Routing.
+ *
+ * The uncertain hand-over to the shelf used to live here too. It is gone
+ * with the thing it handed over to — a conversation no longer has to land on
+ * a catalogue Scenario, so there is no longer such a thing as failing to.
  */
 
 export function ScenarioTile({
@@ -59,103 +60,6 @@ export function ScenarioTile({
                 </span>
             </span>
         </button>
-    );
-}
-
-/**
- * A conversation that could not land (E17.2, 17.8): after its budget of
- * questions the best guess still did not clear the threshold, so the shelf
- * takes over — the nearest two offered beside it with a plain "none of
- * these". The nearest is still offered rather than nothing; what was said
- * has already been kept for content ops.
- */
-export function ChooseStep({
-    childName,
-    situation,
-    best,
-    alternatives,
-    onPickBest,
-    onPickAlternative,
-    onNone,
-}: {
-    childName: string;
-    situation: string;
-    best: ConverseStuck["best"];
-    alternatives: ConverseStuck["alternatives"];
-    onPickBest: () => void;
-    onPickAlternative: (
-        alternative: ConverseStuck["alternatives"][number],
-    ) => void;
-    onNone: () => void;
-}) {
-    const [open, setOpen] = useState(false);
-    return (
-        <main className={SHELL}>
-            <header>
-                <p className="hand text-coral text-xl">Nearly —</p>
-                <h1 className="mt-1 text-3xl">
-                    We&rsquo;re not sure which story this is
-                </h1>
-                <p className="mt-2 text-muted-foreground">
-                    Here is what you told us about {childName}, and the closest
-                    stories we have. Pick one, or tell us none of them fit.
-                </p>
-            </header>
-            <blockquote className="sketch-line bg-sun-soft rounded-2xl px-5 py-4 font-display text-lg">
-                {situation}
-            </blockquote>
-            <ul className="grid gap-5 sm:grid-cols-2">
-                <li>
-                    <ScenarioTile
-                        item={best}
-                        badge="Closest match"
-                        onPick={onPickBest}
-                    />
-                </li>
-                {alternatives.map((alternative) => (
-                    <li key={alternative.id}>
-                        <ScenarioTile
-                            item={alternative}
-                            onPick={() => onPickAlternative(alternative)}
-                        />
-                    </li>
-                ))}
-            </ul>
-            <div className="flex flex-col gap-3">
-                <button
-                    type="button"
-                    onClick={() => setOpen(true)}
-                    className="hand self-start cursor-pointer underline underline-offset-4 decoration-ink/25"
-                >
-                    None of these
-                </button>
-                {open ? (
-                    <div className="sketch-line bg-card rounded-2xl px-5 py-4">
-                        <p className="text-base">
-                            Thank you — we&rsquo;ve kept what you wrote so we
-                            can make a story for it. Until then, the closest one
-                            above is a complete short book, if it helps tonight.
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-4">
-                            <button
-                                type="button"
-                                onClick={onPickBest}
-                                className={PRIMARY}
-                            >
-                                Try the closest one
-                            </button>
-                            <button
-                                type="button"
-                                onClick={onNone}
-                                className="hand cursor-pointer underline underline-offset-4 decoration-ink/25"
-                            >
-                                Say it another way
-                            </button>
-                        </div>
-                    </div>
-                ) : null}
-            </div>
-        </main>
     );
 }
 

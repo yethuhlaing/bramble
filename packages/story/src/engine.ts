@@ -197,6 +197,77 @@ function chooseVariant(
     return eligible;
 }
 
+/**
+ * What a composed page's prompt is told about the book it is part of.
+ *
+ * A composed page has no authored text (ADR 0009): its whole text is written
+ * here. So the continuity the authored templates used to supply has to come
+ * from somewhere, and this is it — the model is shown the whole plan and
+ * told which page it is writing, so page four follows page three instead of
+ * restarting the story.
+ */
+export type StoryContext = {
+    title: string;
+    /** What the Story is about, from the Brief. */
+    summary: string;
+    cast: readonly string[];
+    /** Every page's plan line, in order. */
+    arc: readonly { label: string; line: string }[];
+};
+
+/**
+ * The prompt for a page that has no authored text: the model writes the
+ * whole page from its plan line.
+ *
+ * The instructions are tighter than a slot fill's precisely because there is
+ * no authored sentence holding the page's shape. The page must do its plan
+ * line and nothing beyond it, because "and nothing beyond it" is what stops
+ * one page quietly telling the rest of the story.
+ */
+function buildComposedPrompt(
+    pageNumber: number,
+    pageCount: number,
+    steer: string,
+    variables: Record<string, string>,
+    readingLevel: ReadingLevel,
+    lexicon: readonly LexiconTerm[],
+    context: StoryContext | undefined,
+): string {
+    const words = lexiconGuidance(lexicon);
+    const variableLines = Object.entries(variables)
+        .map(([name, value]) => `- ${name}: ${value}`)
+        .join("\n");
+
+    return [
+        "You are writing one page of a therapeutic picture book for a child.",
+        `This is page ${pageNumber} of ${pageCount}. Write the text of this page and nothing else — no title, no page number, no heading, no quotation marks around the whole page.`,
+        "",
+        ...(context
+            ? [
+                  `The book: "${context.title}" — ${context.summary}`,
+                  `Who is in it: ${context.cast.join(", ")}.`,
+                  "",
+                  "The whole plan, which the parent has read and confirmed:",
+                  ...context.arc.map(
+                      (step, index) =>
+                          `${index + 1}. ${step.label}: ${step.line}${
+                              index + 1 === pageNumber ? "   ← this page" : ""
+                          }`,
+                  ),
+                  "",
+              ]
+            : []),
+        `What happens on this page:\n${steer}`,
+        "Write exactly this and no more. Do not bring forward anything the later pages are for, and do not summarise what came before.",
+        "",
+        ...(variableLines ? [`About this child:\n${variableLines}`, ""] : []),
+        "Write it as the book's narration, in the third person, present or past tense consistently. Name the feeling plainly rather than explaining it. No moral, no lesson, and no sentence telling the child how to feel.",
+        "",
+        ...(words ? [words, ""] : []),
+        readingLevelGuidance(readingLevel),
+    ].join("\n");
+}
+
 function buildPrompt(
     template: string,
     slots: PageSlot[],
@@ -248,7 +319,26 @@ export type PagePlanOptions = {
      * omitting this gives byte-identical output to the old call.
      */
     steers?: Record<string, string>;
+    /**
+     * The book this page belongs to, for pages that have no authored text
+     * (ADR 0009). Omitted for a Skeleton whose Variants carry prose, where
+     * the template already supplies the continuity.
+     */
+    context?: StoryContext;
 };
+
+/**
+ * Whether a Variant contributes any text of its own, or is a bare slot.
+ *
+ * A bare slot is the composed case: the page has no authored sentence, so it
+ * is written whole rather than filled in. Deciding it from the template
+ * rather than from a flag means `buildPagePlan` needs to know nothing about
+ * where the Skeleton came from — a composed Arc and an authored Skeleton are
+ * the same input to it.
+ */
+function isBareSlot(template: string): boolean {
+    return template.replace(SLOT_PATTERN, "").trim().length === 0;
+}
 
 export function buildPagePlan(
     skeleton: Skeleton,
@@ -287,18 +377,42 @@ export function buildPagePlan(
 
         const steer = steers[beat.id]?.trim() || undefined;
 
+        /**
+         * A page with no authored text is written whole from its plan line,
+         * so the line is not optional there the way a steer is: without it
+         * the page has nothing at all to say. A composed Arc always supplies
+         * one (`arcSteers` includes every line, fallbacks included), and a
+         * Skeleton that somehow reaches here as a bare slot with no steer
+         * falls back to the slot-filling prompt rather than failing.
+         */
+        const composedPage =
+            isBareSlot(variant.guidance) && steer !== undefined;
+
         return {
             pageNumber: index + 1,
             beatId: beat.id,
             variantId: variant.id,
-            prompt: buildPrompt(
-                template,
-                slots,
-                variables,
-                profile.readingLevel,
-                lexicon,
-                steer,
-            ),
+            prompt: composedPage
+                ? buildComposedPrompt(
+                      index + 1,
+                      skeleton.beats.length,
+                      steer,
+                      // Every variable, not the Beat's: a composed Beat
+                      // references none, so the page would otherwise be
+                      // written without knowing the Child's name.
+                      available,
+                      profile.readingLevel,
+                      lexicon,
+                      options.context,
+                  )
+                : buildPrompt(
+                      template,
+                      slots,
+                      variables,
+                      profile.readingLevel,
+                      lexicon,
+                      steer,
+                  ),
             template,
             slots,
             variables,

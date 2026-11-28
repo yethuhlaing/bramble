@@ -1,42 +1,42 @@
 import { z } from "zod";
 
 import {
-    intakeAnswerProblem,
-    type IntakeAnswers,
-    type IntakeQuestion,
-} from "./intake";
-import {
-    MAPPING_ALTERNATIVE_COUNT,
-    SITUATION_MAX_LENGTH,
-    type MappableScenario,
-    type MappingResolution,
-    type RankedScenario,
-    type StoryMapping,
-} from "./mapping";
+    acceptBrief,
+    briefLines,
+    briefNotesSchema,
+    BRIEF_SUMMARY_MAX_LENGTH,
+    briefIsUsable,
+    type StoryBrief,
+} from "./brief";
+import { SITUATION_MAX_LENGTH } from "./mapping";
 
 /**
- * The Conversation: the Composer as a conversation rather than a box and a
- * shelf of covers (E17.1, revised).
+ * The Conversation (E17.1, revised again): the Composer as a conversation,
+ * and now a conversation that is actually about the child.
  *
- * A Guardian types what is going on and the product *talks back* — one short
- * question at a time, in its own words, until it knows which Scenario this
- * is and has the answers its Intake needs. They never pick a cover and never
- * fill in a form. The shelf survives only as the fallback when the
- * conversation cannot get there.
+ * A Guardian types what is going on and the product talks back — one short
+ * question at a time, in its own words — until it knows enough to plan a
+ * book. What it is listening *for* is the thing that changed here. It used
+ * to be listening for which catalogue Scenario this was, and then asking
+ * that Scenario's authored Intake questions; so a parent describing a
+ * swimming lesson was asked what the baby would be called, because the
+ * nearest cover on the shelf was about a baby.
  *
- * ADR 0006 is unchanged and this module is what keeps it true. The
- * conversation widens the *door*, not the model's authority:
+ * There is no shelf to land on now (ADR 0009). The agent asks whatever it
+ * most needs to know about this child and this week, keeps a running Brief
+ * of what it has learned, and when it has enough the Brief goes to
+ * composition and an Arc is written for it. The catalogue survives only as
+ * Templates — a prefilled Brief for a Guardian who would rather not talk to
+ * anything tonight.
  *
- *   - the Scenario is still chosen from the catalogue, never invented — the
- *     same `resolveMapping` and the same threshold decide it;
- *   - the agent may only *rephrase* the Scenario's authored Intake
- *     questions, and every answer it claims to have heard is re-validated
- *     here against the authored question before it counts;
- *   - the arc is still the pinned Skeleton. Nothing here touches a Beat.
+ * What did not change is the part that was never about the catalogue. The
+ * router still runs moderation and Crisis Routing on *every* Guardian turn,
+ * because the door is open on every turn. The agent still never describes,
+ * promises or begins the story: the plan is shown on the next screen, where
+ * a Guardian confirms or corrects it before a Credit is spent.
  *
- * Pure: no IO, no vendor imports. The router runs moderation and Crisis
- * Routing on every Guardian turn, makes the one model call, and hands the
- * verdict to `decideConversation`, which decides what happens next.
+ * Pure: no IO, no vendor imports. The router makes the one model call and
+ * hands the verdict to `decideConversation`.
  */
 
 /* ------------------------------------------------------------- the transcript */
@@ -53,10 +53,10 @@ export const conversationTurnSchema = z.object({
 export type ConversationTurn = z.infer<typeof conversationTurnSchema>;
 
 /**
- * How many questions the agent may ask before the conversation is handed
- * over to the shelf. A product limit, not a model one: an adult at the end
- * of a hard day will answer three or four questions and then want the book.
- * Counted in Guardian turns, so the opening line counts as the first.
+ * How many questions the agent may ask before the Brief is taken as it
+ * stands. A product limit, not a model one: an adult at the end of a hard
+ * day will answer three or four questions and then want the book. Counted in
+ * Guardian turns, so the opening line counts as the first.
  */
 export const MAX_GUARDIAN_TURNS = 5;
 
@@ -96,122 +96,53 @@ export function situationFrom(transcript: readonly ConversationTurn[]): string {
 export const AGENT_REPLY_MAX_LENGTH = 240;
 
 /**
- * The model's whole answer for one turn. It does three things at once —
- * ranks the catalogue, says which authored questions it has now heard the
- * answer to, and writes the next thing to say — because they are one
+ * The model's whole answer for one turn. It does two things at once — keeps
+ * the Brief and writes the next thing to say — because they are one
  * judgement about the same transcript, and splitting them would pay for the
- * transcript three times.
+ * transcript twice.
  *
- * `answers` is deliberately loose here: the per-Scenario typed contract is
- * built by `conversationSchemaFor`, and whatever survives that is still
- * re-checked by `acceptHeard`.
+ * The notes are rewritten whole every turn rather than appended to, because
+ * a conversation revises itself: "actually it's next week, not this one" has
+ * to be able to change a note rather than add a second, contradicting one.
  */
 export const conversationVerdictSchema = z.object({
-    /** Ranked Scenarios, best first. Constrained to the catalogue by the caller. */
-    candidates: z
-        .array(
-            z.object({
-                slug: z.string().min(1),
-                confidence: z.number().min(0).max(1),
-            }),
-        )
-        .min(1)
-        .max(3),
-    /** The authored questions the transcript now answers, by key. */
-    answers: z.record(z.string(), z.unknown()).default({}),
+    /**
+     * What this Story is about, in one line, as the agent now understands
+     * it. Tolerated empty here although `conversationSchema` asks for one:
+     * an agent that wrote nothing has simply not understood yet, and
+     * `briefFromVerdict` falls back to the Situation. Failing the turn over
+     * it would turn "I don't know where to start" into an error screen.
+     */
+    summary: z
+        .string()
+        .trim()
+        .max(BRIEF_SUMMARY_MAX_LENGTH)
+        .nullish()
+        .transform((value) => value ?? ""),
+    /** Everything learned so far, re-stated in full. */
+    notes: briefNotesSchema().default([]),
     /** The next thing to say: a question, or the line that closes the intake. */
     reply: z.string().trim().min(1).max(AGENT_REPLY_MAX_LENGTH),
-    /** The model's own view that it has enough. Advisory — `decide` rules. */
+    /** The agent's own view that it has enough to plan a book. */
     enough: z.boolean().default(false),
 });
 export type ConversationVerdict = z.infer<typeof conversationVerdictSchema>;
 
 /**
- * The typed output contract for one turn, against one candidate set and one
- * Scenario's authored questions.
+ * The typed output contract for one turn.
  *
- * Both of the model's freedoms are closed at the schema level, exactly as
- * Mapping closes its one: `slug` is an enum of the live catalogue, so an
- * invented Scenario cannot be expressed; and each answer is typed by its
- * authored question, so a select cannot be answered in words the Scenario
- * does not use. `reply` is capped, so the agent cannot start writing the
- * story in the chat.
+ * Everything here is capped rather than enumerated, because there is nothing
+ * left to enumerate: the agent is no longer choosing from a catalogue. What
+ * the caps buy is that the agent cannot start writing the story in the chat
+ * — `reply` is a line, a note is a fact, and the summary is a sentence.
  */
-export function conversationSchemaFor(
-    slugs: readonly string[],
-    questions: readonly IntakeQuestion[],
-) {
-    const slugEnum = z.enum(slugs as [string, ...string[]]);
-    const answers = z.object(
-        Object.fromEntries(
-            questions.map((question) => {
-                const value =
-                    question.type === "boolean"
-                        ? z.boolean()
-                        : question.type === "select"
-                          ? z.enum(question.options as [string, ...string[]])
-                          : z.string();
-                return [question.key, value.nullable().optional()];
-            }),
-        ),
-    );
+export function conversationSchema() {
     return z.object({
-        candidates: z
-            .array(
-                z.object({
-                    slug: slugEnum,
-                    confidence: z.number().min(0).max(1),
-                }),
-            )
-            .min(1)
-            .max(3),
-        answers: answers.optional(),
+        summary: z.string().min(1).max(BRIEF_SUMMARY_MAX_LENGTH),
+        notes: briefNotesSchema().optional(),
         reply: z.string().min(1).max(AGENT_REPLY_MAX_LENGTH),
         enough: z.boolean().optional(),
     });
-}
-
-/**
- * Keeps only what the agent claims to have heard that would pass Intake
- * validation for its question — the same rule `acceptPrefill` applies to a
- * one-shot Situation, applied every turn.
- *
- * The agent is a listener, not an author: a question it did not actually
- * hear answered is simply unanswered, and gets asked.
- */
-export function acceptHeard(
-    questions: readonly IntakeQuestion[],
-    proposed: Record<string, unknown> | undefined,
-): IntakeAnswers {
-    const accepted: IntakeAnswers = {};
-    if (!proposed) return accepted;
-    for (const question of questions) {
-        const value = proposed[question.key];
-        if (value === undefined || value === null) continue;
-        if (value === "") continue;
-        if (intakeAnswerProblem(question, value) === undefined) {
-            accepted[question.key] = value as string | boolean;
-        }
-    }
-    return accepted;
-}
-
-/** The authored questions still unanswered, in authored order. */
-export function outstandingQuestions(
-    questions: readonly IntakeQuestion[],
-    answers: IntakeAnswers,
-): IntakeQuestion[] {
-    return questions.filter((question) => answers[question.key] === undefined);
-}
-
-/** Whether every *required* authored question has an accepted answer. */
-export function requiredAnswered(
-    questions: readonly IntakeQuestion[],
-    answers: IntakeAnswers,
-): boolean {
-    return questions.every(
-        (question) => !question.required || answers[question.key] !== undefined,
-    );
 }
 
 /* ------------------------------------------------------------------- the decision */
@@ -221,162 +152,85 @@ export type ConversationDecision =
     | {
           kind: "asking";
           reply: string;
-          /** The best Scenario so far — never shown as a choice, only used. */
-          leading: RankedScenario | null;
-          answers: IntakeAnswers;
-          /** What is still unanswered, for the "we still need" affordance. */
-          outstanding: IntakeQuestion[];
-          /** Guardian turns left before the shelf takes over. */
+          brief: StoryBrief;
+          /** Guardian turns left before the Brief is taken as it stands. */
           turnsLeft: number;
       }
-    /** Enough: this is the Scenario, these are the answers, show the Blueprint. */
+    /** Enough: this is the Brief, compose an Arc from it and show the Blueprint. */
     | {
           kind: "ready";
-          scenario: RankedScenario;
-          answers: IntakeAnswers;
-          mapping: StoryMapping;
+          brief: StoryBrief;
           /** The closing line, shown above the Blueprint. */
-          reply: string;
-      }
-    /**
-     * The conversation ran its budget without landing on a Scenario. The
-     * shelf is the fallback, not the front door: the nearest two covers and
-     * a plain "none of these" (17.8), exactly as an uncertain Mapping does.
-     */
-    | {
-          kind: "stuck";
-          best: RankedScenario;
-          alternatives: RankedScenario[];
-          answers: IntakeAnswers;
           reply: string;
       };
 
 export type DecideConversationInput = {
-    /**
-     * The Scenario as Mapping resolves it, or null when nothing the model
-     * named is in the catalogue. The caller resolves it, because it also
-     * needs the resolved row to know which questions are in play.
-     */
-    resolved: MappingResolution | null;
-    /** The live catalogue, for the fallback when nothing resolved. */
-    catalogue: readonly MappableScenario[];
-    /** The resolved Scenario's authored questions. Empty when none resolved. */
-    questions: readonly IntakeQuestion[];
-    /**
-     * Every answer accepted so far, **already validated against the
-     * questions above** with `acceptHeard`. The decision never accepts an
-     * answer itself: by the time it runs, the only question left is whether
-     * there are enough of them.
-     */
-    answers: IntakeAnswers;
+    /** The Brief as this turn leaves it, already accepted by `acceptBrief`. */
+    brief: StoryBrief;
     /** The agent's line for this turn. */
     reply: string;
+    /** The agent's own view that it has heard enough. */
+    enough: boolean;
+    /**
+     * Whether the agent wrote a summary of its own, rather than leaving the
+     * Situation to stand in for one.
+     *
+     * This is what stops "enough" being the agent's word alone. A Brief
+     * always *has* a summary — `briefFromVerdict` falls back to what the
+     * Guardian said — so asking whether the Brief is usable cannot tell an
+     * agent that understood the situation from one that only echoed it
+     * back. Defaults true, because an agent that wrote one is the ordinary
+     * case and the caller usually has nothing to say about it.
+     */
+    understood?: boolean;
     /** How many Guardian lines the transcript holds, including the latest. */
     guardianTurnCount: number;
     maxTurns?: number;
 };
-
-/** The Mapping a Conversation records when it settles on a Scenario. */
-export function conversationMapping(scenario: RankedScenario): StoryMapping {
-    return {
-        source: "composer",
-        scenarioId: scenario.id,
-        slug: scenario.slug,
-        confidence: scenario.confidence,
-        overridden: false,
-        proposedSlug: scenario.slug,
-    };
-}
 
 /**
  * What happens after one Guardian turn.
  *
  * The rule, in order:
  *
- *  1. Nothing resolved at all — the model named only Scenarios that are not
- *     in the catalogue — and the shelf takes over. An invented Scenario can
- *     never be chosen (ADR 0006), so there is nothing else to do with it.
- *  2. Confident *and* every required authored question answered: the
- *     conversation is over and the Blueprint is next, where a Guardian still
- *     confirms or corrects before a Credit is spent (17.6).
- *  3. The budget is spent: confident goes to the Blueprint anyway — the
- *     Scenario is known, and sending someone back to a shelf after five
- *     questions would be the worst possible end — and unconfident goes to
- *     the shelf with the nearest two.
- *  4. Otherwise the agent asks its next question.
+ *  1. The budget is spent — the Brief goes to the Blueprint as it stands.
+ *     There is nowhere else for it to go: with no catalogue there is no
+ *     shelf to hand over to, and sending someone back to a gallery after
+ *     five questions would be the worst possible end. A thin Brief makes a
+ *     thinner book, which the Guardian then corrects for free.
+ *  2. The agent says it has enough and the Brief is usable — the
+ *     conversation is over and the Blueprint is next.
+ *  3. Otherwise the agent asks its next question.
  *
- * Note what rule 2 does *not* consult: the model's own view that it has
- * heard enough. The agent is a listener, and a listener does not get to
- * decide when the listening is done.
+ * Note what rule 2 adds to the agent's own view: `briefIsUsable`. The agent
+ * decides when it has heard enough, which it could not be trusted to do when
+ * "enough" meant a catalogue Scenario's required questions; it can be
+ * trusted with it now, because the thing it is judging is whether it
+ * understands the situation, and it is the only party that knows. What it
+ * still cannot do is end a conversation having learned nothing at all.
  */
 export function decideConversation(
     input: DecideConversationInput,
 ): ConversationDecision {
     const {
-        resolved,
-        catalogue,
-        questions,
-        answers,
+        brief,
         reply,
+        enough,
+        understood = true,
         guardianTurnCount,
         maxTurns = MAX_GUARDIAN_TURNS,
     } = input;
 
     const spent = guardianTurnCount >= maxTurns;
 
-    if (!resolved) {
-        // The shelf still offers the nearest covers rather than nothing
-        // (17.8), even when the nearest is only "the first live Scenario".
-        const [first, ...rest] = catalogue;
-        if (!first) {
-            return {
-                kind: "asking",
-                reply,
-                leading: null,
-                answers,
-                outstanding: outstandingQuestions(questions, answers),
-                turnsLeft: Math.max(0, maxTurns - guardianTurnCount),
-            };
-        }
-        return {
-            kind: "stuck",
-            best: { ...first, confidence: 0 },
-            alternatives: rest
-                .slice(0, MAPPING_ALTERNATIVE_COUNT)
-                .map((row) => ({ ...row, confidence: 0 })),
-            answers,
-            reply,
-        };
-    }
-
-    const enough = requiredAnswered(questions, answers);
-
-    if (resolved.confident && (enough || spent)) {
-        return {
-            kind: "ready",
-            scenario: resolved.best,
-            answers,
-            mapping: conversationMapping(resolved.best),
-            reply,
-        };
-    }
-
-    if (spent) {
-        return {
-            kind: "stuck",
-            best: resolved.best,
-            alternatives: resolved.alternatives,
-            answers,
-            reply,
-        };
+    if (spent || (enough && understood && briefIsUsable(brief))) {
+        return { kind: "ready", brief, reply };
     }
 
     return {
         kind: "asking",
         reply,
-        leading: resolved.best,
-        answers,
-        outstanding: outstandingQuestions(questions, answers),
+        brief,
         turnsLeft: Math.max(0, maxTurns - guardianTurnCount),
     };
 }
@@ -384,80 +238,64 @@ export function decideConversation(
 /* ------------------------------------------------------------------ the prompt */
 
 /**
- * What the agent is, in one place. It is an intake nurse, not an author:
- * it listens, it asks the Scenario's own questions in its own words, and it
- * never describes, promises or begins the story. The arc belongs to the
- * Skeleton (ADR 0006) and the plan belongs to the Blueprint (E17.5) — an
- * agent that previewed the story here would be authoring it.
+ * What the agent is, in one place. It is an interviewer, not an author: it
+ * listens, asks what it most needs to know, and never describes, promises or
+ * begins the story. The plan belongs to the Blueprint (E17.5) — an agent
+ * that previewed the story here would be authoring it in a place where
+ * nothing checks it.
  */
 export const CONVERSATION_SYSTEM = [
     "You are the intake voice of a children's picture-book product. A parent is telling you what their child is going through, so that a book can be made for that child.",
     "",
-    "Your job each turn is to do three things at once:",
-    "1. Rank which of the listed Scenarios this situation belongs to, best first, each with a confidence from 0 to 1. You may only choose from the Scenarios listed. You never invent one.",
-    "2. Fill in any of the listed questions the parent has now actually told you the answer to. A question they have not answered stays null. Never guess, never infer beyond what they said.",
-    "3. Write the next single thing to say to them.",
+    "Your job each turn is to do two things at once:",
+    "1. Keep a short, factual brief of what you have learned. Re-state it in full every turn: a one-line summary of what this story is about, plus a handful of labelled notes. If the parent corrects something, change that note rather than adding a second one. Record only what they actually said — never guess, never fill in what a situation like this usually involves.",
+    "2. Write the next single thing to say to them.",
     "",
-    "How to talk: warm, plain, and short — one or two sentences, one question at a time, the way a good health visitor talks. Use the child's name. Acknowledge what they just said before you ask anything. Never stack two questions into one turn.",
+    "What to ask about: whatever you most need in order to write a book about THIS child and THIS week. Good things to learn are what actually happened, when, who was there, how the child is reacting, what the parent has already tried, what the parent hopes the child takes away, and the small concrete details that make it theirs — a place, an object, a routine, a phrase someone says. Ask about whichever of those you do not know yet and most need.",
     "",
-    "What you must never do: never describe, outline, promise or begin the story; never say what will happen in it or what it will teach; never mention Scenarios, questions, matching, confidence or any machinery. They are talking to a person, not filling in a form. The plan is shown to them on the next screen, not by you.",
+    "You have no list of situations to match this to and no fixed questions to get through. Do not try to fit what they say into a category. A story about a swimming lesson is a story about a swimming lesson.",
     "",
-    "When you have enough — the situation is clear and the required questions are answered — set enough to true and let your reply be a short, warm line that says you have what you need. Do not ask anything in that line.",
+    "How to talk: warm, plain, and short — one or two sentences, one question at a time, the way a good health visitor talks. Use the child's name. Acknowledge what they just said before you ask anything. Never stack two questions into one turn. Never ask something they have already answered, and never ask for something you were given in the profile.",
+    "",
+    "What you must never do: never describe, outline, promise or begin the story; never say what will happen in it or what it will teach; never mention briefs, notes, questions or any machinery. They are talking to a person, not filling in a form. The plan is shown to them on the next screen, not by you.",
+    "",
+    "When you have enough — you could describe this child's week to someone else and they would recognise it — set enough to true and let your reply be a short, warm line that says you have what you need. Do not ask anything in that line.",
 ].join("\n");
 
 /**
- * The turn's prompt: who the Child is, what may be chosen, what must be
- * learned, and the transcript so far.
+ * The turn's prompt: who the Child is, what is known so far, and the
+ * transcript.
  *
  * The Profile is included because the agent must talk about a named child of
  * a known age, and because a question whose answer is already on the Profile
  * is a question an adult should never be asked.
  */
 export function conversationPrompt(input: {
-    child: { name: string; ageBand: string; pronouns: string };
-    catalogue: readonly (MappableScenario & { blurb: string })[];
-    /** The leading Scenario's authored questions, or none on the first turn. */
-    questions: readonly IntakeQuestion[];
-    answers: IntakeAnswers;
+    child: {
+        name: string;
+        ageBand: string;
+        pronouns: string;
+        /** Who else is in this child's world, so the agent never asks again. */
+        cast?: readonly string[];
+    };
+    /** The Brief as the last turn left it. Empty on the first turn. */
+    brief: StoryBrief | null;
     transcript: readonly ConversationTurn[];
 }): string {
-    const { child, catalogue, questions, answers, transcript } = input;
+    const { child, brief, transcript } = input;
     const lines: string[] = [
         `The child: ${child.name}, ${child.pronouns}, age band ${child.ageBand}.`,
-        "",
-        "Scenarios you may choose from:",
-        ...catalogue.map((row) => `- ${row.slug}: ${row.title} — ${row.blurb}`),
-        "",
     ];
+    if (child.cast && child.cast.length > 0) {
+        lines.push(`Who is in their world: ${child.cast.join(", ")}.`);
+    }
+    lines.push("");
 
-    if (questions.length > 0) {
-        lines.push(
-            "Questions the leading Scenario needs answered (ask these in your own words, never verbatim, one at a time):",
-        );
-        for (const question of questions) {
-            const kind =
-                question.type === "select"
-                    ? `one of: ${(question.options ?? []).join(", ")}`
-                    : question.type === "date"
-                      ? "a date, YYYY-MM-DD"
-                      : question.type === "boolean"
-                        ? "yes or no"
-                        : "a short text";
-            const already = answers[question.key];
-            const state =
-                already === undefined
-                    ? question.required
-                        ? "NOT YET ANSWERED — required"
-                        : "not yet answered — optional"
-                    : `already answered: ${String(already)} — do not ask again`;
-            lines.push(
-                `- ${question.key} (${kind}): ${question.label} [${state}]`,
-            );
-        }
-        lines.push("");
+    if (brief) {
+        lines.push("What you have learned so far:", ...briefLines(brief), "");
     } else {
         lines.push(
-            "You do not know which Scenario this is yet, so there are no questions to ask from one. Ask what you most need to know to tell these situations apart.",
+            "You have not learned anything yet. Start from what they have just said.",
             "",
         );
     }
@@ -469,4 +307,19 @@ export function conversationPrompt(input: {
         );
     }
     return lines.join("\n");
+}
+
+/**
+ * The Brief as one turn leaves it: the agent's summary and notes, bounded,
+ * with the Situation standing in for a summary the agent did not write.
+ */
+export function briefFromVerdict(
+    verdict: Pick<ConversationVerdict, "summary" | "notes">,
+    transcript: readonly ConversationTurn[],
+): StoryBrief {
+    return acceptBrief({
+        summary: verdict.summary,
+        notes: verdict.notes,
+        fallbackSummary: situationFrom(transcript),
+    });
 }

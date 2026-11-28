@@ -16,13 +16,15 @@ import { BackLink, NOTE_LINK, PRIMARY, SHELL } from "./furniture";
  *
  * The templates are the other door, named plainly rather than hidden: an
  * adult who does not want to talk to anything tonight should not have to
- * discover that they needn't. They are a second way in, not a fallback —
- * the fallback is the `stuck` shelf, which the flow shows, not this screen.
+ * discover that they needn't. They are a second way in, and under ADR 0009
+ * they are only that — a prefilled Brief, not a different kind of book.
  *
- * ADR 0006 still holds behind both. The Scenario is chosen from the
- * catalogue and the arc is the pinned Skeleton; the agent here only asks,
- * and what it hears is re-validated against the Scenario's authored
- * questions on the server.
+ * What the agent is listening for changed with them. It used to be matching
+ * what a parent said against the Scenario catalogue and then asking that
+ * Scenario's authored questions; now it asks whatever it most needs to know
+ * about this child's week, and what it learns is shown back as plain notes.
+ * Hence `knows` rather than the old `outstanding`: there is no fixed list of
+ * questions left to be partway through.
  */
 
 export type ChatTurn = { role: "guardian" | "agent"; text: string };
@@ -33,7 +35,7 @@ export function ConversationStep({
     transcript,
     draft,
     working,
-    outstanding,
+    knows,
     note,
     onBack,
     onDraftChange,
@@ -46,8 +48,8 @@ export function ConversationStep({
     transcript: ChatTurn[];
     draft: string;
     working: boolean;
-    /** Authored questions still unanswered — a quiet hint, never a form. */
-    outstanding: { key: string; label: string }[];
+    /** What we have understood so far — a quiet reassurance, never a form. */
+    knows: { label: string; value: string }[];
     /** A line above the box: why the Guardian is back here. */
     note?: string;
     onBack?: () => void;
@@ -144,11 +146,11 @@ export function ConversationStep({
                     <button type="submit" disabled={!ready} className={PRIMARY}>
                         {working ? "Thinking…" : opening ? "Tell us" : "Send"}
                     </button>
-                    {outstanding.length > 0 && !working ? (
+                    {knows.length > 0 && !working ? (
                         <p className="text-sm text-muted-foreground">
-                            Still to ask about:{" "}
-                            {outstanding
-                                .map((item) => plainly(item.label))
+                            So far we&rsquo;ve got:{" "}
+                            {knows
+                                .map((item) => item.label.toLowerCase())
                                 .join(", ")}
                         </p>
                     ) : null}
@@ -208,20 +210,4 @@ function Thinking() {
             ))}
         </p>
     );
-}
-
-/**
- * An authored question label is written to be asked ("What is the baby
- * called?"). In a list of what is still outstanding it has to read as a
- * noun, so the question mark and the leading interrogative come off.
- */
-function plainly(label: string): string {
-    return label
-        .replace(/\?+$/, "")
-        .replace(
-            /^(what|who|when|where|how|which|is|are|does|do|has|have)\b\s*/i,
-            "",
-        )
-        .trim()
-        .toLowerCase();
 }

@@ -1,6 +1,5 @@
 import { generationEvent } from "@bramble/db/schema/generation";
-import { scenario, skeletonVersion } from "@bramble/db/schema/story";
-import type { Skeleton } from "@bramble/story";
+import { ARC_BEAT_COUNTS, type ComposedArc } from "@bramble/story";
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -8,86 +7,80 @@ import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 
 /**
- * S4: the skeleton engine end to end through the one seam, the tRPC caller.
- * One test per acceptance criterion. The pure half (deterministic plan,
- * variable interpolation, dangling references) is specified in
- * packages/story/src/engine.test.ts; here we assert what a Guardian observes.
+ * S4: the generation engine end to end through the one seam, the tRPC caller.
+ * One test per acceptance criterion. The pure half (the deterministic plan,
+ * the Arc, the Brief) is specified in `packages/story/src/*.test.ts`; here we
+ * assert what a Guardian observes.
+ *
+ * Under ADR 0009 a Story is generated from the Arc an agent composed and the
+ * Guardian confirmed, not from a Scenario's authored Skeleton. So a page has
+ * no fixed text at all: its plan line is the whole of what it is written
+ * from, and what comes back from the model *is* the page. The fixture below
+ * is therefore an Arc rather than a Skeleton, and every narration stub is
+ * keyed on the plan line whose page it writes.
  */
 
-const bands = (guidance: string, id = "v1") =>
-    Object.fromEntries(
-        ["2-4", "5-7", "8-10"].map((band) => [band, [{ id, guidance }]]),
-    ) as Skeleton["beats"][number]["variants"];
+const WORRY = "the first day at a new school";
 
-const SKELETON: Skeleton = {
-    kind: "short",
+/**
+ * What the Guardian actually said. Deliberately a phrase that appears
+ * nowhere else in this file: the fake model matches a stub by prompt
+ * substring and keeps the first one registered, and a composed page's prompt
+ * now carries the Brief and the *whole* plan — so a key that also occurs in
+ * the Brief or in any line would shadow every page in the book.
+ */
+const SITUATION = "She keeps saying she does not want to go.";
+
+/**
+ * The confirmed plan, as `story.plan` would have returned it. Six pages,
+ * because a Short Story is a complete six-page arc (ADR 0004).
+ *
+ * Each line is distinctive, because the fake model is keyed on prompt
+ * fragments and a page's prompt contains its own line. The working title is
+ * distinct from the generated title (S6) for the same reason: it is in every
+ * page's prompt, and the generated one is a stub key.
+ */
+const ARC: ComposedArc = {
+    title: "The Last Ordinary Morning",
     beats: [
         {
             id: "opening",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} wakes up. {{slot:narration}}"),
+            label: "Ordinary world",
+            line: "Ayla wakes up in the bed she knows, on the last ordinary morning.",
         },
         {
             id: "worry",
-            requiredVariables: ["childName", "worry"],
-            variants: bands(
-                "{{childName}} worries about {{worry}}. {{slot:narration}}",
-            ),
+            label: "The worry",
+            line: `Ayla worries about ${WORRY}, and the worry sits in her tummy.`,
         },
         {
             id: "comfort",
-            requiredVariables: ["childName"],
-            variants: Object.fromEntries(
-                ["2-4", "5-7", "8-10"].map((band) => [
-                    band,
-                    [
-                        {
-                            id: "with-pet",
-                            guidance:
-                                "{{childName}} hugs {{petName}}. {{slot:narration}}",
-                        },
-                        {
-                            id: "alone",
-                            guidance:
-                                "{{childName}} breathes deeply. {{slot:narration}}",
-                        },
-                    ],
-                ]),
-            ) as Skeleton["beats"][number]["variants"],
+            label: "Someone notices",
+            line: "Someone sits with Ayla and does not hurry her out of it.",
         },
         {
             id: "try",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} tries. {{slot:narration}}"),
+            label: "The try",
+            line: "Ayla tries the small possible thing: packing her own bag.",
         },
         {
             id: "succeed",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} manages it. {{slot:narration}}"),
+            label: "It holds",
+            line: "Ayla manages it, and the day does not fall apart.",
         },
         {
             id: "close",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} sleeps. {{slot:narration}}"),
+            label: "A new ordinary",
+            line: "Ayla sleeps, in a world that has a new school in it now.",
         },
     ],
 };
 
-const INTAKE_QUESTIONS = [
-    { key: "worry", label: "What is the worry?", type: "text", required: true },
-    {
-        key: "firstDay",
-        label: "When is the first day?",
-        type: "date",
-        required: false,
-    },
-    {
-        key: "excited",
-        label: "Is there any excitement too?",
-        type: "boolean",
-        required: false,
-    },
-];
+/** What the Conversation gathered, as `story.converse` would have left it. */
+const BRIEF = {
+    summary: `Ayla is starting a new school and is worried about ${WORRY}.`,
+    notes: [{ label: "What worries her", value: WORRY }],
+};
 
 /**
  * The retry budget in generateStory, and the marker its retry prompt carries.
@@ -119,32 +112,8 @@ const PROFILE = {
     },
 } as const;
 
-describe("story router (S4 skeleton engine)", () => {
+describe("story router (S4 generation engine)", () => {
     let h: AuthedHarness;
-    let scenarioId: string;
-
-    async function createScenarioFixture() {
-        const id = crypto.randomUUID();
-        await h.db.insert(scenario).values({
-            id,
-            slug: `new-school-${id}`,
-            category: "life_change",
-            title: "A new school",
-            blurb: "Starting somewhere new",
-            ageBands: ["2-4", "5-7", "8-10"],
-            intakeQuestions: INTAKE_QUESTIONS,
-            liveAt: new Date(),
-        });
-        await h.db.insert(skeletonVersion).values({
-            id: crypto.randomUUID(),
-            scenarioId: id,
-            kind: "short",
-            version: 1,
-            content: SKELETON,
-            status: "live",
-        });
-        return id;
-    }
 
     async function createChild(worldDetails = {}) {
         const view = await h.caller.child.create({
@@ -157,12 +126,13 @@ describe("story router (S4 skeleton engine)", () => {
         return view;
     }
 
-    async function startStory(childId: string) {
+    async function startStory(childId: string, situation = SITUATION) {
         return h.caller.story.start({
             childId,
-            scenarioId,
             kind: "short",
-            intakeAnswers: { worry: "the first day at a new school" },
+            brief: BRIEF,
+            arc: ARC,
+            situation,
         });
     }
 
@@ -183,14 +153,48 @@ describe("story router (S4 skeleton engine)", () => {
     };
 
     /**
+     * What each page comes back as. A composed page has no authored text, so
+     * this is the page — which is also why every one of them names Ayla:
+     * nothing else puts her in it.
+     */
+    const PAGES: Array<[string, string]> = [
+        ["opening", "Ayla wakes up. The room is still."],
+        ["worry", "Ayla worries about school. Her tummy is tight."],
+        ["comfort", "Someone sits with Ayla. Nobody hurries her."],
+        ["try", "Ayla packs her bag. She does it herself."],
+        ["succeed", "Ayla manages it. The day holds."],
+        ["close", "Ayla sleeps. The new school waits."],
+    ];
+
+    /** The plan line for one Beat, for asserting on prompts. */
+    const lineOf = (beatId: string) =>
+        ARC.beats.find((beat) => beat.id === beatId)!.line;
+
+    /**
+     * How a stub picks out one page's prompt.
+     *
+     * Not by its plan line: a composed page's prompt carries the *whole*
+     * plan, so every line appears in every page's prompt and a line would
+     * match the wrong page. The page number is the only thing in there that
+     * is unique to the page being written.
+     */
+    const promptFor = (beatId: string) =>
+        `This is page ${ARC.beats.findIndex((beat) => beat.id === beatId) + 1} of ${
+            ARC.beats.length
+        }`;
+
+    /** The narration a given page comes back with. */
+    const pageOf = (beatId: string) => PAGES.find(([id]) => id === beatId)![1];
+
+    /**
      * The fake's `text.guard` verdicts are arbitrary unless stubbed (S14), so
      * every test that generates stubs one allow per moderation call: the
-     * Intake text for the pre-gate, then a controlled narration per Page and
-     * an allow for the moderation of each rendered Page text, and (S6) the
-     * title/dedication and Parent Letter calls with their moderations.
+     * Situation for the pre-gate, then a controlled page per Beat and an
+     * allow for the moderation of each one, and (S6) the title/dedication
+     * and Parent Letter calls with their moderations.
      */
-    function stubSafeGeneration(worry = "the first day at a new school") {
-        h.ai.stubText(worry, ALLOW);
+    function stubSafeGeneration(situation = SITUATION) {
+        h.ai.stubText(situation, ALLOW);
         h.ai.stubText(TITLE_DEDICATION_KEY, {
             title: TITLE,
             dedication: DEDICATION,
@@ -198,18 +202,9 @@ describe("story router (S4 skeleton engine)", () => {
         h.ai.stubText(TITLE, ALLOW);
         h.ai.stubText(PARENT_LETTER_KEY, PARENT_LETTER);
         h.ai.stubText("This Story helps", ALLOW);
-        const narrations: Array<[string, string]> = [
-            ["wakes up. {{slot:", "SAFE-PAGE-OPENING"],
-            [`worries about ${worry}. {{slot:`, "SAFE-PAGE-WORRY"],
-            ["hugs Biscuit. {{slot:", "SAFE-PAGE-COMFORT-PET"],
-            ["breathes deeply. {{slot:", "SAFE-PAGE-COMFORT"],
-            ["tries. {{slot:", "SAFE-PAGE-TRY"],
-            ["manages it. {{slot:", "SAFE-PAGE-SUCCEED"],
-            ["sleeps. {{slot:", "SAFE-PAGE-CLOSE"],
-        ];
-        for (const [fragment, narration] of narrations) {
-            h.ai.stubText(fragment, { narration });
-            h.ai.stubText(narration, ALLOW);
+        for (const [beatId, text] of PAGES) {
+            h.ai.stubText(promptFor(beatId), { narration: text });
+            h.ai.stubText(text, ALLOW);
         }
     }
 
@@ -234,19 +229,26 @@ describe("story router (S4 skeleton engine)", () => {
         });
         const health = await h.caller.platform.health();
         expect(health.dependencies.database).toBe(true);
-        scenarioId = await createScenarioFixture();
     });
 
-    it("start validates Intake answers against the Scenario's questions (S3)", async () => {
+    it("makes a Short Story a complete six-page arc, however short the plan (ADR 0004)", async () => {
+        // The Arc crosses a browser, so it is re-made rather than trusted.
+        // A short one is filled out from the plain arc rather than refused:
+        // a Guardian who gets this far should get a book, not an error.
         const child = await createChild();
-        await expect(
-            h.caller.story.start({
-                childId: child.id,
-                scenarioId,
-                kind: "short",
-                intakeAnswers: { worry: "" },
-            }),
-        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        const story = await h.caller.story.start({
+            childId: child.id,
+            kind: "short",
+            brief: BRIEF,
+            arc: { title: "Too short", beats: ARC.beats.slice(0, 2) },
+        });
+        expect(story.blueprint?.arc).toHaveLength(ARC_BEAT_COUNTS.short);
+        expect(
+            story.blueprint?.arc.slice(0, 2).map((step) => step.beatId),
+        ).toEqual(["opening", "worry"]);
+        expect(story.blueprint?.arc.every((step) => step.line.length > 0)).toBe(
+            true,
+        );
     });
 
     it("refuses to start a Story before the Character Sheet exists (S8)", async () => {
@@ -265,13 +267,27 @@ describe("story router (S4 skeleton engine)", () => {
         });
     });
 
+    it("freezes the confirmed plan on the Story and pins no Skeleton (ADR 0009)", async () => {
+        const child = await createChild();
+        const story = await startStory(child.id);
+
+        // There is no authored Skeleton behind a composed Story: the Arc the
+        // Guardian confirmed is the pinned input, and it lives here.
+        expect(story.skeletonVersionId).toBeNull();
+        expect(story.scenarioId).toBeNull();
+        expect(story.brief).toMatchObject({ summary: BRIEF.summary });
+        expect(story.blueprint?.title).toBe(ARC.title);
+        expect(story.blueprint?.arc.map((step) => step.beatId)).toEqual(
+            ARC.beats.map((beat) => beat.id),
+        );
+    });
+
     it("generates one Page per Beat and lands in ready_for_review", async () => {
         const child = await createChild({
             pets: [{ name: "Biscuit", species: "dog" }],
         });
         const story = await startStory(child.id);
         expect(story.status).toBe("draft");
-        expect(story.skeletonVersionId).toBeTruthy();
         expect(story.profileVersionId).toBe(child.profileVersionId);
 
         stubSafeGeneration();
@@ -285,21 +301,30 @@ describe("story router (S4 skeleton engine)", () => {
             storyId: story.id,
         });
         expect(after.status).toBe("ready_for_review");
-        expect(after.pages).toHaveLength(SKELETON.beats.length);
+        expect(after.pages).toHaveLength(ARC_BEAT_COUNTS.short);
         expect(after.pages.map((p) => p.pageNumber)).toEqual([
             1, 2, 3, 4, 5, 6,
         ]);
-        // Declared variables are in the output; the pet Variant was chosen.
+        // A composed page is written whole, so what is stored is what the
+        // model wrote — with no template syntax left in it to be rendered.
         for (const page of after.pages) {
             expect(page.text).toContain("Ayla");
             expect(page.text).not.toMatch(/\{\{/);
         }
-        expect(after.pages.find((p) => p.beatId === "worry")?.text).toContain(
-            "the first day at a new school",
+        expect(after.pages.find((p) => p.beatId === "worry")?.text).toBe(
+            pageOf("worry"),
         );
-        expect(after.pages.find((p) => p.beatId === "comfort")?.text).toContain(
-            "Biscuit",
-        );
+        // Every page's prompt carries its own plan line, and the whole plan
+        // besides, so page four follows page three rather than restarting.
+        const openingPrompt = h.ai.textCalls.find((call) =>
+            call.prompt.includes(lineOf("opening")),
+        )?.prompt;
+        expect(openingPrompt).toContain("This is page 1 of 6");
+        expect(openingPrompt).toContain(lineOf("close"));
+        // The Child reaches a composed page through its prompt: a composed
+        // Beat declares no variables for the engine to interpolate.
+        expect(openingPrompt).toContain("Ayla");
+        expect(openingPrompt).toContain("Biscuit");
 
         const listed = await h.caller.story.listForChild({
             childId: child.id,
@@ -321,11 +346,10 @@ describe("story router (S4 skeleton engine)", () => {
         expect(audited[0]).toMatchObject({
             kind: "story",
             outcome: "succeeded",
-            skeletonVersionId: story.skeletonVersionId,
         });
     });
 
-    it("produces no dangling reference when the optional World Detail is missing", async () => {
+    it("never names a World Detail the Child does not have", async () => {
         const child = await createChild({});
         const story = await startStory(child.id);
         stubSafeGeneration();
@@ -337,9 +361,15 @@ describe("story router (S4 skeleton engine)", () => {
             childId: child.id,
             storyId: story.id,
         });
-        const comfort = after.pages.find((p) => p.beatId === "comfort");
-        expect(comfort?.variantId).toBe("alone");
-        expect(comfort?.text).not.toMatch(/Biscuit|petName|undefined/);
+        for (const page of after.pages) {
+            expect(page.text).not.toMatch(/Biscuit|petName|undefined/);
+        }
+        // Absence is real absence: a detail that was not declared is not in
+        // the prompt either, so there is nothing for the model to reach for.
+        const prompt = h.ai.textCalls.find((call) =>
+            call.prompt.includes(lineOf("comfort")),
+        )?.prompt;
+        expect(prompt).not.toMatch(/petName|Biscuit/);
     });
 
     it("stays pinned to the Profile Version current at start: a later edit does not alter the Story", async () => {
@@ -366,7 +396,7 @@ describe("story router (S4 skeleton engine)", () => {
         const child = await createChild();
         const story = await startStory(child.id);
         stubSafeGeneration();
-        h.ai.failNext("worries about", "server_error", "model unavailable");
+        h.ai.failNext(promptFor("worry"), "server_error", "model unavailable");
 
         await h.caller.story.generate({
             childId: child.id,
@@ -394,47 +424,19 @@ describe("story router (S4 skeleton engine)", () => {
         });
         const events = await h.cache.readProgressSince(story.id, null);
         const working = events.filter((e) => e.state === "working");
-        expect(working.length).toBeGreaterThanOrEqual(SKELETON.beats.length);
+        expect(working.length).toBeGreaterThanOrEqual(ARC_BEAT_COUNTS.short);
         const last = events.at(-1);
         expect(last?.terminal).toBe(true);
         expect(last?.ratio).toBe(1);
     });
 
-    it("allows an Intake answer change only before generation starts (S3)", async () => {
-        const child = await createChild();
-        const story = await startStory(child.id);
-        const updated = await h.caller.story.updateIntakeAnswers({
-            childId: child.id,
-            storyId: story.id,
-            intakeAnswers: { worry: "a different worry" },
-        });
-        expect(updated.intakeAnswers).toMatchObject({
-            worry: "a different worry",
-        });
-
-        stubSafeGeneration("a different worry");
-        await h.caller.story.generate({
-            childId: child.id,
-            storyId: story.id,
-        });
-        await expect(
-            h.caller.story.updateIntakeAnswers({
-                childId: child.id,
-                storyId: story.id,
-                intakeAnswers: { worry: "too late" },
-            }),
-        ).rejects.toMatchObject({ code: "CONFLICT" });
-    });
-
     it("runs the S14 safety gates in the generation flow", async () => {
-        // Pre-gate: a crisis Intake halts with zero model calls, refused.
+        // Pre-gate: a crisis Situation halts with zero model calls, refused.
         const child = await createChild();
-        const crisisStory = await h.caller.story.start({
-            childId: child.id,
-            scenarioId,
-            kind: "short",
-            intakeAnswers: { worry: "he said he wants to hurt himself" },
-        });
+        const crisisStory = await startStory(
+            child.id,
+            "he said he wants to hurt himself",
+        );
         await h.caller.story.generate({
             childId: child.id,
             storyId: crisisStory.id,
@@ -501,9 +503,9 @@ describe("story router (S4 skeleton engine)", () => {
         stubSafeGeneration();
         // The last Beat will not meet the Reading Level, however often asked.
         const tooLong =
-            "She thinks about all of the things she will see when she gets there";
+            "Ayla thinks about all of the things she will see when she gets there";
         h.ai.stubText(
-            "sleeps. {{slot:",
+            promptFor("close"),
             { narration: tooLong },
             { times: READING_LEVEL_ATTEMPTS },
         );
@@ -527,9 +529,9 @@ describe("story router (S4 skeleton engine)", () => {
         // Asking again carries on from there rather than starting over.
         const before = h.ai.textCalls.length;
         // The pre-gate runs again on the resumed Story, as it must.
-        h.ai.stubText("the first day at a new school", ALLOW);
-        h.ai.stubText("sleeps. {{slot:", { narration: "She sleeps well." });
-        h.ai.stubText("She sleeps well.", ALLOW);
+        h.ai.stubText(SITUATION, ALLOW);
+        h.ai.stubText(promptFor("close"), { narration: "Ayla sleeps well." });
+        h.ai.stubText("Ayla sleeps well.", ALLOW);
 
         await h.caller.story.generate({
             childId: child.id,
@@ -541,18 +543,20 @@ describe("story router (S4 skeleton engine)", () => {
             storyId: story.id,
         });
         expect(finished.status).toBe("ready_for_review");
-        expect(finished.pages).toHaveLength(SKELETON.beats.length);
+        expect(finished.pages).toHaveLength(ARC_BEAT_COUNTS.short);
 
         const resumePrompts = h.ai.textCalls
             .slice(before)
             .map((call) => call.prompt);
         // The missing Page was written; the kept ones were not paid for twice.
-        expect(resumePrompts.some((p) => p.includes("sleeps. {{slot:"))).toBe(
-            true,
-        );
-        expect(resumePrompts.some((p) => p.includes("wakes up. {{slot:"))).toBe(
-            false,
-        );
+        // A composed page's prompt holds the whole plan, so "was this page
+        // written" is the page's own line *and* its page number together.
+        expect(
+            resumePrompts.some((p) => p.includes("This is page 6 of 6")),
+        ).toBe(true);
+        expect(
+            resumePrompts.some((p) => p.includes("This is page 1 of 6")),
+        ).toBe(false);
         expect(finished.pages.find((p) => p.beatId === "opening")?.text).toBe(
             stopped.pages.find((p) => p.beatId === "opening")?.text,
         );
@@ -565,7 +569,7 @@ describe("story router (S4 skeleton engine)", () => {
         // The first draft of the opening breaks the cap; the second obeys.
         const tooLong =
             "She thinks about all of the things she will see when she gets there";
-        h.ai.stubText("wakes up. {{slot:", { narration: tooLong });
+        h.ai.stubText(promptFor("opening"), { narration: tooLong });
         h.ai.stubText(RETRY_KEY, { narration: "She is ready." });
         h.ai.stubText("She is ready.", ALLOW);
 
@@ -599,7 +603,7 @@ describe("story router (S4 skeleton engine)", () => {
         const tooLong =
             "She thinks about all of the things she will see when she gets there";
         h.ai.stubText(
-            "wakes up. {{slot:",
+            promptFor("opening"),
             { narration: tooLong },
             { times: READING_LEVEL_ATTEMPTS },
         );

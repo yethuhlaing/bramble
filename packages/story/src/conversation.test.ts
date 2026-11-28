@@ -1,272 +1,212 @@
 import { describe, expect, it } from "vitest";
 
+import type { StoryBrief } from "./brief";
 import {
-    acceptHeard,
-    conversationSchemaFor,
+    briefFromVerdict,
+    conversationPrompt,
+    conversationSchema,
     conversationTranscriptSchema,
+    CONVERSATION_SYSTEM,
     decideConversation,
     guardianTurns,
     MAX_GUARDIAN_TURNS,
-    outstandingQuestions,
-    requiredAnswered,
     situationFrom,
     type ConversationTurn,
+    type DecideConversationInput,
 } from "./conversation";
-import type { IntakeQuestion } from "./intake";
-import { SITUATION_MAX_LENGTH } from "./mapping";
 
 /**
- * E17.1 (revised) — the Composer is a conversation. This module decides what
- * happens after each Guardian turn, and ADR 0006 holds here or nowhere: the
- * Scenario still comes from the catalogue at a threshold, and every answer
- * the agent claims to have heard is re-validated against its authored
- * question before it counts.
+ * E17.1 under ADR 0009 — the Conversation is an open interview. There is no
+ * catalogue to land on and no authored question set to get through, so what
+ * is tested here is the budget, the Brief it accumulates, and the promise
+ * that the agent never gets to write the story in the chat.
  */
 
-const catalogue = [
-    { id: "s-sibling", slug: "new-sibling", title: "A new baby" },
-    { id: "s-dark", slug: "the-dark", title: "The dark" },
-    { id: "s-school", slug: "first-day", title: "The first day of school" },
+const transcript: ConversationTurn[] = [
+    {
+        role: "guardian",
+        text: "Maya has swimming lessons and she's terrified.",
+    },
+    { role: "agent", text: "That sounds hard. What happens on the morning?" },
+    { role: "guardian", text: "She hides her swim bag behind the sofa." },
 ];
 
-const questions: IntakeQuestion[] = [
-    {
-        key: "babyName",
-        label: "What is the baby called?",
-        type: "text",
-        required: true,
-    },
-    {
-        key: "dueDate",
-        label: "When is the baby due?",
-        type: "date",
-        required: true,
-    },
-    {
-        key: "reaction",
-        label: "How is she taking it?",
-        type: "select",
-        required: false,
-        options: ["Excited", "Clingy", "Angry"],
-    },
-];
+const brief: StoryBrief = {
+    summary: "Maya dreads her Saturday swimming lesson.",
+    notes: [{ label: "What she does", value: "Hides her swim bag" }],
+};
+
+const decide = (overrides: Partial<DecideConversationInput> = {}) =>
+    decideConversation({
+        brief,
+        reply: "And what does she say about it?",
+        enough: false,
+        guardianTurnCount: 2,
+        ...overrides,
+    });
 
 describe("the transcript", () => {
-    const transcript: ConversationTurn[] = [
-        { role: "guardian", text: "Mia is about to get a baby brother" },
-        { role: "agent", text: "What a big change. What is he called?" },
-        { role: "guardian", text: "Rowan, he is due in March" },
-    ];
-
-    it("counts only what the Guardian said", () => {
-        expect(guardianTurns(transcript)).toHaveLength(2);
+    it("keeps only the Guardian's lines, in order", () => {
+        expect(guardianTurns(transcript).map((turn) => turn.text)).toEqual([
+            "Maya has swimming lessons and she's terrified.",
+            "She hides her swim bag behind the sofa.",
+        ]);
     });
 
-    it("joins every Guardian line into the Situation a Story records", () => {
+    it("joins them into the Situation a Story records", () => {
         expect(situationFrom(transcript)).toBe(
-            "Mia is about to get a baby brother Rowan, he is due in March",
+            "Maya has swimming lessons and she's terrified. She hides her swim bag behind the sofa.",
         );
     });
 
-    it("clamps the Situation to the length a Situation is allowed", () => {
-        const long: ConversationTurn[] = Array.from({ length: 5 }, () => ({
+    it("bounds the transcript so one conversation cannot grow without limit", () => {
+        const long = Array.from({ length: MAX_GUARDIAN_TURNS * 2 + 1 }, () => ({
             role: "guardian" as const,
-            text: "x".repeat(SITUATION_MAX_LENGTH),
+            text: "more",
         }));
-        expect(situationFrom(long).length).toBe(SITUATION_MAX_LENGTH);
-    });
-
-    it("bounds how long a transcript may get", () => {
-        const tooLong = Array.from(
-            { length: MAX_GUARDIAN_TURNS * 2 + 1 },
-            () => ({
-                role: "guardian" as const,
-                text: "hello",
-            }),
-        );
-        expect(conversationTranscriptSchema.safeParse(tooLong).success).toBe(
+        expect(conversationTranscriptSchema.safeParse(long).success).toBe(
             false,
         );
+        expect(conversationTranscriptSchema.safeParse([]).success).toBe(false);
     });
 });
 
-describe("what the agent may say", () => {
-    it("constrains the Scenario to the catalogue at the schema level", () => {
-        const schema = conversationSchemaFor(
-            ["new-sibling", "the-dark"],
-            questions,
-        );
-        const invented = schema.safeParse({
-            candidates: [{ slug: "a-scenario-we-never-wrote", confidence: 1 }],
-            reply: "ok",
-        });
-        expect(invented.success).toBe(false);
+describe("decideConversation", () => {
+    it("keeps asking while the agent has not heard enough", () => {
+        const decision = decide();
+        expect(decision.kind).toBe("asking");
+        if (decision.kind !== "asking") return;
+        expect(decision.reply).toBe("And what does she say about it?");
+        expect(decision.brief).toEqual(brief);
+        expect(decision.turnsLeft).toBe(MAX_GUARDIAN_TURNS - 2);
     });
 
-    it("constrains a select answer to the words the Scenario uses", () => {
-        const schema = conversationSchemaFor(["new-sibling"], questions);
-        const offMenu = schema.safeParse({
-            candidates: [{ slug: "new-sibling", confidence: 0.9 }],
-            answers: { reaction: "Inconsolable" },
-            reply: "ok",
-        });
-        expect(offMenu.success).toBe(false);
+    it("is ready when the agent says so and the Brief is usable", () => {
+        const decision = decide({ enough: true });
+        expect(decision.kind).toBe("ready");
+        if (decision.kind !== "ready") return;
+        expect(decision.brief).toEqual(brief);
     });
 
-    it("refuses a reply long enough to start authoring the story", () => {
-        const schema = conversationSchemaFor(["new-sibling"], questions);
-        const essay = schema.safeParse({
-            candidates: [{ slug: "new-sibling", confidence: 0.9 }],
-            reply: "a".repeat(2000),
+    it("keeps asking when the agent claims enough but learned nothing", () => {
+        expect(
+            decide({ enough: true, brief: { summary: "", notes: [] } }).kind,
+        ).toBe("asking");
+    });
+
+    it("keeps asking when the agent only echoed the Guardian back", () => {
+        // A Brief always has a summary — the Situation stands in when the
+        // agent wrote none — so "is it usable" cannot tell understanding
+        // from an echo. `understood` is what can.
+        expect(decide({ enough: true, understood: false }).kind).toBe("asking");
+    });
+
+    it("takes the Brief as it stands once the budget is spent", () => {
+        // There is no shelf to fall back to any more (ADR 0009): a thin
+        // Brief makes a thinner book, which the Guardian then corrects.
+        const decision = decide({
+            enough: false,
+            guardianTurnCount: MAX_GUARDIAN_TURNS,
         });
-        expect(essay.success).toBe(false);
+        expect(decision.kind).toBe("ready");
+    });
+
+    it("never reports negative turns left", () => {
+        const decision = decide({ guardianTurnCount: 99, maxTurns: 100 });
+        expect(decision.kind).toBe("asking");
+        if (decision.kind !== "asking") return;
+        expect(decision.turnsLeft).toBe(1);
     });
 });
 
-describe("accepting what the agent heard", () => {
-    it("keeps only answers that would pass Intake validation", () => {
+describe("the model's contract", () => {
+    it("caps the reply so the agent cannot write the story in the chat", () => {
+        const schema = conversationSchema();
         expect(
-            acceptHeard(questions, {
-                babyName: "Rowan",
-                dueDate: "not a date",
-                reaction: "Thrilled",
-            }),
-        ).toEqual({ babyName: "Rowan" });
+            schema.safeParse({
+                summary: "Maya dreads swimming.",
+                reply: "x".repeat(2000),
+            }).success,
+        ).toBe(false);
     });
 
-    it("treats null, undefined and empty as simply unanswered", () => {
+    it("needs a summary: an agent that understood nothing reports nothing", () => {
         expect(
-            acceptHeard(questions, {
-                babyName: null,
-                dueDate: undefined,
-                reaction: "",
-            }),
-        ).toEqual({});
+            conversationSchema().safeParse({ reply: "Tell me more." }).success,
+        ).toBe(false);
     });
 
-    it("ignores a key the Scenario never authored", () => {
-        expect(acceptHeard(questions, { somethingElse: "x" })).toEqual({});
-    });
-
-    it("reports what is still outstanding, in authored order", () => {
+    it("accepts a turn with no notes yet", () => {
         expect(
-            outstandingQuestions(questions, { babyName: "Rowan" }).map(
-                (q) => q.key,
-            ),
-        ).toEqual(["dueDate", "reaction"]);
-    });
-
-    it("needs only the required questions to be answered", () => {
-        expect(requiredAnswered(questions, { babyName: "Rowan" })).toBe(false);
-        expect(
-            requiredAnswered(questions, {
-                babyName: "Rowan",
-                dueDate: "2026-03-01",
-            }),
+            conversationSchema().safeParse({
+                summary: "Maya dreads swimming.",
+                reply: "What happens on the morning?",
+            }).success,
         ).toBe(true);
     });
 });
 
-describe("deciding what happens next", () => {
-    /** The Scenario as the caller resolves it, before the decision runs. */
-    const landed = (confidence: number) => ({
-        confident: confidence >= 0.6,
-        best: { ...catalogue[0]!, confidence },
-        alternatives: [{ ...catalogue[1]!, confidence: confidence - 0.1 }],
-    });
-
-    const decide = (over: Partial<Parameters<typeof decideConversation>[0]>) =>
-        decideConversation({
-            resolved: landed(0.9),
-            catalogue,
-            questions,
-            answers: {},
-            reply: "What is the baby called?",
-            guardianTurnCount: 1,
-            ...over,
-        });
-
-    it("keeps asking while the Scenario is clear but answers are missing", () => {
-        const decision = decide({});
-        expect(decision.kind).toBe("asking");
-        if (decision.kind !== "asking") return;
-        expect(decision.leading?.slug).toBe("new-sibling");
-        expect(decision.outstanding.map((q) => q.key)).toEqual([
-            "babyName",
-            "dueDate",
-            "reaction",
-        ]);
-        expect(decision.turnsLeft).toBe(MAX_GUARDIAN_TURNS - 1);
-    });
-
-    it("is ready once the Scenario is confident and the required answers are in", () => {
-        const decision = decide({
-            answers: { babyName: "Rowan", dueDate: "2026-03-01" },
-            reply: "I have what I need.",
-        });
-        expect(decision.kind).toBe("ready");
-        if (decision.kind !== "ready") return;
-        expect(decision.scenario.slug).toBe("new-sibling");
-        expect(decision.mapping).toEqual({
-            source: "composer",
-            scenarioId: "s-sibling",
-            slug: "new-sibling",
-            confidence: 0.9,
-            overridden: false,
-            proposedSlug: "new-sibling",
+describe("briefFromVerdict", () => {
+    it("keeps what the agent reported", () => {
+        expect(
+            briefFromVerdict(
+                {
+                    summary: "Maya dreads swimming.",
+                    notes: [{ label: "When", value: "Saturdays" }],
+                },
+                transcript,
+            ),
+        ).toEqual({
+            summary: "Maya dreads swimming.",
+            notes: [{ label: "When", value: "Saturdays" }],
         });
     });
 
-    it("needs only the required answers, never the optional ones", () => {
-        // `reaction` is optional: waiting for it would ask a question the
-        // Scenario itself does not insist on.
-        const decision = decide({
-            answers: { babyName: "Rowan", dueDate: "2026-03-01" },
+    it("falls back to the Situation when the agent wrote no summary", () => {
+        expect(
+            briefFromVerdict({ summary: "", notes: [] }, transcript).summary,
+        ).toBe(situationFrom(transcript));
+    });
+});
+
+describe("the prompt", () => {
+    it("tells the agent who the child is and what it already knows", () => {
+        const prompt = conversationPrompt({
+            child: {
+                name: "Maya",
+                ageBand: "5-7",
+                pronouns: "she/her",
+                cast: ["Baba", "Pip (dog)"],
+            },
+            brief,
+            transcript,
         });
-        expect(decision.kind).toBe("ready");
+
+        expect(prompt).toContain("Maya, she/her, age band 5-7");
+        expect(prompt).toContain("Pip (dog)");
+        expect(prompt).toContain("Maya dreads her Saturday swimming lesson.");
+        expect(prompt).toContain("Hides her swim bag");
+        expect(prompt).toContain(
+            "Parent: She hides her swim bag behind the sofa.",
+        );
     });
 
-    it("does not end early on an unconfident Scenario", () => {
-        const decision = decide({
-            resolved: landed(0.3),
-            answers: { babyName: "Rowan", dueDate: "2026-03-01" },
+    it("says plainly that there is nothing known yet on the first turn", () => {
+        const prompt = conversationPrompt({
+            child: { name: "Maya", ageBand: "5-7", pronouns: "she/her" },
+            brief: null,
+            transcript: [transcript[0]!],
         });
-        expect(decision.kind).toBe("asking");
+        expect(prompt).toContain("have not learned anything yet");
     });
 
-    it("hands over to the shelf when the budget runs out unconfident", () => {
-        const decision = decide({
-            resolved: landed(0.4),
-            guardianTurnCount: MAX_GUARDIAN_TURNS,
-        });
-        expect(decision.kind).toBe("stuck");
-        if (decision.kind !== "stuck") return;
-        expect(decision.best.slug).toBe("new-sibling");
-        expect(decision.alternatives.map((s) => s.slug)).toEqual(["the-dark"]);
-    });
-
-    it("goes to the Blueprint, not the shelf, when the budget runs out confident", () => {
-        // The Scenario is known; sending them back to a shelf they never
-        // wanted would be the worst possible end to five questions. The
-        // Blueprint can still ask for what is missing.
-        const decision = decide({ guardianTurnCount: MAX_GUARDIAN_TURNS });
-        expect(decision.kind).toBe("ready");
-    });
-
-    it("falls back to the shelf when nothing the model named is in the catalogue", () => {
-        const decision = decide({ resolved: null });
-        expect(decision.kind).toBe("stuck");
-        if (decision.kind !== "stuck") return;
-        expect(decision.best.slug).toBe("new-sibling");
-        expect(decision.best.confidence).toBe(0);
-        expect(decision.alternatives.map((s) => s.slug)).toEqual([
-            "the-dark",
-            "first-day",
-        ]);
-    });
-
-    it("keeps talking rather than inventing a Scenario when the shelf is empty", () => {
-        const decision = decide({ resolved: null, catalogue: [] });
-        expect(decision.kind).toBe("asking");
+    it("forbids the agent describing or beginning the story", () => {
+        expect(CONVERSATION_SYSTEM).toContain("never describe");
+        expect(CONVERSATION_SYSTEM).toContain("one question at a time");
+        // And forbids the thing that made the old conversation feel like a
+        // form: fitting what a parent says into a category.
+        expect(CONVERSATION_SYSTEM).toContain(
+            "no list of situations to match this to",
+        );
     });
 });

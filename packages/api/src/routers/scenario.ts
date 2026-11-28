@@ -337,24 +337,35 @@ export const scenarioRouter = router({
      * Puts the Scenario in the catalogue. Both a full and a Short Skeleton
      * must be live (each live version carries its sign-off) — ADR 0004.
      */
+    /**
+     * Puts a Template in the catalogue.
+     *
+     * This used to require both Skeleton kinds authored, signed off and
+     * live, because a Scenario *was* the Story: a Guardian who tapped one
+     * with no live Skeleton had nothing to generate from. Under ADR 0009 a
+     * catalogue entry is a Template — a prefilled Brief and a few prompts —
+     * and the Story is composed from that, so there is nothing left to wait
+     * for. What it needs is the thing it actually contributes: prompts.
+     */
     goLive: protectedProcedure
         .input(z.object({ scenarioId: z.string().min(1) }))
         .mutation(async ({ ctx, input }) => {
-            const liveVersions = await ctx.db
-                .select({ kind: skeletonVersion.kind })
-                .from(skeletonVersion)
-                .where(
-                    and(
-                        eq(skeletonVersion.scenarioId, input.scenarioId),
-                        eq(skeletonVersion.status, "live"),
-                    ),
-                );
-            const kinds = new Set(liveVersions.map((v) => v.kind));
-            if (!kinds.has("full") || !kinds.has("short")) {
+            const [existing] = await ctx.db
+                .select({ intakeQuestions: scenario.intakeQuestions })
+                .from(scenario)
+                .where(eq(scenario.id, input.scenarioId))
+                .limit(1);
+            if (!existing) {
+                throw new TRPCError({ code: "NOT_FOUND" });
+            }
+            const prompts = Array.isArray(existing.intakeQuestions)
+                ? existing.intakeQuestions
+                : [];
+            if (prompts.length === 0) {
                 throw new TRPCError({
                     code: "PRECONDITION_FAILED",
                     message:
-                        "A Scenario cannot go live without both a full and a Short Skeleton signed off and live",
+                        "A Template cannot go live with no prompts: there would be nothing to fill in",
                 });
             }
             const [row] = await ctx.db

@@ -1,17 +1,14 @@
-import {
-    page,
-    scenario,
-    skeletonVersion,
-    story,
-    type StoryStatus,
-} from "@bramble/db/schema/story";
+import { page, story, type StoryStatus } from "@bramble/db/schema/story";
 import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
-
-import type { Skeleton } from "@bramble/story";
+import {
+    startComposedStory,
+    stubSafeStory,
+    STORY_PROFILE,
+} from "../testing/story-fixture";
 
 /**
  * S9: single-Page illustration retry. One test per acceptance criterion, at
@@ -19,93 +16,8 @@ import type { Skeleton } from "@bramble/story";
  * caller, observed on the Page rows, the storage keys and the Story row.
  */
 
-const bands = (guidance: string) =>
-    Object.fromEntries(
-        ["2-4", "5-7", "8-10"].map((band) => [band, [{ id: "v1", guidance }]]),
-    ) as Skeleton["beats"][number]["variants"];
-
-const SKELETON: Skeleton = {
-    kind: "short",
-    beats: [
-        {
-            id: "opening",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} wakes up. {{slot:narration}}"),
-        },
-        {
-            id: "worry",
-            requiredVariables: ["childName", "worry"],
-            variants: bands(
-                "{{childName}} worries about {{worry}}. {{slot:narration}}",
-            ),
-        },
-        {
-            id: "comfort",
-            requiredVariables: ["childName"],
-            variants: bands(
-                "{{childName}} breathes deeply. {{slot:narration}}",
-            ),
-        },
-        {
-            id: "try",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} tries. {{slot:narration}}"),
-        },
-        {
-            id: "succeed",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} manages it. {{slot:narration}}"),
-        },
-        {
-            id: "close",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} sleeps. {{slot:narration}}"),
-        },
-    ],
-};
-
-const INTAKE_QUESTIONS = [
-    { key: "worry", label: "What is the worry?", type: "text", required: true },
-    {
-        key: "firstDay",
-        label: "When is the first day?",
-        type: "date",
-        required: false,
-    },
-    {
-        key: "excited",
-        label: "Is there any excitement too?",
-        type: "boolean",
-        required: false,
-    },
-];
-
-const PROFILE = {
-    name: "Ayla",
-    ageBand: "5-7",
-    readingLevel: "early_reader",
-    pronouns: "she/her",
-    familyStructure: "single_parent",
-    appearance: {
-        skinTone: "light brown",
-        hairColour: "black",
-        hairTexture: "curly",
-        hairLength: "short",
-        eyeColour: "brown",
-        glasses: false,
-        freckles: false,
-        wheelchair: false,
-        hearingAid: false,
-        prosthetic: false,
-        birthmark: false,
-        feedingTube: false,
-    },
-    worldDetails: {},
-} as const;
-
 describe("single-Page illustration retry (S9)", () => {
     let h: AuthedHarness;
-    let scenarioId: string;
 
     const services = () => ({
         db: h.db,
@@ -123,74 +35,16 @@ describe("single-Page illustration retry (S9)", () => {
         });
         const health = await h.caller.platform.health();
         expect(health.dependencies.database).toBe(true);
-
-        scenarioId = crypto.randomUUID();
-        await h.db.insert(scenario).values({
-            id: scenarioId,
-            slug: `retry-school-${scenarioId}`,
-            category: "life_change",
-            title: "A new school",
-            blurb: "Starting somewhere new",
-            ageBands: ["2-4", "5-7", "8-10"],
-            intakeQuestions: INTAKE_QUESTIONS,
-            liveAt: new Date(),
-        });
-        await h.db.insert(skeletonVersion).values({
-            id: crypto.randomUUID(),
-            scenarioId,
-            kind: "short",
-            version: 1,
-            content: SKELETON,
-            status: "live",
-        });
     });
 
     afterEach(() => h.reset());
 
-    const ALLOW = { allowed: true, reason: null };
-    const WORRY = "the first day at a new school";
-    const TITLE = "Ayla and the Brand-New School";
-
-    function stubSafeGeneration() {
-        h.ai.stubText(WORRY, ALLOW);
-        h.ai.stubText("the title and the dedication", {
-            title: TITLE,
-            dedication: "For Ayla.",
-        });
-        h.ai.stubText(TITLE, ALLOW);
-        h.ai.stubText("Parent Letter", {
-            whatItDoes: "This Story helps Ayla rehearse a big change safely.",
-            howToUse: "Read it together at bedtime.",
-            promptOne: "What was Ayla most worried about?",
-            promptTwo: "What helped Ayla feel braver?",
-            promptThree: "What would you pack for your own first day?",
-        });
-        h.ai.stubText("This Story helps", ALLOW);
-        const narrations: Array<[string, string]> = [
-            ["wakes up. {{slot:", "SAFE-PAGE-OPENING"],
-            [`worries about ${WORRY}. {{slot:`, "SAFE-PAGE-WORRY"],
-            ["breathes deeply. {{slot:", "SAFE-PAGE-COMFORT"],
-            ["tries. {{slot:", "SAFE-PAGE-TRY"],
-            ["manages it. {{slot:", "SAFE-PAGE-SUCCEED"],
-            ["sleeps. {{slot:", "SAFE-PAGE-CLOSE"],
-        ];
-        for (const [fragment, narration] of narrations) {
-            h.ai.stubText(fragment, { narration });
-            h.ai.stubText(narration, ALLOW);
-        }
-    }
-
     /** A generated Story in ready_for_review, with every Page illustrated. */
     async function readyStoryFixture() {
-        const child = await h.caller.child.create(PROFILE);
+        const child = await h.caller.child.create(STORY_PROFILE);
         await h.caller.characterSheet.generate({ childId: child.id });
-        const draft = await h.caller.story.start({
-            childId: child.id,
-            scenarioId,
-            kind: "short",
-            intakeAnswers: { worry: WORRY },
-        });
-        stubSafeGeneration();
+        const draft = await h.caller.story.start(startComposedStory(child.id));
+        stubSafeStory(h);
         await h.caller.story.generate({ childId: child.id, storyId: draft.id });
         const after = await h.caller.story.get({
             childId: child.id,
@@ -213,7 +67,7 @@ describe("single-Page illustration retry (S9)", () => {
         const before = await pageRows(storyId);
 
         // A Guardian-edited Page elsewhere in the Book must survive intact.
-        const editedText = "Ayla grins at the gate. SAFE-PAGE-WORRY";
+        const editedText = "Ayla grins at the gate. Her tummy is tight";
         await h.db
             .update(page)
             .set({ text: editedText })

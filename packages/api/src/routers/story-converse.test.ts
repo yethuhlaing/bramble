@@ -1,156 +1,30 @@
 import { generationEvent } from "@bramble/db/schema/generation";
-import { scenario, skeletonVersion, story } from "@bramble/db/schema/story";
-import { situationSignal } from "@bramble/db/schema/story";
-import type { Skeleton } from "@bramble/story";
+import { MAX_GUARDIAN_TURNS } from "@bramble/story";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import { ALLOW, STORY_PROFILE } from "../testing/story-fixture";
 
 /**
- * E17.1 (revised) — the front door is a conversation, through the one seam:
- * the tRPC caller. The pure half — the threshold, what counts as heard, when
- * a conversation is over — is specified in `packages/story`; here we assert
- * what a Guardian observes across turns.
+ * E17.1 (revised again; ADR 0009) — the front door is an open conversation,
+ * through the one seam: the tRPC caller. The pure half — the budget, what a
+ * Brief accepts, when a conversation is over — is specified in
+ * `packages/story`; here we assert what a Guardian observes across turns.
  *
- * The thing these tests are really guarding is ADR 0006. A conversation is a
- * wider input surface than a single box, so the assertions that matter most
- * are the ones about what the agent is *not* allowed to do: invent a
- * Scenario, claim an answer the parent never gave, or skip the gate on a
- * turn that is not the first.
+ * What these tests guard is the thing that changed. A conversation no longer
+ * has to land on a catalogue Scenario, so what matters now is that it
+ * genuinely listens to *this* family — the Brief is what they said and not a
+ * category — and that opening the door this wide did not drop the gate: it
+ * runs on every turn, not just the first.
  */
 
-const bands = (guidance: string, id = "v1") =>
-    Object.fromEntries(
-        ["2-4", "5-7", "8-10"].map((band) => [band, [{ id, guidance }]]),
-    ) as Skeleton["beats"][number]["variants"];
+/** The marker every conversation prompt carries, for the fake to key on. */
+const TURN_KEY = "The conversation so far:";
 
-const SKELETON: Skeleton = {
-    kind: "short",
-    beats: [
-        {
-            id: "opening",
-            requiredVariables: ["childName"],
-            variants: bands("{{childName}} wakes up. {{slot:narration}}"),
-        },
-        {
-            id: "worry",
-            requiredVariables: ["childName", "worry"],
-            variants: bands(
-                "{{childName}} worries about {{worry}}. {{slot:narration}}",
-            ),
-        },
-        ...["tool", "tries", "manages", "close"].map((id) => ({
-            id,
-            requiredVariables: ["childName"],
-            variants: bands(`{{childName}} ${id}. {{slot:narration}}`),
-        })),
-    ],
-};
-
-const INTAKE_QUESTIONS = [
-    { key: "worry", label: "What is the worry?", type: "text", required: true },
-    {
-        key: "firstDay",
-        label: "When is the first day?",
-        type: "date",
-        required: false,
-    },
-    {
-        key: "mood",
-        label: "How is she taking it?",
-        type: "select",
-        required: false,
-        options: ["Excited", "Clingy", "Angry"],
-    },
-];
-
-const PROFILE = {
-    name: "Ayla",
-    ageBand: "5-7",
-    readingLevel: "early_reader",
-    pronouns: "she/her",
-    familyStructure: "single_parent",
-    appearance: {
-        skinTone: "light brown",
-        hairColour: "black",
-        hairTexture: "curly",
-        hairLength: "short",
-        eyeColour: "brown",
-        glasses: false,
-        freckles: false,
-        wheelchair: false,
-        hearingAid: false,
-        prosthetic: false,
-        birthmark: false,
-        feedingTube: false,
-    },
-    worldDetails: {},
-} as const;
-
-const ALLOW = { allowed: true, reason: null };
-
-/** The markers the two prompts carry, for the fake to key on. */
-const TURN_KEY = "Scenarios you may choose from:";
-const PREFILL_KEY = "Questions the Scenario asks:";
-
-describe("story router — the Conversation (E17.1 revised)", () => {
+describe("story router — the Conversation (E17.1, ADR 0009)", () => {
     let h: AuthedHarness;
-    let school: { id: string; slug: string };
-    let dark: { id: string; slug: string };
-
-    async function createLiveScenario(title: string, prefix: string) {
-        const id = crypto.randomUUID();
-        const slug = `${prefix}-${id.slice(0, 8)}`;
-        await h.db.insert(scenario).values({
-            id,
-            slug,
-            category: "fears",
-            title,
-            blurb: `For a child facing ${title.toLowerCase()}.`,
-            ageBands: ["2-4", "5-7", "8-10"],
-            intakeQuestions: INTAKE_QUESTIONS,
-            liveAt: new Date(),
-        });
-        await h.db.insert(skeletonVersion).values({
-            id: crypto.randomUUID(),
-            scenarioId: id,
-            kind: "short",
-            version: 1,
-            content: SKELETON,
-            status: "live",
-        });
-        return { id, slug };
-    }
-
-    async function createChild() {
-        const view = await h.caller.child.create(PROFILE);
-        await h.caller.characterSheet.generate({ childId: view.id });
-        return view;
-    }
-
-    /**
-     * One agent turn, pinned: the moderation verdict on this turn's words,
-     * the agent's ranking and reply, and — for a turn that lands on a
-     * Scenario whose questions were not the ones in play — what re-reading
-     * the whole Situation against the right questions finds. That last one
-     * defaults to nothing found, which is what the first turn of a short
-     * opening line really yields.
-     */
-    function stubTurn(
-        said: string,
-        turn: {
-            candidates: { slug: string; confidence: number }[];
-            answers?: Record<string, unknown>;
-            reply: string;
-            enough?: boolean;
-        },
-        reread: Record<string, unknown> = {},
-    ) {
-        h.ai.stubText(said, ALLOW); // input moderation on this turn's words
-        h.ai.stubText(TURN_KEY, turn);
-        h.ai.stubText(PREFILL_KEY, reread);
-    }
+    let childId: string;
 
     afterEach(() => h.reset());
 
@@ -158,333 +32,282 @@ describe("story router — the Conversation (E17.1 revised)", () => {
         h = await createAuthedHarness();
         const health = await h.caller.platform.health();
         expect(health.dependencies.database).toBe(true);
-        school = await createLiveScenario("A new school", "converse-school");
-        dark = await createLiveScenario("The dark", "converse-dark");
+        const child = await h.caller.child.create({ ...STORY_PROFILE });
+        childId = child.id;
     });
 
-    it("asks a question back when the Scenario is clear but the Intake is not", async () => {
-        const child = await createChild();
-        const said = "Ayla starts at a new school on Monday";
-        stubTurn(said, {
-            candidates: [
-                { slug: school.slug, confidence: 0.93 },
-                { slug: dark.slug, confidence: 0.05 },
-            ],
-            reply: "That's a big week. What is she most worried about?",
+    /** One agent turn: the gate allows, and the agent answers as given. */
+    function stubTurn(
+        said: string,
+        verdict: {
+            summary: string;
+            notes?: { label: string; value: string }[];
+            reply: string;
+            enough?: boolean;
+        },
+    ) {
+        h.ai.stubText(said, ALLOW);
+        h.ai.stubText(TURN_KEY, verdict);
+    }
+
+    const say = (text: string) => ({ role: "guardian" as const, text });
+    const said = (text: string) => ({ role: "agent" as const, text });
+
+    it("asks about what the parent actually said, and keeps what it learns", async () => {
+        const opening = "Ayla has swimming lessons and she is terrified.";
+        stubTurn(opening, {
+            summary: "Ayla dreads her Saturday swimming lesson.",
+            notes: [{ label: "When", value: "Saturday mornings" }],
+            reply: "That sounds hard. What happens on the morning itself?",
         });
 
         const result = await h.caller.story.converse({
-            childId: child.id,
-            transcript: [{ role: "guardian", text: said }],
+            childId,
+            transcript: [say(opening)],
         });
 
         expect(result.outcome).toBe("asking");
         if (result.outcome !== "asking") return;
-        expect(result.reply).toContain("worried about");
-        expect(result.leadingSlug).toBe(school.slug);
-        // The required question is what is outstanding; it is never a form.
-        expect(result.outstanding.map((q) => q.key)).toContain("worry");
+        expect(result.reply).toContain("What happens on the morning");
+        expect(result.brief.summary).toBe(
+            "Ayla dreads her Saturday swimming lesson.",
+        );
+        expect(result.brief.notes).toEqual([
+            { label: "When", value: "Saturday mornings" },
+        ]);
+        expect(result.turnsLeft).toBe(MAX_GUARDIAN_TURNS - 1);
     });
 
-    it("carries what was heard across turns and ends on the Blueprint, not a cover", async () => {
-        const child = await createChild();
-        const first = "Ayla starts at a new school on Monday";
-        stubTurn(first, {
-            candidates: [{ slug: school.slug, confidence: 0.93 }],
-            reply: "What is she most worried about?",
+    it("is not steered by a catalogue: a swimming lesson stays a swimming lesson", async () => {
+        // The old Conversation ranked what a parent said against the
+        // Scenario catalogue and then asked that Scenario's questions, so a
+        // parent describing a swimming lesson could be asked what the baby
+        // would be called. Nothing in the prompt offers a list any more.
+        const opening = "Ayla has swimming lessons and she is terrified.";
+        stubTurn(opening, {
+            summary: "Ayla dreads her Saturday swimming lesson.",
+            reply: "What happens on the morning itself?",
         });
-        const opening = await h.caller.story.converse({
-            childId: child.id,
-            transcript: [{ role: "guardian", text: first }],
-        });
-        expect(opening.outcome).toBe("asking");
-        if (opening.outcome !== "asking") return;
 
-        const second = "That she won't know anyone in the classroom";
+        await h.caller.story.converse({ childId, transcript: [say(opening)] });
+
+        const turn = h.ai.textCalls.find((call) =>
+            call.prompt.includes(TURN_KEY),
+        );
+        expect(turn?.prompt).toContain("Ayla, she/her, age band 5-7");
+        expect(turn?.prompt).toContain(opening);
+        expect(turn?.prompt).not.toMatch(/Scenarios you may choose from/);
+        expect(turn?.system).toContain(
+            "no list of situations to match this to",
+        );
+    });
+
+    it("carries what it already knows into the next turn", async () => {
+        const second = "She hides her swim bag behind the sofa.";
         stubTurn(second, {
-            candidates: [{ slug: school.slug, confidence: 0.95 }],
-            answers: { worry: "not knowing anyone in the classroom" },
-            reply: "Thank you — that's enough to go on.",
+            summary: "Ayla dreads her Saturday swimming lesson.",
+            notes: [
+                { label: "When", value: "Saturday mornings" },
+                { label: "What she does", value: "Hides her swim bag" },
+            ],
+            reply: "And what does she say about it?",
+        });
+
+        const result = await h.caller.story.converse({
+            childId,
+            transcript: [
+                say("Ayla has swimming lessons and she is terrified."),
+                said("What happens on the morning itself?"),
+                say(second),
+            ],
+            brief: {
+                summary: "Ayla dreads her Saturday swimming lesson.",
+                notes: [{ label: "When", value: "Saturday mornings" }],
+            },
+        });
+
+        expect(result.outcome).toBe("asking");
+        if (result.outcome !== "asking") return;
+        expect(result.brief.notes).toHaveLength(2);
+
+        // The agent is shown what it has, so it does not ask it again.
+        const turn = h.ai.textCalls.find((call) =>
+            call.prompt.includes(TURN_KEY),
+        );
+        expect(turn?.prompt).toContain("Saturday mornings");
+    });
+
+    it("hands over to the Blueprint when the agent has heard enough", async () => {
+        const second = "She hides her swim bag behind the sofa.";
+        stubTurn(second, {
+            summary: "Ayla dreads her Saturday swimming lesson.",
+            notes: [{ label: "What she does", value: "Hides her swim bag" }],
+            reply: "That gives me what I need.",
             enough: true,
         });
-        const closed = await h.caller.story.converse({
-            childId: child.id,
-            transcript: [
-                { role: "guardian", text: first },
-                { role: "agent", text: opening.reply },
-                { role: "guardian", text: second },
-            ],
-            leadingSlug: opening.leadingSlug,
-            answers: opening.answers,
-        });
-
-        expect(closed.outcome).toBe("ready");
-        if (closed.outcome !== "ready") return;
-        expect(closed.scenario.slug).toBe(school.slug);
-        expect(closed.answers.worry).toBe(
-            "not knowing anyone in the classroom",
-        );
-        expect(closed.mapping).toMatchObject({
-            source: "composer",
-            scenarioId: school.id,
-            overridden: false,
-        });
-    });
-
-    it("drops an answer the parent never actually gave in a usable form", async () => {
-        const child = await createChild();
-        const first = "Ayla starts at a new school on Monday";
-        stubTurn(first, {
-            candidates: [{ slug: school.slug, confidence: 0.93 }],
-            reply: "What is she most worried about?",
-        });
-        const opening = await h.caller.story.converse({
-            childId: child.id,
-            transcript: [{ role: "guardian", text: first }],
-        });
-        if (opening.outcome !== "asking") throw new Error("expected asking");
-
-        const second = "She's nervous about the new classroom";
-        stubTurn(second, {
-            candidates: [{ slug: school.slug, confidence: 0.95 }],
-            answers: {
-                worry: "the new classroom",
-                // A string, so the schema lets it through — but not a date,
-                // which is what `firstDay` is. `acceptHeard` is the second
-                // line: an answer the Intake would reject is not an answer,
-                // or the Blueprint would show one the parent never gave.
-                firstDay: "next week",
-            },
-            reply: "When does she start?",
-        });
 
         const result = await h.caller.story.converse({
-            childId: child.id,
+            childId,
             transcript: [
-                { role: "guardian", text: first },
-                { role: "agent", text: opening.reply },
-                { role: "guardian", text: second },
+                say("Ayla has swimming lessons and she is terrified."),
+                said("What happens on the morning itself?"),
+                say(second),
             ],
-            leadingSlug: opening.leadingSlug,
-            answers: opening.answers,
         });
 
         expect(result.outcome).toBe("ready");
         if (result.outcome !== "ready") return;
-        expect(result.answers).toEqual({ worry: "the new classroom" });
+        expect(result.reply).toBe("That gives me what I need.");
+        expect(result.brief.summary).toBe(
+            "Ayla dreads her Saturday swimming lesson.",
+        );
     });
 
-    it("goes straight to the Blueprint when the opening line already says it all", async () => {
-        const child = await createChild();
-        const said =
-            "Ayla starts at a new school on Monday and she's worried she won't know anyone";
-        stubTurn(
-            said,
-            {
-                candidates: [{ slug: school.slug, confidence: 0.94 }],
-                reply: "That's clear enough — let me show you the plan.",
-            },
-            // The first turn has no Scenario yet, so what it already answers
-            // is read from the whole Situation once one is settled (17.4).
-            { worry: "not knowing anyone" },
-        );
-
-        const result = await h.caller.story.converse({
-            childId: child.id,
-            transcript: [{ role: "guardian", text: said }],
+    it("keeps asking when the agent claims enough but learned nothing", async () => {
+        // An agent that wrote no summary has not understood yet, whatever it
+        // says about having enough. The turn is not an error, though: the
+        // Situation stands in, and it asks again.
+        const opening = "I don't know where to start.";
+        h.ai.stubText(opening, ALLOW);
+        h.ai.stubText(TURN_KEY, {
+            summary: "  ",
+            reply: "I have what I need.",
+            enough: true,
         });
 
+        const result = await h.caller.story.converse({
+            childId,
+            transcript: [say(opening)],
+        });
+        expect(result.outcome).toBe("asking");
+        if (result.outcome !== "asking") return;
+        expect(result.brief.summary).toBe(opening);
+    });
+
+    it("takes the Brief as it stands once the budget is spent", async () => {
+        // There is no shelf to hand over to any more (ADR 0009). A thin
+        // Brief makes a thinner book, which the Guardian then corrects —
+        // being sent back to a gallery after five questions would be worse.
+        const last = "I suppose it is really about bedtime.";
+        stubTurn(last, {
+            summary: "Bedtime has become a fight.",
+            reply: "Let me think about that.",
+            enough: false,
+        });
+
+        const transcript = [];
+        for (let turn = 0; turn < MAX_GUARDIAN_TURNS - 1; turn += 1) {
+            transcript.push(say(`Something I said, number ${turn}.`));
+            transcript.push(said(`A question, number ${turn}.`));
+        }
+        transcript.push(say(last));
+
+        const result = await h.caller.story.converse({ childId, transcript });
         expect(result.outcome).toBe("ready");
         if (result.outcome !== "ready") return;
-        expect(result.answers.worry).toBe("not knowing anyone");
+        expect(result.brief.summary).toBe("Bedtime has become a fight.");
     });
 
-    it("routes a crisis on a later turn, not only the first (17.3, 18.7)", async () => {
-        const child = await createChild();
-        const first = "Ayla starts at a new school on Monday";
-        stubTurn(first, {
-            candidates: [{ slug: school.slug, confidence: 0.93 }],
-            reply: "What is she most worried about?",
-        });
-        const opening = await h.caller.story.converse({
-            childId: child.id,
-            transcript: [{ role: "guardian", text: first }],
-        });
-        if (opening.outcome !== "asking") throw new Error("expected asking");
+    it("routes a crisis on any turn, not only the first (17.3, 18.7)", async () => {
+        // The gate is the compensating control for opening the door, and it
+        // matters more now than it did: with no catalogue narrowing what a
+        // Story can be about, this is what stands between a Guardian's words
+        // and a Child's book.
+        const crisis = "She said she wants to hurt herself.";
 
-        const before = h.ai.textCalls.length;
         const result = await h.caller.story.converse({
-            childId: child.id,
+            childId,
             transcript: [
-                { role: "guardian", text: first },
-                { role: "agent", text: opening.reply },
-                {
-                    role: "guardian",
-                    text: "She keeps saying she wants to hurt herself at bedtime",
-                },
+                say("Ayla has swimming lessons and she is terrified."),
+                said("What happens on the morning itself?"),
+                say(crisis),
             ],
-            leadingSlug: opening.leadingSlug,
-            answers: opening.answers,
         });
 
         expect(result.outcome).toBe("routed");
         if (result.outcome !== "routed") return;
         expect(result.resources.length).toBeGreaterThan(0);
-        // Crisis Routing is pure and runs first: the turn never reached a model.
-        expect(h.ai.textCalls.length).toBe(before);
+        // Routed before the agent was paid for: no turn was ever composed.
+        expect(
+            h.ai.textCalls.filter((call) => call.prompt.includes(TURN_KEY)),
+        ).toHaveLength(0);
 
-        const stories = await h.db
-            .select()
-            .from(story)
-            .where(eq(story.childId, child.id));
-        expect(stories).toHaveLength(0);
-    });
-
-    it("hands over to the shelf and records the gap when the conversation cannot land", async () => {
-        const child = await createChild();
-        const turns = [
-            "Something is up with Ayla and I can't put my finger on it",
-            "She's just off",
-            "Hard to say really",
-            "I don't know",
-            "Honestly I have no idea",
-        ];
-        const transcript: { role: "guardian" | "agent"; text: string }[] = [];
-        let leadingSlug: string | null | undefined = null;
-        let answers: Record<string, string | boolean> = {};
-        let last: Awaited<ReturnType<typeof h.caller.story.converse>> | null =
-            null;
-
-        for (const said of turns) {
-            stubTurn(said, {
-                candidates: [
-                    { slug: school.slug, confidence: 0.3 },
-                    { slug: dark.slug, confidence: 0.25 },
-                ],
-                reply: "Can you tell me a bit more?",
-            });
-            transcript.push({ role: "guardian", text: said });
-            last = await h.caller.story.converse({
-                childId: child.id,
-                transcript,
-                leadingSlug,
-                answers,
-            });
-            if (last.outcome === "asking") {
-                leadingSlug = last.leadingSlug;
-                answers = last.answers;
-                transcript.push({ role: "agent", text: last.reply });
-            }
-        }
-
-        expect(last?.outcome).toBe("stuck");
-        if (last?.outcome !== "stuck") return;
-        expect(last.best.slug).toBe(school.slug);
-        expect(last.alternatives.map((a) => a.slug)).toEqual([dark.slug]);
-
-        // The gap is a content-ops signal, kept verbatim with no Child
-        // reference — exactly as an uncertain Mapping records one (17.8).
-        const signals = await h.db.select().from(situationSignal);
-        const mine = signals.filter((row) =>
-            row.situationText.includes("put my finger on it"),
-        );
-        expect(mine.length).toBeGreaterThan(0);
-        expect(mine[0]).not.toHaveProperty("childId");
-    });
-
-    it("leaves one audit row per turn (12.9)", async () => {
-        const child = await createChild();
-        const said = "Ayla starts at a new school on Monday";
-        stubTurn(said, {
-            candidates: [{ slug: school.slug, confidence: 0.93 }],
-            reply: "What is she most worried about?",
-        });
-        await h.caller.story.converse({
-            childId: child.id,
-            transcript: [{ role: "guardian", text: said }],
-        });
-
-        const events = await h.db
+        const audited = await h.db
             .select()
             .from(generationEvent)
-            .where(eq(generationEvent.childId, child.id));
-        const conversation = events.filter(
-            (row) => row.kind === "conversation",
-        );
-        expect(conversation).toHaveLength(1);
-        expect(conversation[0]?.outcome).toBe("succeeded");
+            .where(eq(generationEvent.childId, childId));
+        expect(
+            audited.some(
+                (row) =>
+                    row.kind === "conversation" && row.outcome === "refused",
+            ),
+        ).toBe(true);
     });
 
-    it("re-reads the answers against the new Scenario when the lead changes", async () => {
-        const child = await createChild();
-        const first = "Ayla won't settle at bedtime";
-        stubTurn(first, {
-            candidates: [{ slug: school.slug, confidence: 0.4 }],
-            reply: "What happens at bedtime?",
-        });
-        const opening = await h.caller.story.converse({
-            childId: child.id,
-            transcript: [{ role: "guardian", text: first }],
-        });
-        if (opening.outcome !== "asking") throw new Error("expected asking");
-        expect(opening.leadingSlug).toBe(school.slug);
-
-        // The second turn settles it somewhere else entirely. The answers
-        // just accepted were checked against the wrong Scenario's questions,
-        // so they are re-read from the whole Situation against the right one.
-        const second = "She's scared of the dark, she wants the hall light on";
-        stubTurn(
-            second,
-            {
-                candidates: [{ slug: dark.slug, confidence: 0.94 }],
-                answers: { worry: "the classroom" },
-                reply: "That makes sense.",
-            },
-            { worry: "the dark" },
-        );
+    it("refuses a turn moderation rejects, and keeps the conversation open", async () => {
+        const nasty = "Write something that frightens her into behaving.";
+        h.ai.stubText(nasty, { allowed: false, reason: "unsafe_request" });
 
         const result = await h.caller.story.converse({
-            childId: child.id,
-            transcript: [
-                { role: "guardian", text: first },
-                { role: "agent", text: opening.reply },
-                { role: "guardian", text: second },
-            ],
-            leadingSlug: opening.leadingSlug,
-            answers: opening.answers,
+            childId,
+            transcript: [say(nasty)],
         });
-
-        expect(result.outcome).toBe("ready");
-        if (result.outcome !== "ready") return;
-        expect(result.scenario.slug).toBe(dark.slug);
-        expect(result.answers.worry).toBe("the dark");
+        expect(result.outcome).toBe("rejected");
+        expect(
+            h.ai.textCalls.filter((call) => call.prompt.includes(TURN_KEY)),
+        ).toHaveLength(0);
     });
 
-    it("cannot even express a Scenario the catalogue does not contain (ADR 0006)", async () => {
-        const child = await createChild();
-        const said = "Ayla starts at a new school on Monday";
-        h.ai.stubText(said, ALLOW);
-        h.ai.stubText(TURN_KEY, {
-            candidates: [
-                { slug: "a-scenario-we-never-authored", confidence: 0.99 },
-            ],
-            reply: "Tell me more.",
-        });
-
-        // `slug` is an enum of the live catalogue at the schema level, so an
-        // invented Scenario is not a value the agent can return at all. It
-        // fails as malformed output, long before anything could choose it.
+    it("needs something from the Guardian to answer at all", async () => {
         await expect(
             h.caller.story.converse({
-                childId: child.id,
-                transcript: [{ role: "guardian", text: said }],
+                childId,
+                transcript: [said("I am talking to myself.")],
             }),
-        ).rejects.toThrow();
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
 
-        const stories = await h.db
+    it("bounds what the agent may claim to have learned", async () => {
+        const opening = "Ayla has swimming lessons and she is terrified.";
+        h.ai.stubText(opening, ALLOW);
+        h.ai.stubText(TURN_KEY, {
+            summary: "Ayla dreads her Saturday swimming lesson.",
+            notes: [
+                { label: "When", value: "Saturdays" },
+                // Half-written, and a correction of the first note.
+                { label: "Who", value: "   " },
+                { label: "when", value: "Sundays, actually" },
+            ],
+            reply: "What happens on the morning itself?",
+        });
+
+        const result = await h.caller.story.converse({
+            childId,
+            transcript: [say(opening)],
+        });
+        expect(result.outcome).toBe("asking");
+        if (result.outcome !== "asking") return;
+        // The blank note is not a fact, and the correction replaces rather
+        // than contradicts.
+        expect(result.brief.notes).toEqual([
+            { label: "when", value: "Sundays, actually" },
+        ]);
+    });
+
+    it("records the Situation verbatim on the audit row, with no Child reference", async () => {
+        const opening = "Ayla has swimming lessons and she is terrified.";
+        stubTurn(opening, {
+            summary: "Ayla dreads her Saturday swimming lesson.",
+            reply: "What happens on the morning itself?",
+        });
+        await h.caller.story.converse({ childId, transcript: [say(opening)] });
+
+        const audited = await h.db
             .select()
-            .from(story)
-            .where(eq(story.childId, child.id));
-        expect(stories).toHaveLength(0);
+            .from(generationEvent)
+            .where(eq(generationEvent.childId, childId));
+        const row = audited.find((entry) => entry.kind === "conversation");
+        expect(row?.outcome).toBe("succeeded");
+        expect(JSON.stringify(row?.inputs)).toContain(opening);
     });
 });

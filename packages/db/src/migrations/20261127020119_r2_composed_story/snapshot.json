@@ -1,0 +1,122 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "192843d9-fff3-4a55-b0f3-ec38383890a7",
+  "prevIds": [
+    "a4d1ace4-91aa-4e46-b043-8ee8db2f2717"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "brief"
+      ],
+      "writes": [
+        "s|col|public.story.brief",
+        "n|col|public.story.brief",
+        "e|col|public.story.brief"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "scenario_id"
+      ],
+      "writes": [
+        "s|colprop|public.story.scenario_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public",
+        "n|col|public.story.scenario_id"
+      ],
+      "sqlHash": "f8b430baea6e804b"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "skeleton_version_id"
+      ],
+      "writes": [
+        "s|colprop|public.story.skeleton_version_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public",
+        "n|col|public.story.skeleton_version_id"
+      ],
+      "sqlHash": "999341da31e28d75"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "intake_answers"
+      ],
+      "writes": [
+        "s|colprop|public.story.intake_answers.default"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public",
+        "n|col|public.story.intake_answers"
+      ],
+      "sqlHash": "9b61c6388a106dc6"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story",
+        "name": "brief",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"story\",\"scenario_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"story\",\"skeleton_version_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"story\",\"intake_answers\"]",
+      "set": {
+        "default": "'{}'"
+      }
+    }
+  ]
+}
