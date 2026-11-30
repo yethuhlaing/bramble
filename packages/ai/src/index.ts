@@ -46,4 +46,5 @@ export type {
     ModelCallRecord,
     ModelCallSink,
     TextAi,
+    TextStreamEvent,
 } from "./types";

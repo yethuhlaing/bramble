@@ -52,6 +52,19 @@ export type GenerateTextResult<Value> = {
     record: ModelCallRecord;
 };
 
+/**
+ * One event from a streamed structured generation.
+ *
+ * A `partial` carries the object as far as the provider has emitted it —
+ * every field optional, nothing validated yet, suitable only for showing a
+ * reply as it arrives. The single `final` is the validated value and is the
+ * only one a caller may act on. A stream that fails throws out of the
+ * iterator; it never ends on a partial.
+ */
+export type TextStreamEvent<Value> =
+    | { type: "partial"; value: unknown }
+    | { type: "final"; value: Value; record: ModelCallRecord };
+
 export type ImageSize = {
     width: number;
     height: number;
@@ -71,8 +84,6 @@ export type GenerateImageInput = {
     size?: ImageSize;
     /** Reference images, as public or signed URLs the provider can fetch. */
     referenceImageUrls?: string[];
-    /** Applies a style LoRA by identifier. */
-    lora?: { id: string; scale?: number };
     seed?: number;
 };
 
@@ -95,6 +106,19 @@ export interface TextAi {
         input: GenerateTextInput<Schema>,
         context: CallContext,
     ): Promise<GenerateTextResult<z.infer<Schema>>>;
+    /**
+     * The same call, surfaced as it arrives.
+     *
+     * Same contract as `generate` at the end — the `final` event carries the
+     * schema-validated value — with the half-built object offered along the
+     * way so a reply can be read while it is still being written. There is
+     * no retry: a stream whose first tokens are already on a Guardian's
+     * screen cannot be silently started again, so a failure is a failure.
+     */
+    stream<Schema extends z.ZodType>(
+        input: GenerateTextInput<Schema>,
+        context: CallContext,
+    ): AsyncIterable<TextStreamEvent<z.infer<Schema>>>;
 }
 
 /** Image generation. Writes to object storage before returning. */

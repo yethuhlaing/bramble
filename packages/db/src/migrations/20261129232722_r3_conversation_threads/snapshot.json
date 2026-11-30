@@ -1,0 +1,472 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5f8f6e76-043d-4db3-aa8d-35ca1477f7ea",
+  "prevIds": [
+    "192843d9-fff3-4a55-b0f3-ec38383890a7"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "story_conversation"
+      ],
+      "writes": [
+        "s|tbl|public.story_conversation",
+        "n|tbl|public.story_conversation",
+        "e|tbl|public.story_conversation",
+        "n|rel|public.story_conversation",
+        "n|type|public.story_conversation",
+        "n|rel|public.story_conversation_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "character_sheet",
+        "style_lora_id"
+      ],
+      "writes": [
+        "s|colprop|public.character_sheet.style_lora_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.character_sheet",
+        "n|sch|public",
+        "n|col|public.character_sheet.style_lora_id"
+      ],
+      "sqlHash": "67ef35053c1ae140"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "story_conversation",
+        "story_conversation_childId_idx"
+      ],
+      "writes": [
+        "s|idx|public.story_conversation_childId_idx",
+        "n|idx|public.story_conversation_childId_idx",
+        "e|idx|public.story_conversation_childId_idx",
+        "n|rel|public.story_conversation_childId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public",
+        "n|col|public.story_conversation.child_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "story_conversation",
+        "story_conversation_storyId_idx"
+      ],
+      "writes": [
+        "s|idx|public.story_conversation_storyId_idx",
+        "n|idx|public.story_conversation_storyId_idx",
+        "e|idx|public.story_conversation_storyId_idx",
+        "n|rel|public.story_conversation_storyId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public",
+        "n|col|public.story_conversation.story_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "story_conversation"
+      ],
+      "writes": [
+        "s|fk|public.story_conversation.story_conversation_child_id_child_id_fkey",
+        "n|fk|public.story_conversation.story_conversation_child_id_child_id_fkey",
+        "e|fk|public.story_conversation.story_conversation_child_id_child_id_fkey",
+        "n|con|public.story_conversation.story_conversation_child_id_child_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public",
+        "n|tbl|public.child",
+        "n|sch|public",
+        "n|col|public.story_conversation.child_id",
+        "n|col|public.child.id",
+        "e|uniqueness|public.child.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "story_conversation"
+      ],
+      "writes": [
+        "s|fk|public.story_conversation.story_conversation_scenario_id_scenario_id_fkey",
+        "n|fk|public.story_conversation.story_conversation_scenario_id_scenario_id_fkey",
+        "e|fk|public.story_conversation.story_conversation_scenario_id_scenario_id_fkey",
+        "n|con|public.story_conversation.story_conversation_scenario_id_scenario_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public",
+        "n|tbl|public.scenario",
+        "n|sch|public",
+        "n|col|public.story_conversation.scenario_id",
+        "n|col|public.scenario.id",
+        "e|uniqueness|public.scenario.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "story_conversation"
+      ],
+      "writes": [
+        "s|fk|public.story_conversation.story_conversation_story_id_story_id_fkey",
+        "n|fk|public.story_conversation.story_conversation_story_id_story_id_fkey",
+        "e|fk|public.story_conversation.story_conversation_story_id_story_id_fkey",
+        "n|con|public.story_conversation.story_conversation_story_id_story_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public",
+        "n|tbl|public.story",
+        "n|sch|public",
+        "n|col|public.story_conversation.story_id",
+        "n|col|public.story.id",
+        "e|uniqueness|public.story.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "story_conversation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "child_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'open'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "transcript",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "brief",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "arc",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "scenario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "story_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "story_conversation_childId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "child_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "story_conversation_storyId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "story_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "story_conversation_child_id_child_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "child_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "child",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "story_conversation_scenario_id_scenario_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "scenario_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "scenario",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "story_conversation_story_id_story_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "story_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "story",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "story_conversation_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"character_sheet\",\"style_lora_id\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

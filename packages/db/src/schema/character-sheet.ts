@@ -32,8 +32,13 @@ export const characterSheet = pgTable(
             .references(() => profileVersion.id, { onDelete: "cascade" }),
         /** Content-addressed `@bramble/storage` key of the reference image. */
         imageKey: text("image_key").notNull(),
-        /** Which House Style LoRA minted this sheet, for provenance. */
-        styleLoraId: text("style_lora_id").notNull(),
+        /**
+         * Which House Style LoRA minted this sheet. Nullable, and null for
+         * every sheet minted since the LoRA was removed: the House Style is
+         * carried by the prompt and by this sheet itself, so there is no
+         * adapter left to record. Kept for the rows that predate that.
+         */
+        styleLoraId: text("style_lora_id"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
     },
     (table) => [

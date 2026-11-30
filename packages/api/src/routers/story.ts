@@ -1,6 +1,7 @@
 import type { Database } from "@bramble/db";
 import { book, type BookContent } from "@bramble/db/schema/book";
 import { characterSheet } from "@bramble/db/schema/character-sheet";
+import { storyConversation } from "@bramble/db/schema/conversation";
 import { profileVersion } from "@bramble/db/schema/child";
 import type { StorageKey } from "@bramble/storage";
 import {
@@ -16,7 +17,6 @@ import {
     arcFromBlueprint,
     arcSteers,
     authoredText,
-    briefFromVerdict,
     buildBlueprint,
     buildPagePlan,
     castFromProfile,
@@ -25,14 +25,7 @@ import {
     composedArcSchema,
     composedArcSchemaFor,
     COMPOSE_SYSTEM,
-    conversationPrompt,
-    conversationSchema,
-    conversationTranscriptSchema,
-    conversationVerdictSchema,
-    CONVERSATION_SYSTEM,
-    decideConversation,
     EngineError,
-    guardianTurns,
     parentLetterSchema,
     parseSkeleton,
     renderPageText,
@@ -53,6 +46,14 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Context } from "../context";
+import {
+    converseOnce,
+    converseTurn,
+    listThreads,
+    openThread,
+    saveThread,
+    threadOrThrow,
+} from "../conversation";
 import { recordGenerationEvent } from "../generation-events";
 import { illustratePage } from "../jobs/illustrateStory";
 import { postGenerationGate, preGenerationGate } from "../safety";
@@ -163,6 +164,21 @@ async function currentProfileOrThrow(
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     }
     return profile;
+}
+
+/**
+ * The plan a thread last had rendered, read back.
+ *
+ * It is stored as the Arc that was *shown*, so it has already passed every
+ * check once — but it is still a jsonb column, and a column is not a
+ * promise. It is re-accepted here, and an Arc that no longer parses is
+ * simply no Arc: the Blueprint writes a fresh one, which costs a model call
+ * and never shows a Guardian something unchecked.
+ */
+function acceptStoredArc(stored: unknown) {
+    if (!stored) return null;
+    const parsed = composedArcSchema.safeParse(stored);
+    return parsed.success ? parsed.data : null;
 }
 
 async function getScenarioOrThrow(
@@ -345,117 +361,142 @@ export const storyRouter = router({
     converse: childProcedure
         .input(
             z.object({
-                transcript: conversationTranscriptSchema,
-                /** The Brief as the last turn left it. Untrusted; re-accepted. */
-                brief: storyBriefSchema.nullish(),
+                /** The thread to continue. Absent opens a new one. */
+                conversationId: z.string().min(1).nullish(),
+                /** What the Guardian just said. */
+                text: situationSchema,
             }),
         )
         .mutation(async ({ ctx, input }) => {
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
-            const said = guardianTurns(input.transcript);
-            const latest = said.at(-1);
-            if (!latest) {
-                throw new TRPCError({
-                    code: "BAD_REQUEST",
-                    message:
-                        "The conversation has nothing from the Guardian in it",
-                });
-            }
-
-            const audit = (
-                outcome: "succeeded" | "refused",
-                outputs: unknown,
-            ) =>
-                recordGenerationEvent(ctx.db, {
+            return converseOnce(
+                {
+                    db: ctx.db,
+                    ai: ctx.ai,
                     requestId: ctx.requestId,
+                },
+                {
                     childId: ctx.child.id,
-                    kind: "conversation",
-                    inputs: {
-                        turn: said.length,
-                        latest: latest.text,
-                        situation: situationFrom(input.transcript),
-                    },
-                    outputs,
-                    outcome,
-                });
-
-            // Crisis Routing and moderation, on this turn's words, before the
-            // turn reaches an agent or is stored anywhere.
-            const gate = await preGenerationGate(
-                ctx.ai,
-                {
-                    intakeText: latest.text,
-                    scenario: { sensitive: false },
-                    improvised: false,
+                    conversationId: input.conversationId,
+                    text: input.text,
+                    profile: engineProfileFrom(profile),
                 },
-                { requestId: ctx.requestId },
             );
-            if (!gate.ok) {
-                await audit("refused", { reason: gate.reason });
-                if (gate.reason === "crisis") {
-                    return {
-                        outcome: "routed" as const,
-                        resources: gate.resources,
-                    };
-                }
-                return { outcome: "rejected" as const };
-            }
+        }),
 
-            const engineProfile = engineProfileFrom(profile);
-            const { value: raw } = await ctx.ai.text.generate(
+    /**
+     * The same turn, read as it is written.
+     *
+     * The reply is the one thing in this product a Guardian waits on with
+     * nothing to look at, so it arrives a phrase at a time. Everything else
+     * is identical: the same gate, the same thread, the same committed
+     * outcome on the `done` event — a stream is a way of showing a turn,
+     * never a second kind of turn.
+     */
+    converseStream: childProcedure
+        .input(
+            z.object({
+                conversationId: z.string().min(1).nullish(),
+                text: situationSchema,
+            }),
+        )
+        .mutation(async function* ({ ctx, input }) {
+            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
+            yield* converseTurn(
                 {
-                    role: "text.bulk",
-                    schema: conversationSchema(),
-                    system: CONVERSATION_SYSTEM,
-                    prompt: conversationPrompt({
-                        child: {
-                            name: profile.name,
-                            ageBand: profile.ageBand,
-                            pronouns: profile.pronouns,
-                            cast: castFromProfile(engineProfile),
-                        },
-                        brief: input.brief ?? null,
-                        transcript: input.transcript,
-                    }),
+                    db: ctx.db,
+                    ai: ctx.ai,
+                    requestId: ctx.requestId,
                 },
-                { requestId: ctx.requestId },
+                {
+                    childId: ctx.child.id,
+                    conversationId: input.conversationId,
+                    text: input.text,
+                    profile: engineProfileFrom(profile),
+                    stream: true,
+                },
             );
-            const verdict = conversationVerdictSchema.parse(raw);
-            const brief = briefFromVerdict(verdict, input.transcript);
+        }),
 
-            const decision = decideConversation({
-                brief,
-                reply: verdict.reply,
-                enough: verdict.enough,
-                // An agent that wrote no summary of its own has not
-                // understood yet, whatever it says about having enough: the
-                // Brief's summary is then only the Guardian's words echoed
-                // back, which is not a thing to plan a book from.
-                understood: verdict.summary.trim().length > 0,
-                guardianTurnCount: said.length,
-            });
+    /**
+     * This Child's threads, newest first: the way back to a telling.
+     *
+     * A conversation is a thing a Guardian half-finished at nine o'clock and
+     * wants to pick up at ten, so it is listed by what they typed, not by a
+     * label we invented for it.
+     */
+    conversations: childProcedure.query(async ({ ctx }) => {
+        const rows = await listThreads(ctx.db, ctx.child.id);
+        return rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            status: row.status,
+            storyId: row.storyId,
+            summary: row.brief?.summary ?? null,
+            turns: row.transcript.length,
+            updatedAt: row.updatedAt,
+        }));
+    }),
 
-            await audit("succeeded", {
-                kind: decision.kind,
-                turn: said.length,
-                summary: brief.summary,
-                notes: brief.notes.length,
-            });
-
-            if (decision.kind === "ready") {
-                return {
-                    outcome: "ready" as const,
-                    reply: decision.reply,
-                    brief: decision.brief,
-                };
-            }
-
+    /** One thread, whole: what the page is rebuilt from on a reload. */
+    conversation: childProcedure
+        .input(z.object({ conversationId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            const row = await threadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
             return {
-                outcome: "asking" as const,
-                reply: decision.reply,
-                brief: decision.brief,
-                turnsLeft: decision.turnsLeft,
+                id: row.id,
+                title: row.title,
+                status: row.status,
+                transcript: row.transcript,
+                brief: row.brief,
+                arc: acceptStoredArc(row.arc),
+                templateId: row.scenarioId,
+                storyId: row.storyId,
+                updatedAt: row.updatedAt,
             };
+        }),
+
+    /**
+     * A thread that begins from a Template rather than from talking.
+     *
+     * The Template supplies the Brief and nothing else (ADR 0009), so the
+     * thread opens straight at `ready`: there is nothing to ask, and from
+     * here it is planned, corrected and made exactly as a spoken one is.
+     */
+    conversationFromTemplate: childProcedure
+        .input(
+            z.object({
+                scenarioId: z.string().min(1),
+                brief: storyBriefSchema,
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const template = await templateOf(ctx.db, input.scenarioId);
+            if (!template) {
+                throw new TRPCError({ code: "NOT_FOUND" });
+            }
+            const row = await openThread(ctx.db, ctx.child.id, {
+                title: template.title,
+                brief: input.brief,
+                scenarioId: template.id,
+                status: "ready",
+            });
+            return { conversationId: row.id };
+        }),
+
+    /** A telling a Guardian would rather not keep. */
+    deleteConversation: childProcedure
+        .input(z.object({ conversationId: z.string().min(1) }))
+        .mutation(async ({ ctx, input }) => {
+            await threadOrThrow(ctx.db, ctx.child.id, input.conversationId);
+            await ctx.db
+                .delete(storyConversation)
+                .where(eq(storyConversation.id, input.conversationId));
+            return { ok: true as const };
         }),
 
     /**
@@ -578,10 +619,13 @@ export const storyRouter = router({
             z.object({
                 kind: skeletonKindSchema,
                 brief: storyBriefSchema,
-                /** The Conversation that got here, when there was one. */
-                transcript: conversationTranscriptSchema.optional(),
-                /** The Template this began from, when it began from one. */
-                templateId: z.string().min(1).nullish(),
+                /**
+                 * The thread this plan belongs to. The transcript and the
+                 * Template are read from it rather than carried by the
+                 * browser, and the plan is written back to it so reopening
+                 * the Blueprint costs no model call.
+                 */
+                conversationId: z.string().min(1).nullish(),
                 /** A correction of a Blueprint the Guardian has already read. */
                 revision: z
                     .object({
@@ -595,7 +639,18 @@ export const storyRouter = router({
             await assertKindAllowed(ctx, input.kind);
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
             const engineProfile = engineProfileFrom(profile);
-            const template = await templateOf(ctx.db, input.templateId);
+            const thread = input.conversationId
+                ? await threadOrThrow(
+                      ctx.db,
+                      ctx.child.id,
+                      input.conversationId,
+                  )
+                : null;
+            const template = await templateOf(ctx.db, thread?.scenarioId);
+            const transcript =
+                thread && thread.transcript.length > 0
+                    ? thread.transcript
+                    : undefined;
 
             const audit = (
                 outcome: "succeeded" | "refused" | "failed",
@@ -656,7 +711,7 @@ export const storyRouter = router({
                             },
                             brief: input.brief,
                             beatCount: ARC_BEAT_COUNTS[input.kind],
-                            transcript: input.transcript,
+                            transcript,
                             revision: input.revision
                                 ? {
                                       instruction: input.revision.instruction,
@@ -685,7 +740,8 @@ export const storyRouter = router({
             const { arc, composed } = acceptArc({
                 kind: input.kind,
                 proposed: proposed as
-                    { title?: unknown; beats?: readonly unknown[] } | undefined,
+                    | { title?: unknown; beats?: readonly unknown[] }
+                    | undefined,
                 childName: profile.name,
             });
 
@@ -708,6 +764,17 @@ export const storyRouter = router({
                 arc: blueprint.arc,
             });
 
+            const arcShown = arcFromBlueprint(blueprint);
+            if (thread) {
+                // What was shown is what the thread remembers, so coming
+                // back to this URL shows the same plan rather than writing
+                // a second one.
+                await saveThread(ctx.db, thread.id, {
+                    arc: arcShown,
+                    brief: input.brief,
+                });
+            }
+
             return {
                 blueprint,
                 /**
@@ -715,7 +782,7 @@ export const storyRouter = router({
                  * this back to `blueprint` and `start`, so what it holds is
                  * always what was shown — never a line already refused.
                  */
-                arc: arcFromBlueprint(blueprint),
+                arc: arcShown,
             };
         }),
 
@@ -741,15 +808,33 @@ export const storyRouter = router({
                 kind: skeletonKindSchema,
                 brief: storyBriefSchema,
                 arc: composedArcSchema,
-                situation: situationSchema.optional(),
-                templateId: z.string().min(1).nullish(),
+                /** The thread this Story came out of, when there was one. */
+                conversationId: z.string().min(1).nullish(),
             }),
         )
         .mutation(async ({ ctx, input }) => {
             await assertKindAllowed(ctx, input.kind);
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
             const engineProfile = engineProfileFrom(profile);
-            const template = await templateOf(ctx.db, input.templateId);
+            const thread = input.conversationId
+                ? await threadOrThrow(
+                      ctx.db,
+                      ctx.child.id,
+                      input.conversationId,
+                  )
+                : null;
+            if (thread?.storyId) {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This conversation already made a story. Start a new one to tell it again.",
+                });
+            }
+            const template = await templateOf(ctx.db, thread?.scenarioId);
+            // The Situation is every Guardian line of the thread, which is
+            // the verbatim record E17.1 asks for — assembled here rather
+            // than trusted from the browser.
+            const situation = thread ? situationFrom(thread.transcript) : "";
 
             const blueprint = buildBlueprint({
                 kind: input.kind,
@@ -800,12 +885,22 @@ export const storyRouter = router({
                     profileVersionId: profile.id,
                     intakeAnswers: {},
                     brief: input.brief,
-                    situationText: input.situation ?? null,
+                    situationText: situation.length >= 3 ? situation : null,
                     blueprint,
                 })
                 .returning();
             if (!row) {
                 throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            if (thread) {
+                // The thread now has a book at the end of it: it is the
+                // answer to "which conversation made this", and it is
+                // closed to further turns.
+                await saveThread(ctx.db, thread.id, {
+                    storyId: row.id,
+                    status: "started",
+                    brief: input.brief,
+                });
             }
             return row;
         }),

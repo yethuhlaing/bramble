@@ -11,6 +11,14 @@ import Link from "next/link";
 export const SHELL =
     "relative mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-5 pt-8 pb-32 sm:px-8";
 
+/**
+ * The same frame for a screen whose own composer is pinned to the bottom of
+ * the viewport: no tail padding, because there is nothing to clear — the
+ * composer is the last thing and it holds its own space.
+ */
+export const SHELL_CHAT =
+    "relative mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 sm:px-8";
+
 /* A choice is paper laid on the page: the panel's soft lift, rising a touch
    under the hand instead of the old drawn drop-shadow. */
 export const TILE =
@@ -37,23 +45,68 @@ export const QUIET =
 export const NOTE_LINK =
     "hand cursor-pointer underline underline-offset-4 decoration-ink/25";
 
-/** The way back, bottom-left and thumb-reachable on a phone — a pencil
- *  note in the margin, not a button. */
-export function BackLink({ onBack }: { onBack?: () => void }) {
+/**
+ * The way back.
+ *
+ * It used to be a handwritten note at the foot of the page, under
+ * everything, which was wrong twice. A back control is navigation, not a
+ * remark — setting it in the handwriting face made the one element a
+ * Guardian looks for when they are lost the hardest one on the screen to
+ * find. And putting it last meant scrolling past the whole conversation to
+ * reach it.
+ *
+ * So it is a small plain pill at the **top left**, in the interface face,
+ * above the heading: the first thing in the reading order, the same place
+ * on every screen of the flow, and a thumb's reach from the top of a phone.
+ */
+const BACK =
+    "group inline-flex items-center gap-1.5 self-start rounded-full " +
+    "border border-ink/12 bg-card/70 px-3 py-1.5 " +
+    "text-sm font-medium tracking-tight text-muted-foreground " +
+    "outline-hidden transition duration-base ease-gentle " +
+    "hover:border-ink/25 hover:text-ink " +
+    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 " +
+    "focus-visible:ring-offset-background";
+
+function Arrow() {
+    return (
+        <svg
+            aria-hidden
+            viewBox="0 0 16 16"
+            fill="none"
+            className="size-3.5 transition-transform duration-base ease-gentle group-hover:-translate-x-0.5"
+        >
+            <path
+                d="M10 2.5 4.5 8 10 13.5"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            />
+        </svg>
+    );
+}
+
+export function BackLink({
+    onBack,
+    label,
+}: {
+    onBack?: () => void;
+    /** What is being gone back to, when it is not simply the Home. */
+    label?: string;
+}) {
     if (!onBack) {
         return (
-            <Link href="/home" className={NOTE_LINK}>
-                Back to the Home
+            <Link href="/home" className={BACK}>
+                <Arrow />
+                {label ?? "Home"}
             </Link>
         );
     }
     return (
-        <button
-            type="button"
-            onClick={onBack}
-            className={`${NOTE_LINK} self-start`}
-        >
-            Back
+        <button type="button" onClick={onBack} className={BACK}>
+            <Arrow />
+            {label ?? "Back"}
         </button>
     );
 }

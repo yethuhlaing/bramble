@@ -3,7 +3,6 @@ import type { Database } from "@bramble/db";
 import { characterSheet } from "@bramble/db/schema/character-sheet";
 import { page, scenario, story } from "@bramble/db/schema/story";
 import type { Storage, StorageKey } from "@bramble/storage";
-import { HOUSE_STYLE } from "@bramble/story";
 import { and, eq } from "drizzle-orm";
 
 import { recordGenerationEvent } from "../generation-events";
@@ -126,7 +125,6 @@ export async function illustratePage(
             },
             bucket: "private",
             referenceImageUrls: [referenceImageUrl],
-            lora: HOUSE_STYLE,
         },
         { requestId: ctx.requestId },
     );
@@ -196,7 +194,6 @@ export async function generateCover(
             },
             bucket: "private",
             referenceImageUrls: [referenceImageUrl],
-            lora: HOUSE_STYLE,
         },
         { requestId: ctx.requestId },
     );

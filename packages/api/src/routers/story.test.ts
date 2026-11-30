@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import { seedConversation } from "../testing/story-fixture";
 
 /**
  * S4: the generation engine end to end through the one seam, the tRPC caller.
@@ -132,7 +133,12 @@ describe("story router (S4 generation engine)", () => {
             kind: "short",
             brief: BRIEF,
             arc: ARC,
-            situation,
+            // The Situation is the thread's Guardian lines now, so a Story
+            // that records one is a Story that came out of a conversation.
+            conversationId: await seedConversation(h.db, childId, {
+                said: situation,
+                brief: BRIEF,
+            }),
         });
     }
 

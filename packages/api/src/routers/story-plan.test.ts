@@ -7,6 +7,7 @@ import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import {
     ALLOW,
+    seedConversation,
     STORY_BRIEF,
     STORY_PROFILE,
     STORY_SITUATION,
@@ -82,13 +83,13 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
         const child = await createChild();
         h.ai.stubText(COMPOSE_KEY, { title: "The Deep End", beats: SIX });
 
+        // The Guardian's own words come from the thread now, not from the
+        // caller: the Conversation is kept, so `plan` reads it rather than
+        // being handed a transcript it cannot check.
         const result = await plan(child.id, {
-            transcript: [
-                {
-                    role: "guardian",
-                    text: "She hides her swim bag behind the sofa.",
-                },
-            ],
+            conversationId: await seedConversation(h.db, child.id, {
+                said: "She hides her swim bag behind the sofa.",
+            }),
         });
 
         expect(result.blueprint.title).toBe("The Deep End");
@@ -270,7 +271,9 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
             kind: "short",
             brief: STORY_BRIEF,
             arc: planned.arc,
-            situation: STORY_SITUATION,
+            conversationId: await seedConversation(h.db, child.id, {
+                said: STORY_SITUATION,
+            }),
         });
 
         // What steers each page is exactly the plan the Guardian confirmed:

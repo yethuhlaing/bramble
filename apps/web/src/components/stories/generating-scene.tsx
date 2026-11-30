@@ -1,11 +1,6 @@
 "use client";
 
 import { Mascot } from "@bramble/ui/components/brand/mascot";
-import {
-    PencilMark,
-    SparkMark,
-    TickMark,
-} from "@bramble/ui/components/sketch/doodles";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -13,25 +8,30 @@ import { useEffect } from "react";
 import { useStoryProgress } from "./use-story-progress";
 
 /**
- * The wait (W5).
+ * The wait (W5), redrawn.
  *
- * A Story takes a minute or two to draw, and that minute is part of the
- * product: Pip is at the desk and the Guardian can watch the work arrive.
- * The progress is the job's own (`/api/progress/[storyId]`), never a fake
- * timer — an honest "illustration 3 of 6" is worth more than a smooth bar
- * that lies.
+ * A Story takes a minute or two to make, and that minute is part of the
+ * product. What it used to show was a grid of seven tiles, one per page,
+ * each blinking through three states — accurate, and a lot of small things
+ * moving at once in a dark room at bedtime. The information was right and
+ * the shape was wrong: a parent waiting on a book does not want a dashboard
+ * of it.
  *
- * What is drawn is the book itself, not a bar over it: one tile per Page,
- * each going blank → written → painted as the job reports it, and the Cover
- * last, the way a real book is made. A percentage is a number about the
- * work; this *is* the work, so a Guardian can see which Pages exist, see
- * that something is still moving, and see a stall for what it is.
+ * So the screen is **one book, being made**. An open spread fills as the
+ * work lands: ruled lines appear on the left page as pages are written, and
+ * the right page takes colour as they are painted. Above it, the three
+ * stages a book actually goes through — writing, painting, the cover — with
+ * the current one lit. Underneath, one honest sentence and the counts.
+ *
+ * Nothing here is a timer and nothing is estimated. Every number is the
+ * job's own (`/api/progress/[storyId]`), and the spread can only move when
+ * a real page lands, so a stall looks like a stall.
  *
  * When the stream turns terminal the page refreshes: the server component
  * re-reads `story.get` and hands over to the Preview or to the failure.
  */
 
-/** What the server already knows, so the grid is right on first paint. */
+/** What the server already knows, so the spread is right on first paint. */
 export type GeneratingInitialState = {
     written: number[];
     illustrated: number[];
@@ -60,63 +60,57 @@ export default function GeneratingScene({
 
     // The job's own account wins the moment it arrives; until then the
     // server's read of the Story stands in, so a reload mid-generation never
-    // shows an empty desk for the Pages that are already written.
-    const written = new Set(latest?.data?.written ?? initial.written);
-    const illustrated = new Set(
-        latest?.data?.illustrated ?? initial.illustrated,
-    );
+    // shows an empty desk for the pages that are already written.
+    const written = latest?.data?.written ?? initial.written;
+    const illustrated = latest?.data?.illustrated ?? initial.illustrated;
     const cover = latest?.data?.cover ?? initial.cover;
     const pageCount =
         latest?.data?.pageCount ??
-        Math.max(initial.written.length, written.size);
+        Math.max(initial.written.length, written.length);
+
+    if (failed) {
+        return <Stopped />;
+    }
 
     return (
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center gap-7 px-5 py-14 text-center">
-            <Mascot
-                aria-hidden
-                role={undefined}
-                aria-label={undefined}
-                className="size-32 motion-safe:animate-bounce motion-safe:[animation-duration:2.4s]"
+        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-10 px-5 py-14">
+            <header className="flex flex-col items-center gap-3 text-center">
+                <Mascot
+                    aria-hidden
+                    role={undefined}
+                    aria-label={undefined}
+                    className="size-20 motion-safe:animate-bounce motion-safe:[animation-duration:3.2s]"
+                />
+                <h1 className="text-balance text-3xl sm:text-4xl">
+                    {title ? `Making ${title}` : "Making the story"}
+                </h1>
+                <p
+                    className="max-w-sm text-muted-foreground"
+                    aria-live="polite"
+                >
+                    {moment(latest?.state, latest?.message)}
+                </p>
+            </header>
+
+            <Spread
+                pageCount={pageCount}
+                written={written.length}
+                painted={illustrated.length + (cover ? 1 : 0)}
+                cover={cover}
             />
 
-            <div className="max-w-md">
-                <p className="eyebrow text-coral">
-                    {failed ? "Stopped" : "In the making"}
-                </p>
-                <h1 className="mt-2 text-balance text-3xl sm:text-4xl">
-                    {failed
-                        ? "Pip put the pencil down"
-                        : title
-                          ? `Pip is drawing ${title}`
-                          : "Pip is drawing the story"}
-                </h1>
-                <p className="mt-2 text-muted-foreground" aria-live="polite">
-                    {failed
-                        ? "Nothing was shown to a child. You can try again whenever you like."
-                        : moment(latest?.state, latest?.message)}
-                </p>
-            </div>
-
-            {failed ? (
-                <Link href="/stories/new" className={PRIMARY}>
-                    Try again
-                </Link>
-            ) : (
-                <Spread
-                    pageCount={pageCount}
-                    written={written}
-                    illustrated={illustrated}
-                    cover={cover}
-                />
-            )}
+            <Stages
+                pageCount={pageCount}
+                written={written.length}
+                painted={illustrated.length}
+                cover={cover}
+            />
 
             <Link
-                href={failed ? "/home" : `/stories/${storyId}?child=${childId}`}
-                className="hand underline underline-offset-4 decoration-ink/25"
+                href={`/stories/${storyId}?child=${childId}`}
+                className="text-sm text-muted-foreground underline underline-offset-4 decoration-ink/20 hover:text-ink"
             >
-                {failed
-                    ? "Back to the Home"
-                    : "Leave this open — or come back later"}
+                Leave this open — or come back later
             </Link>
         </main>
     );
@@ -145,192 +139,196 @@ function moment(state?: string, message?: string): string {
     return message;
 }
 
-/* ------------------------------------------------------------- the spread */
+/* -------------------------------------------------------------- the spread */
 
-type TileState = "waiting" | "written" | "painted";
+/** How many ruled lines a page of this book is drawn with. */
+const RULES = 7;
 
 /**
- * The book as it is being made: the Cover, then every Page. Nothing here is
- * the real artwork — art is Child content behind signed URLs and the
- * progress stream is not the place for it — so a finished tile is a drawn
- * stand-in, and the Preview a moment later is the first sight of the real
- * thing.
+ * The book, open on the desk.
  *
- * Each state moves differently, so the desk can be read at a glance from
- * across a dark room: a page still queued breathes, the page being worked
- * on has a light passing over it and a pencil moving on it, and a finished
- * page pops into place and stays still. The thin rule underneath is the
- * same three states counted up — honest arithmetic over the job's own
- * events, never a timer.
+ * The left page is the writing and the right page is the painting, because
+ * that is the order the work happens in and a spread is the one picture of
+ * a book everybody already holds. Both sides move in proportion to real
+ * finished work — a line of ruling per page written, a band of colour per
+ * picture painted — so the spread is never further along than the book.
+ *
+ * Before the plan arrives there is no honest number to draw, so the spread
+ * is blank paper, breathing.
  */
 function Spread({
     pageCount,
     written,
-    illustrated,
+    painted,
     cover,
 }: {
     pageCount: number;
-    written: Set<number>;
-    illustrated: Set<number>;
+    written: number;
+    painted: number;
     cover: boolean;
 }) {
-    // Before the first event the plan's size is unknown. An invented count
-    // would be a lie of exactly the kind the bar used to tell, so the grid
-    // shows the shape of a book and waits a beat.
-    if (pageCount < 1) {
-        return <WaitingForPlan />;
-    }
-
-    const pages = Array.from({ length: pageCount }, (_, index) => index + 1);
-    const painted = illustrated.size + (cover ? 1 : 0);
-    const total = pageCount * 2 + 1; // every page written, every page painted, the cover
-    const done = written.size + painted;
+    const unknown = pageCount < 1;
+    const inked = unknown ? 0 : Math.round((written / pageCount) * RULES);
+    const colour = unknown ? 0 : painted / (pageCount + 1);
 
     return (
-        <div className="w-full">
-            <ul
-                className="grid grid-cols-2 gap-3 sm:grid-cols-4"
-                aria-label="The pages of this story, as they are made"
+        <div className="w-full max-w-lg">
+            <div
+                role="img"
+                aria-label={
+                    unknown
+                        ? "The pages are still being laid out"
+                        : `${written} of ${pageCount} pages written, ${painted} of ${pageCount + 1} pictures painted`
+                }
+                className="sketch-panel relative grid aspect-[8/5] grid-cols-2 overflow-hidden rounded-[1.75rem] bg-card"
             >
-                <Tile
-                    key="cover"
-                    label="Cover"
-                    index={0}
-                    state={cover ? "painted" : "waiting"}
+                {/* The writing side. */}
+                <div className="flex flex-col justify-center gap-[7%] px-[12%]">
+                    {Array.from({ length: RULES }, (_, index) => {
+                        const done = index < inked;
+                        const next = index === inked && !unknown;
+                        return (
+                            <span
+                                key={index}
+                                className={[
+                                    "h-[3px] rounded-full transition-all duration-slow ease-gentle",
+                                    done ? "bg-ink/45" : "bg-ink/10",
+                                    next ? "ink-shimmer bg-ink/25" : "",
+                                    // A written line stops short the way a
+                                    // sentence does, so the page reads as
+                                    // writing rather than as a bar chart.
+                                    index % 3 === 2 ? "w-[72%]" : "w-full",
+                                ].join(" ")}
+                            />
+                        );
+                    })}
+                </div>
+
+                {/* The painting side: a frame that takes colour from the
+                    bottom up, and the cover's own mark once it is painted. */}
+                <div className="flex items-center justify-center px-[10%]">
+                    <div className="relative aspect-square w-full overflow-hidden rounded-2xl border-2 border-dashed border-ink/12">
+                        <div
+                            className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-coral-soft via-sun-soft to-sage-soft transition-[height] duration-slow ease-gentle"
+                            style={{ height: `${Math.round(colour * 100)}%` }}
+                        />
+                        {cover ? (
+                            <span className="ink-pop absolute inset-0 flex items-center justify-center font-display text-xs text-ink/70">
+                                cover
+                            </span>
+                        ) : null}
+                        {!unknown && colour === 0 ? (
+                            <span className="ink-breathe absolute inset-0 flex items-center justify-center text-xs text-muted-foreground/70">
+                                still blank
+                            </span>
+                        ) : null}
+                    </div>
+                </div>
+
+                {/* The spine. */}
+                <span
+                    aria-hidden
+                    className="absolute inset-y-6 left-1/2 w-px -translate-x-1/2 bg-ink/10"
                 />
-                {pages.map((pageNumber) => (
-                    <Tile
-                        key={pageNumber}
-                        label={`Page ${pageNumber}`}
-                        index={pageNumber}
-                        state={
-                            illustrated.has(pageNumber)
-                                ? "painted"
-                                : written.has(pageNumber)
-                                  ? "written"
-                                  : "waiting"
-                        }
-                    />
-                ))}
-            </ul>
 
-            <Rule done={done} total={total} />
+                {unknown ? (
+                    <span className="ink-breathe absolute inset-0 flex items-end justify-center pb-5 text-sm text-muted-foreground">
+                        Laying out the pages…
+                    </span>
+                ) : null}
+            </div>
 
-            <p className="mt-2 text-sm font-semibold text-muted-foreground">
-                {written.size} of {pageCount} written · {painted} of{" "}
-                {pageCount + 1} painted
-            </p>
+            {!unknown ? (
+                <p className="mt-4 text-center text-sm text-muted-foreground">
+                    {written} of {pageCount} written · {painted} of{" "}
+                    {pageCount + 1} painted
+                </p>
+            ) : null}
         </div>
     );
 }
 
-/** The plan has not arrived, so the desk is empty paper, still breathing. */
-function WaitingForPlan() {
-    return (
-        <div className="w-full">
-            <ul aria-hidden className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[0, 1, 2, 3].map((slot) => (
-                    <li
-                        key={slot}
-                        className="ink-breathe aspect-[3/4] rounded-2xl border-2 border-dashed border-ink/15 bg-card/40"
-                        style={{ animationDelay: `${slot * 220}ms` }}
-                    />
-                ))}
-            </ul>
-            <p className="hand mt-3">Laying out the pages…</p>
-        </div>
-    );
-}
+/* -------------------------------------------------------------- the stages */
 
 /**
- * One hairline of progress under the grid. It counts finished work only —
- * a page written is one step, that page painted is another — so it can
- * never run ahead of the book.
+ * The three things that happen to a book, in order, with the current one
+ * lit. It is a position, not a percentage: "we are painting now" is the
+ * thing a Guardian wants at a glance, and it cannot run ahead of the work
+ * because each stage turns on only once the one before it is finished.
  */
-function Rule({ done, total }: { done: number; total: number }) {
-    const percent = Math.round((done / total) * 100);
-    return (
-        <div
-            className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-ink/8"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={done}
-            aria-label="How much of the book is finished"
-        >
-            <div
-                className="h-full rounded-full bg-coral transition-[width] duration-slow ease-gentle"
-                style={{ width: `${Math.max(percent, 2)}%` }}
-            />
-        </div>
-    );
-}
-
-const STATE_LABEL: Record<TileState, string> = {
-    waiting: "not started",
-    written: "written, waiting to be painted",
-    painted: "painted",
-};
-
-function Tile({
-    label,
-    index,
-    state,
+function Stages({
+    pageCount,
+    written,
+    painted,
+    cover,
 }: {
-    label: string;
-    index: number;
-    state: TileState;
+    pageCount: number;
+    written: number;
+    painted: number;
+    cover: boolean;
 }) {
+    const knows = pageCount > 0;
+    const writingDone = knows && written >= pageCount;
+    const paintingDone = knows && painted >= pageCount;
+
+    const stages = [
+        { label: "Writing", done: writingDone, now: !writingDone },
+        {
+            label: "Painting",
+            done: paintingDone,
+            now: writingDone && !paintingDone,
+        },
+        { label: "Cover", done: cover, now: paintingDone && !cover },
+    ];
+
     return (
-        <li
-            className={[
-                "relative flex aspect-[3/4] flex-col items-center justify-center gap-1.5",
-                "rounded-2xl transition duration-slow ease-gentle",
-                // A page that exists is paper on the desk; one still to come
-                // is only pencilled in, a soft dashed promise.
-                state === "waiting"
-                    ? "border-2 border-dashed border-ink/15 bg-card/40"
-                    : "sketch-panel",
-                // The page being written has the light moving over it.
-                state === "written" ? "ink-shimmer bg-sun-soft/50" : "",
-                state === "painted" ? "bg-coral-soft" : "",
-            ].join(" ")}
-            style={
-                {
-                    // The queued pages breathe out of step with each other,
-                    // so the grid looks alive rather than strobing.
-                    "--shimmer-delay": `${index * 90}ms`,
-                } as React.CSSProperties
-            }
-            aria-label={`${label}: ${STATE_LABEL[state]}`}
-        >
-            {state === "painted" ? (
-                <TickMark aria-hidden className="ink-pop size-7 text-primary" />
-            ) : state === "written" ? (
-                <PencilMark
-                    aria-hidden
-                    className="ink-scribble size-7 text-ink"
-                />
-            ) : (
-                <SparkMark
-                    aria-hidden
-                    className="ink-breathe size-6 text-ink/25"
-                    style={{ animationDelay: `${index * 220}ms` }}
-                />
-            )}
-            <span
-                className={[
-                    "font-display text-xs",
-                    state === "waiting"
-                        ? "text-muted-foreground/60"
-                        : "text-muted-foreground",
-                ].join(" ")}
-            >
-                {label}
-            </span>
-        </li>
+        <ol className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+            {stages.map((stage, index) => (
+                <li key={stage.label} className="flex items-center gap-3">
+                    {index > 0 ? (
+                        <span aria-hidden className="h-px w-6 bg-ink/15" />
+                    ) : null}
+                    <span
+                        aria-current={stage.now ? "step" : undefined}
+                        className={[
+                            "rounded-full px-3 py-1 text-xs font-semibold tracking-tight transition duration-base ease-gentle",
+                            stage.done
+                                ? "bg-sage-soft text-ink"
+                                : stage.now
+                                  ? "ink-breathe bg-coral-soft text-ink"
+                                  : "text-muted-foreground/70",
+                        ].join(" ")}
+                    >
+                        {stage.label}
+                        {stage.done ? " ✓" : ""}
+                    </span>
+                </li>
+            ))}
+        </ol>
     );
 }
 
-/* The one loud action on this screen: the orange crayon, solid. */
-const PRIMARY = "sketch-btn sketch-btn-solid px-7 py-3.5 text-base";
+/* ------------------------------------------------------------- the failure */
+
+/**
+ * The pencil went down. The reason belongs to the Story's own screen, which
+ * this page becomes the moment the stream closes — here there is only the
+ * one thing worth saying while the refresh lands.
+ */
+function Stopped() {
+    return (
+        <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-5 px-6 py-16 text-center">
+            <h1 className="text-3xl">Pip put the pencil down</h1>
+            <p className="text-muted-foreground">
+                Nothing was shown to a child. You can try again whenever you
+                like.
+            </p>
+            <Link
+                href="/stories/new"
+                className="sketch-btn sketch-btn-solid px-7 py-3.5 text-base"
+            >
+                Try again
+            </Link>
+        </main>
+    );
+}

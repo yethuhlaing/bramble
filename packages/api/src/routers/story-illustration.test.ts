@@ -1,7 +1,6 @@
 import { generationEvent } from "@bramble/db/schema/generation";
 import { page, story } from "@bramble/db/schema/story";
 import type { StepRunner } from "@bramble/jobs";
-import { HOUSE_STYLE } from "@bramble/story";
 import { and, asc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -111,7 +110,7 @@ describe("story illustration and Cover (S8)", () => {
         expect(bulk).toHaveLength(STORY_ARC.beats.length + 1);
         for (const call of bulk) {
             expect(call.referenceImageUrls).toEqual([sheet.imageUrl]);
-            expect(call.lora).toEqual(HOUSE_STYLE);
+            expect(call).not.toHaveProperty("lora");
         }
 
         const audited = await h.db

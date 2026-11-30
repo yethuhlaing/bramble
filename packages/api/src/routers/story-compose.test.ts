@@ -8,6 +8,7 @@ import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import {
     ALLOW,
     pageTextOf,
+    seedConversation,
     startComposedStory,
     stubSafeStory,
     STORY_ARC,
@@ -177,10 +178,13 @@ describe("story router — the Blueprint, Templates and the Lexicon", () => {
 
     it("freezes the confirmed Blueprint and the Brief on the Story at start (17.1, 17.5)", async () => {
         const child = await createChild();
-        const started = await h.caller.story.start({
-            ...startComposedStory(child.id),
-            templateId: template.id,
+        const conversationId = await seedConversation(h.db, child.id, {
+            said: STORY_SITUATION,
+            scenarioId: template.id,
         });
+        const started = await h.caller.story.start(
+            startComposedStory(child.id, "short", conversationId),
+        );
 
         const [row] = await h.db
             .select()
@@ -197,12 +201,15 @@ describe("story router — the Blueprint, Templates and the Lexicon", () => {
 
     it("records no Situation when a Guardian filled in a Template and said nothing", async () => {
         const child = await createChild();
+        const conversationId = await seedConversation(h.db, child.id, {
+            scenarioId: template.id,
+        });
         const started = await h.caller.story.start({
             childId: child.id,
             kind: "short",
             brief: STORY_BRIEF,
             arc: STORY_ARC,
-            templateId: template.id,
+            conversationId,
         });
         const [row] = await h.db
             .select()

@@ -67,6 +67,7 @@ export function TemplateStep({
 
     return (
         <main className={SHELL}>
+            <BackLink onBack={onBack} label="Templates" />
             <header>
                 <p className="eyebrow text-coral">{scenario.title}</p>
                 <h1 className="mt-2 text-3xl">
@@ -134,8 +135,6 @@ export function TemplateStep({
                     </button>
                 </form>
             )}
-
-            <BackLink onBack={onBack} />
         </main>
     );
 }

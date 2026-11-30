@@ -120,6 +120,7 @@ export function BlueprintStep({
     if (!blueprint) {
         return (
             <main className={SHELL}>
+                <BackLink onBack={onBack} label="The conversation" />
                 <header className="flex items-start gap-4">
                     <PipAtWork className="size-14 shrink-0 motion-safe:animate-bounce motion-safe:[animation-duration:2.4s]" />
                     <div>
@@ -148,14 +149,13 @@ export function BlueprintStep({
                 ) : (
                     <PlanSketch />
                 )}
-
-                <BackLink onBack={onBack} />
             </main>
         );
     }
 
     return (
         <main className={SHELL}>
+            <BackLink onBack={onBack} label="The conversation" />
             <header>
                 <p className="eyebrow text-coral">Before we make it</p>
                 <h1 className="mt-1 text-3xl">
@@ -258,7 +258,6 @@ export function BlueprintStep({
                 >
                     {working ? "Off to the drawing desk…" : "Make the story"}
                 </button>
-                <BackLink onBack={onBack} />
             </div>
         </main>
     );

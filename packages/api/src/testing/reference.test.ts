@@ -172,7 +172,7 @@ describe("platform wiring", () => {
         });
         expect(overridden.resolve("text.quality")).toBe("gemini-next");
         // An unset override leaves the registry default alone.
-        expect(overridden.resolve("image.bulk")).toBe("fal-ai/flux-2/lora/edit");
+        expect(overridden.resolve("image.bulk")).toBe("fal-ai/flux-2/edit");
     });
 
     it("rejects an event payload that does not match its registered schema", async () => {

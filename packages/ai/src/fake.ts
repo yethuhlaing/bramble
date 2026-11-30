@@ -18,6 +18,7 @@ import type {
     GenerateTextResult,
     ModelCallRecord,
     ModelCallSink,
+    TextStreamEvent,
 } from "./types";
 
 export type FakeTextCall = {
@@ -31,7 +32,6 @@ export type FakeImageCall = {
     role: string;
     prompt: string;
     requestId: string;
-    lora?: { id: string; scale?: number };
     referenceImageUrls?: string[];
 };
 
@@ -226,6 +226,28 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                     }),
                 };
             },
+
+            /**
+             * The streamed call, faked as one chunk.
+             *
+             * It goes through `generate`, so every stub, failure and cost
+             * assertion a test already writes applies unchanged, and the
+             * only difference a caller can observe is the shape: one
+             * `partial` carrying the whole value, then the `final`. A fake
+             * that dribbled the object out token by token would be testing
+             * the fake.
+             */
+            async *stream<Schema extends z.ZodType>(
+                input: GenerateTextInput<Schema>,
+                context: CallContext,
+            ): AsyncGenerator<TextStreamEvent<z.infer<Schema>>> {
+                const { value, record: emitted } = await this.generate(
+                    input,
+                    context,
+                );
+                yield { type: "partial", value };
+                yield { type: "final", value, record: emitted };
+            },
         },
 
         image: {
@@ -237,7 +259,6 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                     role: input.role,
                     prompt: input.prompt,
                     requestId: context.requestId,
-                    lora: input.lora,
                     referenceImageUrls: input.referenceImageUrls,
                 });
 

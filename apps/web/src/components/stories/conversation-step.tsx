@@ -4,8 +4,10 @@ import { Mascot } from "@bramble/ui/components/brand/mascot";
 import { useEffect, useRef } from "react";
 
 import { SquiggleWord } from "@/components/chrome/page";
+import type { ChatTurn, ThreadSummary } from "@/types/stories";
 
-import { BackLink, NOTE_LINK, PRIMARY, SHELL } from "./furniture";
+import { BackLink, NOTE_LINK, PRIMARY, SHELL_CHAT } from "./furniture";
+import { ThreadList } from "./thread-list";
 
 /**
  * The Conversation (E17.1, revised): the front door of the story flow.
@@ -20,20 +22,25 @@ import { BackLink, NOTE_LINK, PRIMARY, SHELL } from "./furniture";
  * discover that they needn't. They are a second way in, and under ADR 0009
  * they are only that — a prefilled Brief, not a different kind of book.
  *
- * What the agent is listening for changed with them. It used to be matching
- * what a parent said against the Scenario catalogue and then asking that
- * Scenario's authored questions; now it asks whatever it most needs to know
- * about this child's week, and what it learns is shown back as plain notes.
- * Hence `knows` rather than the old `outstanding`: there is no fixed list of
- * questions left to be partway through.
- *
  * On the surface: both sides of this are *reading*, so both sides are set
  * in the same face. Who is speaking is carried by side, by colour and by
  * Pip's face beside our lines — not by switching to a handwriting font for
  * the half of the screen a parent most needs to read.
+ *
+ * **The shape is a chat, so it is laid out like one.** The composer is
+ * pinned to the bottom of the viewport and the transcript scrolls under it,
+ * which is what every messaging app on the parent's phone already does. It
+ * used to sit in the document flow below the conversation: on the fourth
+ * turn, at night, answering a question meant scrolling to find the box that
+ * answers it. The way back is a plain pill at the top instead of a
+ * handwritten note at the foot — see `furniture.tsx`.
+ *
+ * `streamed` is the agent's reply as it is being written. It is shown in
+ * the same bubble the finished line will occupy, so nothing jumps when the
+ * turn lands.
  */
 
-export type ChatTurn = { role: "guardian" | "agent"; text: string };
+export type { ChatTurn };
 
 export function ConversationStep({
     childName,
@@ -41,8 +48,10 @@ export function ConversationStep({
     transcript,
     draft,
     working,
+    streamed,
     knows,
     note,
+    threads = [],
     onBack,
     onDraftChange,
     onSay,
@@ -54,10 +63,14 @@ export function ConversationStep({
     transcript: ChatTurn[];
     draft: string;
     working: boolean;
+    /** The reply as it arrives, or null when nothing is being written. */
+    streamed?: string | null;
     /** What we have understood so far — a quiet reassurance, never a form. */
     knows: { label: string; value: string }[];
     /** A line above the box: why the Guardian is back here. */
     note?: string;
+    /** Other tellings to return to. Only offered before this one begins. */
+    threads?: ThreadSummary[];
     onBack?: () => void;
     onDraftChange: (value: string) => void;
     onSay: (text: string) => void;
@@ -68,11 +81,12 @@ export function ConversationStep({
     const opening = transcript.length === 0;
     const endRef = useRef<HTMLDivElement | null>(null);
 
-    // A new line should bring itself into view: on a phone the box is at the
-    // bottom and the answer arrives above it, off-screen otherwise.
+    // A new line should bring itself into view: the box is pinned to the
+    // bottom and the answer arrives above it, off-screen otherwise. The
+    // streamed text grows as it is written, so this follows that too.
     useEffect(() => {
         endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-    }, [transcript.length, working]);
+    }, [transcript.length, working, streamed]);
 
     const send = () => {
         if (!ready) return;
@@ -80,50 +94,63 @@ export function ConversationStep({
     };
 
     return (
-        <main className={SHELL}>
-            <header>
-                <p className="eyebrow text-coral">Tonight</p>
-                <h1 className="mt-2 text-3xl">
-                    What&rsquo;s going on with{" "}
-                    <SquiggleWord>{childName}</SquiggleWord>?
-                </h1>
-                <p className="mt-2 max-w-prose text-muted-foreground">
-                    {note ??
-                        "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made."}
-                </p>
-            </header>
+        <main className={SHELL_CHAT}>
+            <div className="flex flex-col gap-5 pt-6">
+                <BackLink onBack={onBack} />
+                <header>
+                    <p className="eyebrow text-coral">Tonight</p>
+                    <h1 className="mt-2 text-3xl">
+                        What&rsquo;s going on with{" "}
+                        <SquiggleWord>{childName}</SquiggleWord>?
+                    </h1>
+                    <p className="mt-2 max-w-prose text-muted-foreground">
+                        {note ??
+                            "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made."}
+                    </p>
+                </header>
+            </div>
 
-            {opening ? null : (
-                <section
-                    aria-live="polite"
-                    aria-label="The conversation so far"
-                    className="flex flex-col gap-5"
-                >
-                    {transcript.map((turn, index) => (
-                        <Bubble
-                            key={index}
-                            turn={turn}
-                            // Only the last line animates in; replaying the
-                            // whole transcript on every render would be a
-                            // fairground, not a conversation.
-                            fresh={index === transcript.length - 1}
-                        />
-                    ))}
-                    {working ? <Thinking /> : null}
-                    <div ref={endRef} />
-                </section>
-            )}
+            {/* The conversation itself, between the heading and the box.
+                `flex-1` is what gives the composer the bottom of the screen
+                on a short conversation and keeps it there on a long one. */}
+            <section
+                aria-live="polite"
+                aria-label="The conversation so far"
+                className="flex flex-1 flex-col gap-5 py-7"
+            >
+                {transcript.map((turn, index) => (
+                    <Bubble
+                        key={index}
+                        turn={turn}
+                        // Only the last line animates in; replaying the
+                        // whole transcript on every render would be a
+                        // fairground, not a conversation.
+                        fresh={index === transcript.length - 1}
+                    />
+                ))}
+                {working ? <Answering text={streamed ?? ""} /> : null}
+                <div ref={endRef} />
+            </section>
 
+            {opening && threads.length > 0 ? (
+                <div className="pb-5">
+                    <ThreadList threads={threads} />
+                </div>
+            ) : null}
+
+            {/* The composer, pinned. The negative inset lets its backdrop
+                run to the edges of the column while the field keeps the
+                page's gutter. */}
             <form
-                className="flex flex-col gap-3"
+                className="sticky bottom-0 z-10 -mx-5 flex flex-col gap-3 bg-gradient-to-t from-background via-background to-transparent px-5 pt-6 pb-5 sm:-mx-8 sm:px-8"
                 onSubmit={(event) => {
                     event.preventDefault();
                     send();
                 }}
             >
                 {/* The box and its one action are a single piece of paper:
-                    on a phone the Send button is never a scroll away from
-                    the words it sends. */}
+                    the Send button is never a scroll away from the words it
+                    sends. */}
                 <div className="sketch-panel flex flex-col gap-3 p-3 transition duration-base ease-gentle focus-within:ring-2 focus-within:ring-ring/60 sm:flex-row sm:items-end">
                     <textarea
                         value={draft}
@@ -185,31 +212,25 @@ export function ConversationStep({
                                 </span>
                             ))}
                         </>
+                    ) : opening ? (
+                        <span className="text-xs text-muted-foreground">
+                            Two or three lines is plenty. Or{" "}
+                            <button
+                                type="button"
+                                onClick={onTemplates}
+                                className={NOTE_LINK}
+                            >
+                                pick a ready-made story
+                            </button>{" "}
+                            and change it to fit.
+                        </span>
                     ) : (
                         <span className="text-xs text-muted-foreground">
-                            {opening
-                                ? "Two or three lines is plenty."
-                                : "Press Enter to send."}
+                            Press Enter to send.
                         </span>
                     )}
                 </div>
             </form>
-
-            {opening ? (
-                <p className="text-muted-foreground">
-                    Or{" "}
-                    <button
-                        type="button"
-                        onClick={onTemplates}
-                        className={NOTE_LINK}
-                    >
-                        pick a ready-made story
-                    </button>{" "}
-                    and change it to fit.
-                </p>
-            ) : null}
-
-            <BackLink onBack={onBack} />
         </main>
     );
 }
@@ -243,22 +264,39 @@ function Bubble({ turn, fresh }: { turn: ChatTurn; fresh: boolean }) {
     );
 }
 
-/** The pause while the agent reads what was just said. */
-function Thinking() {
+/**
+ * The agent, mid-sentence.
+ *
+ * Before any text has arrived this is the three dots it always was; from
+ * the first phrase on it is the reply itself, in the bubble that reply will
+ * keep. The caret says the sentence is not finished, so a half-written line
+ * is never mistaken for a short one.
+ */
+function Answering({ text }: { text: string }) {
     return (
-        <div className="ink-rise flex items-center gap-3 self-start">
+        <div className="ink-rise flex max-w-[92%] items-start gap-3 self-start">
             <Pip />
-            <p className="sketch-line flex items-center gap-1.5 rounded-[1.4rem] rounded-bl-md bg-card px-5 py-4">
-                <span className="sr-only">Thinking</span>
-                {[0, 1, 2].map((dot) => (
+            {text.length === 0 ? (
+                <p className="sketch-line flex items-center gap-1.5 rounded-[1.4rem] rounded-bl-md bg-card px-5 py-4">
+                    <span className="sr-only">Thinking</span>
+                    {[0, 1, 2].map((dot) => (
+                        <span
+                            key={dot}
+                            aria-hidden
+                            className="ink-dot size-2 rounded-full bg-ink/50"
+                            style={{ animationDelay: `${dot * 160}ms` }}
+                        />
+                    ))}
+                </p>
+            ) : (
+                <p className="sketch-line rounded-[1.4rem] rounded-bl-md bg-card px-5 py-3 text-base leading-relaxed text-ink">
+                    {text}
                     <span
-                        key={dot}
                         aria-hidden
-                        className="ink-dot size-2 rounded-full bg-ink/50"
-                        style={{ animationDelay: `${dot * 160}ms` }}
+                        className="ink-breathe ml-0.5 inline-block h-[1em] w-[2px] translate-y-[0.15em] bg-ink/60"
                     />
-                ))}
-            </p>
+                </p>
+            )}
         </div>
     );
 }

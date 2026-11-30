@@ -187,7 +187,13 @@ Guardian turns, after which the Brief goes to the Blueprint as it stands.
 While it is talking the agent is a listener, not an author: it never
 describes or begins the Story. Crisis Routing and moderation run on every
 Guardian turn, not only the first.
-_Avoid_: chat, assistant, interview
+
+A Conversation is **kept**, and is the unit a Guardian returns to. It is a
+row with its own address (`/stories/new/<id>`): the turns, the Brief and the
+plan live on it, the server appends to it, and a Guardian can close the
+laptop and reopen the same telling. A Guardian may have several, one per
+thing they wanted to tell. The reply streams as it is written.
+_Avoid_: chat, assistant, interview, session
 
 **Blueprint**:
 The plan shown before generation, and the one screen a Story is configured
@@ -197,7 +203,6 @@ correctable without spending a Credit. Frozen on the Story when it starts, as
 the record of what was confirmed — and, for a composed Story, as the only
 record of the Arc it was generated from.
 _Avoid_: plan, preview (Preview is reading the Story itself)
-
 
 **Crisis Routing**:
 Halting generation and surfacing real-world resources when an input signals
@@ -227,7 +232,9 @@ _Avoid_: reference image, model sheet, avatar
 
 **House Style**:
 The single visual style every illustration is drawn in. Owned, not chosen —
-there is no style picker.
+there is no style picker. It is carried by the illustration prompt and by
+the Character Sheet every Page is drawn from; there is no style adapter and
+nothing per-Story to configure.
 
 **Art QA**:
 Automatic rejection of a failed illustration — wrong character, malformed

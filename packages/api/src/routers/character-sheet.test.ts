@@ -1,5 +1,4 @@
 import { characterSheet } from "@bramble/db/schema/character-sheet";
-import { HOUSE_STYLE } from "@bramble/story";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -103,16 +102,18 @@ describe("characterSheet router", () => {
         expect(guardian.ai.imageCalls).toHaveLength(0);
     });
 
-    it("applies the single global House Style LoRA — there is no style picker", async () => {
+    it("carries the House Style in the prompt — there is no style picker and no LoRA", async () => {
         const guardian = await createAuthedHarness();
         const created = await guardian.caller.child.create(profile);
 
-        const sheet = await guardian.caller.characterSheet.generate({
+        await guardian.caller.characterSheet.generate({
             childId: created.id,
         });
 
-        expect(guardian.ai.imageCalls[0]?.lora).toEqual(HOUSE_STYLE);
-        expect(sheet.styleLoraId).toBe(HOUSE_STYLE.id);
+        const call = guardian.ai.imageCalls[0];
+        expect(call?.role).toBe("image.reference");
+        expect(call).not.toHaveProperty("lora");
+        expect(call?.prompt).toContain("children's picture book");
     });
 
     it("mints a new sheet after a Profile change without altering the old one (finalised Books keep theirs)", async () => {

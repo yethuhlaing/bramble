@@ -17,6 +17,12 @@ type StoryBlueprintOutput = inferProcedureOutput<
 type StoryPlanOutput = inferProcedureOutput<AppRouter["story"]["plan"]>;
 type StoryTemplateOutput = inferProcedureOutput<AppRouter["story"]["template"]>;
 type StoryPlanInput = inferProcedureInput<AppRouter["story"]["plan"]>;
+type ConversationOutput = inferProcedureOutput<
+    AppRouter["story"]["conversation"]
+>;
+type ConversationsOutput = inferProcedureOutput<
+    AppRouter["story"]["conversations"]
+>;
 
 /**
  * What the Conversation gathered (E17.1, revised): the only thing a Story is
@@ -44,3 +50,22 @@ export type TemplateOpening = StoryTemplateOutput;
 
 /** One Scenario as the Template gallery needs it (`scenario.list`'s row). */
 export type GalleryScenario = ScenarioListOutput[number];
+
+/**
+ * A Conversation as its own page rebuilds it: every turn, the Brief the
+ * agent is holding, and the plan if one was written. The server's memory of
+ * a telling, which is now the only one that counts.
+ */
+export type LoadedConversation = ConversationOutput;
+
+/** One line of a Guardian's kept conversation. */
+export type ChatTurn = ConversationOutput["transcript"][number];
+
+/**
+ * One thread in the "pick up where you left off" list, with the Child it
+ * belongs to attached — the list crosses Children, the procedure does not.
+ */
+export type ThreadSummary = ConversationsOutput[number] & {
+    childId: string;
+    childName: string;
+};

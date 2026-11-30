@@ -15,17 +15,21 @@ import { SquiggleWord } from "@/components/chrome/page";
 import type { HomeChild } from "@/types/home";
 import type {
     BriefNote,
+    ChatTurn,
     ComposedArc,
     GalleryScenario,
+    LoadedConversation,
     StoryBrief,
+    ThreadSummary,
 } from "@/types/stories";
-import { useTRPC } from "@/utils/trpc";
+import { useTRPC, useTRPCClient } from "@/utils/trpc";
 
 import { BlueprintStep } from "./blueprint-step";
 import { RoutedStep, ScenarioTile } from "./composer-step";
-import { ConversationStep, type ChatTurn } from "./conversation-step";
+import { ConversationStep } from "./conversation-step";
 import { TemplateStep } from "./template-step";
 import { BackLink, NOTE_LINK, PRIMARY, SHELL, TILE } from "./furniture";
+import { ThreadList } from "./thread-list";
 
 /**
  * Making a story (W5, E17.1 and 17.5; ADR 0009).
@@ -42,21 +46,20 @@ import { BackLink, NOTE_LINK, PRIMARY, SHELL, TILE } from "./furniture";
  *     prefills the Brief with what that situation usually involves, they
  *     change it, and from there it is composed exactly the same way.
  *
- * What is gone is the shelf as a destination. A conversation used to have to
- * land on a catalogue Scenario, and when it could not, it handed over to the
- * nearest two covers — so a family whose week did not match an entry got the
- * nearest entry anyway. There is no catalogue to land on now and no
- * fallback shelf, because there is nothing left to fall back from.
+ * **The telling is kept.** It used to live here, in this component's state,
+ * which meant every conversation had the same address and a reload was the
+ * end of it. A thread is a row now: the first thing a Guardian says opens
+ * one, the URL becomes that thread's, and the server holds the transcript
+ * and the Brief. This component no longer carries the memory — it shows it,
+ * and it is rebuilt from the server on the way back in.
  *
- * Either way nothing is a form and nothing is final: the Blueprint is
- * corrected — the Brief, who is in it, the family's words, the plan itself —
- * as often as a Guardian likes before a Credit is spent.
+ * The reply streams. `story.converseStream` is an async generator, so the
+ * agent's answer arrives a phrase at a time instead of after a spinner.
  *
- * The semantics belong to the routers. `story.converse` gates every turn and
- * keeps the Brief; `story.plan` writes and rewrites the plan; `story.blueprint`
- * re-renders it for free; `story.start` / `story.generate` make the Story.
- * This validates nothing itself. The Story's own URL takes over from there,
- * because generation outlives this page.
+ * The semantics belong to the routers. `story.converse*` gates every turn
+ * and keeps the thread; `story.plan` writes and rewrites the plan;
+ * `story.blueprint` re-renders it for free; `story.start` / `story.generate`
+ * make the Story. This validates nothing itself.
  *
  * ADR 0004: the kind is always the Short Story here; the full Book is a
  * purchase moment (W7).
@@ -65,8 +68,14 @@ import { BackLink, NOTE_LINK, PRIMARY, SHELL, TILE } from "./furniture";
 export type StoryFlowProps = {
     children: HomeChild[];
     scenarios: GalleryScenario[];
+    /** Threads to pick up. Only the opening screen offers them. */
+    threads?: ThreadSummary[];
     /** What the Home's Composer carried over, if anything. */
     initialSituation?: string;
+    /** The Child this page already knows about: a thread's, or a link's. */
+    initialChildId?: string | null;
+    /** A telling already under way, rebuilt by its own route. */
+    conversation?: LoadedConversation | null;
 };
 
 type Stage =
@@ -76,57 +85,86 @@ type Stage =
     | { kind: "filling"; scenario: GalleryScenario }
     | { kind: "blueprint" };
 
-/** The Situation a Story records: every Guardian line, within the limit. */
-const SITUATION_MAX = 600;
-function situationOf(transcript: ChatTurn[]): string {
-    return transcript
-        .filter((turn) => turn.role === "guardian")
-        .map((turn) => turn.text)
-        .join(" ")
-        .slice(0, SITUATION_MAX)
-        .trim();
-}
-
 export default function StoryFlow({
     children,
     scenarios,
+    threads = [],
     initialSituation = "",
+    initialChildId = null,
+    conversation = null,
 }: StoryFlowProps) {
     const router = useRouter();
     const trpc = useTRPC();
+    const client = useTRPCClient();
 
-    // One Child needs no choosing: the flow starts at the Conversation.
-    const [childId, setChildId] = useState<string | null>(
-        children.length === 1 ? (children[0]?.id ?? null) : null,
+    /**
+     * One Child needs no choosing, and a thread already names its own, so
+     * the flow starts at the Conversation in both cases.
+     */
+    const [childId, setChildId] = useState<string | null>(() => {
+        // A Child named in the URL is only a Child if it is one of theirs:
+        // the routers would refuse anything else, and a screen addressed to
+        // a stranger's Child should not render at all.
+        const named = children.some((item) => item.id === initialChildId)
+            ? initialChildId
+            : null;
+        return (
+            named ?? (children.length === 1 ? (children[0]?.id ?? null) : null)
+        );
+    });
+    const [stage, setStage] = useState<Stage>(() =>
+        conversation && (conversation.arc || conversation.status === "ready")
+            ? { kind: "blueprint" }
+            : { kind: "talk" },
     );
-    const [stage, setStage] = useState<Stage>({ kind: "talk" });
 
-    /** The conversation itself. The browser holds it; `converse` is stateless. */
-    const [transcript, setTranscript] = useState<ChatTurn[]>([]);
+    /**
+     * The thread this telling belongs to. Null until the first thing is
+     * said — the server opens one on that turn and hands back its id, and
+     * the URL becomes that thread's without remounting the page.
+     */
+    const [conversationId, setConversationId] = useState<string | null>(
+        conversation?.id ?? null,
+    );
+
+    /** The conversation as shown. The server's copy is the one that counts. */
+    const [transcript, setTranscript] = useState<ChatTurn[]>(
+        conversation?.transcript ?? [],
+    );
     const [draft, setDraft] = useState("");
+    /** The agent's reply as it is being written, before it is a turn. */
+    const [streamed, setStreamed] = useState<string | null>(null);
+    const [thinking, setThinking] = useState(false);
 
     /**
      * Everything that is known about this Story. The Brief is what the
      * Conversation gathered or a Template prefilled; the Arc is what the
-     * agent planned from it. Both travel to the server on every call, and
-     * both come back re-checked.
+     * agent planned from it. Both are the thread's, read back from it here.
      */
-    const [brief, setBrief] = useState<StoryBrief | null>(null);
-    const [arc, setArc] = useState<ComposedArc | null>(null);
+    const [brief, setBrief] = useState<StoryBrief | null>(
+        conversation?.brief ?? null,
+    );
+    const [arc, setArc] = useState<ComposedArc | null>(
+        (conversation?.arc as ComposedArc | null) ?? null,
+    );
     /** The Template this began from, if any. Provenance, nothing more. */
-    const [templateId, setTemplateId] = useState<string | null>(null);
+    const [templateId, setTemplateId] = useState<string | null>(
+        conversation?.templateId ?? null,
+    );
 
     const complain = (error: { message: string }) => toast.error(error.message);
 
-    const converse = useMutation(
-        trpc.story.converse.mutationOptions({ onError: complain }),
-    );
     /**
      * Writing the plan. Costs a model call and no Credit: correcting the
      * Brief re-renders for free, and only coming back here pays.
      */
     const plan = useMutation(
         trpc.story.plan.mutationOptions({ onError: complain }),
+    );
+    const fromTemplate = useMutation(
+        trpc.story.conversationFromTemplate.mutationOptions({
+            onError: complain,
+        }),
     );
     /**
      * The Character Sheet is the Hero's likeness, and every Page is drawn
@@ -167,50 +205,103 @@ export default function StoryFlow({
     /* ------------------------------------------------------------ moves */
 
     /**
-     * One Guardian turn. The line goes up straight away — it is theirs, and
-     * waiting for the server to echo it would feel like a form submitting —
-     * and comes back down only if the gate refuses it, because in that case
-     * it never became anything.
+     * The thread's address, taken without remounting.
+     *
+     * `router.replace` would re-run the route and throw away everything on
+     * screen mid-conversation. This only changes what the back button and
+     * the address bar point at — which is the whole ask: the telling is
+     * now somewhere a Guardian can return to.
+     */
+    function addressAs(id: string) {
+        try {
+            window.history.replaceState(null, "", `/stories/new/${id}`);
+        } catch {
+            // An address bar that will not be written to changes nothing
+            // about the thread, which is already saved.
+        }
+    }
+
+    /**
+     * One Guardian turn, streamed.
+     *
+     * The line goes up straight away — it is theirs, and waiting for the
+     * server to echo it would feel like a form submitting — and comes back
+     * down only if the gate refuses it, because in that case it never
+     * became anything.
      */
     async function say(text: string) {
-        if (!childId) return;
-        const next: ChatTurn[] = [...transcript, { role: "guardian", text }];
-        setTranscript(next);
+        if (!childId || thinking) return;
+        const before = transcript;
+        setTranscript([...before, { role: "guardian", text }]);
         setDraft("");
+        setThinking(true);
+        setStreamed("");
 
-        const result = await converse.mutateAsync({
-            childId,
-            transcript: next,
-            brief,
-        });
+        try {
+            const events = await client.story.converseStream.mutate({
+                childId,
+                conversationId,
+                text,
+            });
 
-        if (result.outcome === "routed") {
-            setStage({ kind: "routed", resources: result.resources });
-            return;
-        }
-        if (result.outcome === "rejected") {
-            setTranscript(transcript);
+            for await (const event of events) {
+                if (event.type === "opened") {
+                    setConversationId(event.conversationId);
+                    addressAs(event.conversationId);
+                    continue;
+                }
+                if (event.type === "delta") {
+                    setStreamed(event.reply);
+                    continue;
+                }
+
+                const result = event.result;
+                setConversationId(result.conversationId);
+
+                if (result.outcome === "routed") {
+                    setStage({
+                        kind: "routed",
+                        resources: result.resources,
+                    });
+                    return;
+                }
+                if (result.outcome === "rejected") {
+                    setTranscript(before);
+                    setDraft(text);
+                    toast.error(
+                        "We can't make a story from that. Try describing what your child is facing.",
+                    );
+                    return;
+                }
+
+                setTranscript([
+                    ...before,
+                    { role: "guardian", text },
+                    { role: "agent", text: result.reply },
+                ]);
+                setBrief(result.brief);
+
+                if (result.outcome === "ready") {
+                    setTemplateId(null);
+                    setArc(null);
+                    // A conversation that got here again is a new telling:
+                    // the plan is written from what was said, and more has
+                    // been said.
+                    planned.current = false;
+                    setStage({ kind: "blueprint" });
+                }
+            }
+        } catch (error) {
+            setTranscript(before);
             setDraft(text);
             toast.error(
-                "We can't make a story from that. Try describing what your child is facing.",
+                error instanceof Error
+                    ? error.message
+                    : "That did not get through. Try again.",
             );
-            return;
-        }
-
-        const withReply: ChatTurn[] = [
-            ...next,
-            { role: "agent", text: result.reply },
-        ];
-        setTranscript(withReply);
-        setBrief(result.brief);
-
-        if (result.outcome === "ready") {
-            setTemplateId(null);
-            setArc(null);
-            // A conversation that got here again is a new telling: the plan
-            // is written from what was said, and more has been said.
-            planned.current = false;
-            setStage({ kind: "blueprint" });
+        } finally {
+            setThinking(false);
+            setStreamed(null);
         }
     }
 
@@ -219,14 +310,28 @@ export default function StoryFlow({
      * becomes a note on the Brief under the same label, which is the only
      * thing a Template contributes: from here the Story is composed exactly
      * as a conversation's is (ADR 0009).
+     *
+     * It opens a thread too, so a telling that began from a Template has the
+     * same address and the same way back as one that began from talking.
      */
-    function openFilled(summary: string, notes: BriefNote[]) {
-        if (stage.kind !== "filling") return;
-        setBrief({ summary, notes });
-        setTemplateId(stage.scenario.id);
+    async function openFilled(summary: string, notes: BriefNote[]) {
+        if (stage.kind !== "filling" || !childId) return;
+        const filled: StoryBrief = { summary, notes };
+        const scenarioId = stage.scenario.id;
+
+        setBrief(filled);
+        setTemplateId(scenarioId);
         setArc(null);
         planned.current = false;
         setStage({ kind: "blueprint" });
+
+        const opened = await fromTemplate.mutateAsync({
+            childId,
+            scenarioId,
+            brief: filled,
+        });
+        setConversationId(opened.conversationId);
+        addressAs(opened.conversationId);
     }
 
     /**
@@ -240,8 +345,7 @@ export default function StoryFlow({
             childId,
             kind: "short",
             brief,
-            transcript: transcript.length > 0 ? transcript : undefined,
-            templateId,
+            conversationId,
             revision:
                 revisionInstruction && arc
                     ? { instruction: revisionInstruction, current: arc }
@@ -253,14 +357,12 @@ export default function StoryFlow({
     async function begin() {
         if (!childId || !brief || !arc) return;
         await ensureSheet.mutateAsync({ childId });
-        const situation = situationOf(transcript);
         const story = await start.mutateAsync({
             childId,
             kind: "short",
             brief,
             arc,
-            situation: situation.length >= 3 ? situation : undefined,
-            templateId,
+            conversationId,
         });
         await generate.mutateAsync({ childId, storyId: story.id });
         router.push(`/stories/${story.id}?child=${childId}`);
@@ -277,11 +379,12 @@ export default function StoryFlow({
 
     /**
      * The plan is written once, when the Blueprint first has a Brief to draw
-     * one from. A Guardian who then corrects the Brief gets the same plan
-     * re-rendered for free; only "tell us what to change" asks the agent
-     * again.
+     * one from — unless the thread already remembers one, in which case
+     * reopening it costs nothing. A Guardian who then corrects the Brief
+     * gets the same plan re-rendered for free; only "tell us what to change"
+     * asks the agent again.
      */
-    const planned = useRef(false);
+    const planned = useRef(arc !== null);
     useEffect(() => {
         if (stage.kind !== "blueprint") return;
         if (!brief || !childId) return;
@@ -296,7 +399,7 @@ export default function StoryFlow({
      * What the Home's Composer carried over is the opening line, sent once.
      * A Guardian who already typed it there should not have to type it again.
      */
-    const opened = useRef(false);
+    const opened = useRef(conversation !== null);
     useEffect(() => {
         if (opened.current) return;
         if (!childId) return;
@@ -314,7 +417,13 @@ export default function StoryFlow({
     }
 
     if (!childId) {
-        return <ChildStep options={children} onPick={setChildId} />;
+        return (
+            <ChildStep
+                options={children}
+                threads={threads}
+                onPick={setChildId}
+            />
+        );
     }
 
     const child = children.find((item) => item.id === childId) ?? children[0]!;
@@ -330,11 +439,15 @@ export default function StoryFlow({
                 ageBand={child.ageBand}
                 transcript={transcript}
                 draft={draft}
-                working={converse.isPending}
+                working={thinking}
+                streamed={streamed}
                 knows={brief?.notes ?? []}
                 note={stage.note}
+                threads={conversationId ? [] : threadsFor(threads, childId)}
                 onBack={
-                    children.length > 1 ? () => setChildId(null) : undefined
+                    children.length > 1 && transcript.length === 0
+                        ? () => setChildId(null)
+                        : undefined
                 }
                 onDraftChange={setDraft}
                 onSay={(text) => safely(say(text))}
@@ -362,7 +475,7 @@ export default function StoryFlow({
                 scenario={stage.scenario}
                 opening={templateQuery.data ?? null}
                 onBack={() => setStage({ kind: "templates" })}
-                onReady={openFilled}
+                onReady={(summary, notes) => safely(openFilled(summary, notes))}
             />
         );
     }
@@ -398,11 +511,17 @@ export default function StoryFlow({
     );
 }
 
+/** The threads belonging to one Child, newest first. */
+function threadsFor(threads: ThreadSummary[], childId: string) {
+    return threads.filter((thread) => thread.childId === childId);
+}
+
 /* ---------------------------------------------------------------- the steps */
 
 function NoChildYet() {
     return (
         <main className={SHELL}>
+            <BackLink />
             <header>
                 <p className="eyebrow text-coral">First things first</p>
                 <h1 className="mt-2 text-3xl">
@@ -415,20 +534,22 @@ function NoChildYet() {
             <Link href="/children/new" className={`${PRIMARY} self-start`}>
                 Make the first profile
             </Link>
-            <BackLink />
         </main>
     );
 }
 
 function ChildStep({
     options,
+    threads,
     onPick,
 }: {
     options: HomeChild[];
+    threads: ThreadSummary[];
     onPick: (id: string) => void;
 }) {
     return (
         <main className={SHELL}>
+            <BackLink />
             <h1 className="text-3xl">
                 Who is this <SquiggleWord>story</SquiggleWord> for?
             </h1>
@@ -454,7 +575,7 @@ function ChildStep({
                     </li>
                 ))}
             </ul>
-            <BackLink />
+            <ThreadList threads={threads} withChildName />
         </main>
     );
 }
@@ -492,6 +613,7 @@ function TemplatesStep({
 
     return (
         <main className={SHELL}>
+            <BackLink onBack={onBack} label="Back to talking" />
             <header>
                 <p className="eyebrow text-coral">Ready-made</p>
                 <h1 className="mt-2 text-3xl">
@@ -536,8 +658,8 @@ function TemplatesStep({
 function LoadingStory({ onBack }: { onBack: () => void }) {
     return (
         <main className={SHELL}>
-            <h1 className="text-3xl">Opening the story…</h1>
             <BackLink onBack={onBack} />
+            <h1 className="text-3xl">Opening the story…</h1>
         </main>
     );
 }

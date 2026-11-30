@@ -59,8 +59,13 @@ function extensionFor(contentType: string): string {
 }
 
 /**
- * Image generation calls fal directly. Reference-image and LoRA parameters are
- * provider-specific and an abstraction would leak them anyway.
+ * Image generation calls fal directly. The reference-image parameter is
+ * provider-specific and an abstraction would leak it anyway.
+ *
+ * There is no style LoRA. The House Style is carried by the prompt and by the
+ * Character Sheet every Page is drawn from: a LoRA that is not trained and
+ * published is a 422 from fal on every call, and an untrained style adapter
+ * bought nothing the reference image was not already giving.
  */
 export function createImageAi(deps: CreateImageAiDependencies): ImageAi {
     const fal: FalClient = createFalClient({
@@ -131,17 +136,6 @@ export function createImageAi(deps: CreateImageAiDependencies): ImageAi {
                                                   input.referenceImageUrls,
                                           }
                                         : {}),
-                                    ...(input.lora
-                                        ? {
-                                              loras: [
-                                                  {
-                                                      path: input.lora.id,
-                                                      scale:
-                                                          input.lora.scale ?? 1,
-                                                  },
-                                              ],
-                                          }
-                                        : {}),
                                     ...(input.seed !== undefined
                                         ? { seed: input.seed }
                                         : {}),
@@ -172,7 +166,8 @@ export function createImageAi(deps: CreateImageAiDependencies): ImageAi {
                             });
 
                         const data = response.data as
-                            { images?: FalImage[] } | undefined;
+                            | { images?: FalImage[] }
+                            | undefined;
                         const image = data?.images?.[0];
                         if (!image?.url) {
                             throw new AiError(

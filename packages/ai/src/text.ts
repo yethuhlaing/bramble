@@ -1,5 +1,5 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { Output, generateText } from "ai";
+import { Output, generateText, streamObject } from "ai";
 import type { z } from "zod";
 
 import type { AiConfig } from "./config";
@@ -20,6 +20,7 @@ import type {
     ModelCallRecord,
     ModelCallSink,
     TextAi,
+    TextStreamEvent,
 } from "./types";
 
 export type CreateTextAiDependencies = {
@@ -128,6 +129,78 @@ export function createTextAi(deps: CreateTextAiDependencies): TextAi {
                 }
 
                 return { value: parsed.data as z.infer<Schema>, record };
+            } catch (raw) {
+                const error = classify(raw);
+                emit({ outcome: "error", failureKind: error.kind });
+                throw error;
+            }
+        },
+
+        async *stream<Schema extends z.ZodType>(
+            input: GenerateTextInput<Schema>,
+            context: CallContext,
+        ): AsyncGenerator<TextStreamEvent<z.infer<Schema>>> {
+            const binding = deps.registry.text[input.role];
+            const startedAt = now();
+
+            const emit = (
+                partial: Pick<ModelCallRecord, "outcome"> &
+                    Partial<ModelCallRecord>,
+            ): ModelCallRecord => {
+                const record: ModelCallRecord = {
+                    requestId: context.requestId,
+                    role: input.role,
+                    resolvedModel: binding.model,
+                    latencyMs: now() - startedAt,
+                    inputTokens: null,
+                    outputTokens: null,
+                    imageCount: null,
+                    estimatedCostUsd: 0,
+                    // One attempt, always: see the interface note on retry.
+                    attempts: 1,
+                    ...partial,
+                };
+                deps.onCall(record);
+                return record;
+            };
+
+            try {
+                const result = streamObject({
+                    model: google(binding.model),
+                    schema: input.schema,
+                    prompt: input.prompt,
+                    system: input.system,
+                    temperature: input.temperature,
+                    maxOutputTokens: input.maxOutputTokens,
+                    abortSignal: withTimeout(deps.timeoutMs, context.signal),
+                    maxRetries: 0,
+                });
+
+                for await (const partial of result.partialObjectStream) {
+                    yield { type: "partial", value: partial };
+                }
+
+                const usage = await result.usage;
+                const inputTokens = usage?.inputTokens ?? 0;
+                const outputTokens = usage?.outputTokens ?? 0;
+
+                // `result.object` rejects when the finished output does not
+                // satisfy the schema, so this is the same gate `generate`
+                // applies — reached by awaiting rather than by parsing.
+                const value = (await result.object) as z.infer<Schema>;
+
+                const record = emit({
+                    outcome: "ok",
+                    inputTokens,
+                    outputTokens,
+                    estimatedCostUsd: estimateTextCost(
+                        input.role,
+                        { inputTokens, outputTokens },
+                        deps.rates,
+                    ),
+                });
+
+                yield { type: "final", value, record };
             } catch (raw) {
                 const error = classify(raw);
                 emit({ outcome: "error", failureKind: error.kind });

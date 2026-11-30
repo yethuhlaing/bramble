@@ -1,3 +1,9 @@
+import type { Database } from "@bramble/db";
+import {
+    storyConversation,
+    type ConversationStatus,
+    type ConversationTurn,
+} from "@bramble/db/schema/conversation";
 import type { ComposedArc, StoryBrief } from "@bramble/story";
 
 import type { Harness } from "./harness";
@@ -230,17 +236,56 @@ export function fullPageTextOf(beatId: string): string {
     return `Page ${index + 1}. Ayla goes on with the day.`;
 }
 
+/**
+ * A Conversation thread, already said.
+ *
+ * The Conversation is kept server-side now, so `plan` and `start` read the
+ * transcript and the Template from a thread rather than from their input. A
+ * test that needs a Story to act on does not want to hold five turns with
+ * an agent to get one, so it seeds the thread the turns would have left.
+ */
+export async function seedConversation(
+    db: Database,
+    childId: string,
+    values: {
+        said?: string;
+        transcript?: ConversationTurn[];
+        brief?: StoryBrief | null;
+        scenarioId?: string | null;
+        status?: ConversationStatus;
+    } = {},
+): Promise<string> {
+    const transcript =
+        values.transcript ??
+        (values.said === undefined
+            ? []
+            : [{ role: "guardian" as const, text: values.said }]);
+    const [row] = await db
+        .insert(storyConversation)
+        .values({
+            childId,
+            title: transcript[0]?.text ?? null,
+            transcript,
+            brief: values.brief ?? STORY_BRIEF,
+            scenarioId: values.scenarioId ?? null,
+            status: values.status ?? "ready",
+        })
+        .returning();
+    if (!row) throw new Error("could not seed a conversation");
+    return row.id;
+}
+
 /** The input `story.start` takes for this fixture's Story. */
 export function startComposedStory(
     childId: string,
     kind: "short" | "full" = "short",
-    situation?: string,
+    conversationId?: string,
 ) {
     return {
         childId,
         kind,
         brief: STORY_BRIEF,
         arc: kind === "full" ? STORY_FULL_ARC : STORY_ARC,
-        situation: situation ?? STORY_SITUATION,
+        ...(conversationId ? { conversationId } : {}),
     };
 }

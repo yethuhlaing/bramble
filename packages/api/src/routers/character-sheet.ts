@@ -1,7 +1,6 @@
 import { characterSheet } from "@bramble/db/schema/character-sheet";
 import { profileVersion } from "@bramble/db/schema/child";
 import type { Storage, StorageKey } from "@bramble/storage";
-import { HOUSE_STYLE } from "@bramble/story";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -56,7 +55,6 @@ function toSheetView(row: CharacterSheetRow, storage: Storage) {
         profileVersionId: row.profileVersionId,
         imageKey: row.imageKey,
         imageUrl: storage.publicUrl(row.imageKey as StorageKey),
-        styleLoraId: row.styleLoraId,
         createdAt: row.createdAt,
     };
 }
@@ -107,7 +105,6 @@ export const characterSheetRouter = router({
                     entityId: sheetId,
                     purpose: "reference",
                 },
-                lora: HOUSE_STYLE,
             },
             { requestId: ctx.requestId },
         );
@@ -119,7 +116,6 @@ export const characterSheetRouter = router({
                 childId: ctx.child.id,
                 profileVersionId: versionId,
                 imageKey: generated.key,
-                styleLoraId: HOUSE_STYLE.id,
             })
             .returning();
         const row = inserted[0];
