@@ -7,6 +7,7 @@ import {
 import { createFakeCache, type FakeCache } from "@bramble/cache";
 import type { Database } from "@bramble/db";
 import { createTestDb } from "@bramble/db/testing";
+import { createFakeEmail, type FakeEmail } from "@bramble/email";
 import {
     createFakeJobs,
     type FakeJobs,
@@ -57,6 +58,8 @@ export type Harness = {
     jobs: FakeJobs;
     /** Polar's answer about who has paid, under the test's control (S12). */
     payments: FakePayments;
+    /** Every message the code under test tried to send (W8). */
+    email: FakeEmail;
     /** Clears fake state between tests. The database is not touched. */
     reset(): void;
 };
@@ -74,6 +77,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     const ai = createFakeAi({ storage });
     const jobs = createFakeJobs({ cache, handlers: options.jobHandlers });
     const payments = createFakePayments();
+    const email = createFakeEmail();
 
     const context: Context = {
         session: options.session ?? null,
@@ -82,6 +86,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
         ai,
         storage,
         cache,
+        email,
         payments,
         requestId: options.requestId ?? TEST_REQUEST_ID,
     };
@@ -95,12 +100,14 @@ export function createHarness(options: HarnessOptions = {}): Harness {
         ai,
         jobs,
         payments,
+        email,
         reset() {
             cache.reset();
             storage.reset();
             ai.reset();
             jobs.reset();
             payments.reset();
+            email.clear();
         },
     };
 }

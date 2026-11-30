@@ -13,6 +13,7 @@
         "@bramble/auth": "workspace:*",
         "@bramble/cache": "workspace:*",
         "@bramble/db": "workspace:*",
+        "@bramble/email": "workspace:*",
         "@bramble/jobs": "workspace:*",
         "@bramble/storage": "workspace:*",
         "@bramble/story": "workspace:*",

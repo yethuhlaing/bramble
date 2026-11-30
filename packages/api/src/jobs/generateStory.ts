@@ -1,6 +1,7 @@
 import type { Ai } from "@bramble/ai";
 import type { Cache } from "@bramble/cache";
 import type { Database } from "@bramble/db";
+import type { Email } from "@bramble/email";
 import type { Storage } from "@bramble/storage";
 import { page, scenario, story } from "@bramble/db/schema/story";
 import {
@@ -31,6 +32,8 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { describeFailure, GuardianFacingError, logFailure } from "../failure";
+import { widenSensitivities } from "../household";
+import { notifyStoryReady } from "../notify";
 import {
     recordGenerationEvent,
     type GenerationOutcome,
@@ -78,6 +81,12 @@ export type GenerateStoryServices = {
     ai: Ai;
     cache: Cache;
     storage: Storage;
+    /**
+     * Outbound mail (W8), and where its links point. Optional so a caller
+     * that has no interest in notifying anyone — a test, a backfill — does
+     * not have to construct a sender to run the job.
+     */
+    notify?: { email: Email; baseUrl: string } | undefined;
 };
 
 /**
@@ -327,7 +336,15 @@ export async function runGenerateStory(
                           })),
                       } satisfies StoryContext)
                     : undefined,
-                sensitivities: row.profileVersion.sensitivities,
+                // ADR 0011: the household's standing avoid lists folded
+                // into this Child's own, the same way the router does it.
+                // A job has no session, so "whose household" is answered by
+                // the Child's Guardians.
+                sensitivities: await widenSensitivities(
+                    db,
+                    row.childId,
+                    row.profileVersion.sensitivities,
+                ),
                 displayName: childDisplayName(
                     row.profileVersion.name,
                     row.profileVersion.namePronunciation,
@@ -661,6 +678,38 @@ export async function runGenerateStory(
                 PROGRESS_TTL_SECONDS,
             );
         });
+
+        /**
+         * W8: tell the Guardian, for the one who closed the laptop. Its own
+         * step, after `finish`, and never inside it — the Story is already
+         * ready at this point, and a retried step that re-sent the email
+         * would be worse than one that never sent it. `notifyStoryReady`
+         * swallows its own failures for the same reason.
+         */
+        if (services.notify) {
+            const { email, baseUrl } = services.notify;
+            await step.run("notify", () =>
+                notifyStoryReady(
+                    {
+                        db,
+                        email,
+                        baseUrl,
+                        onProblem: (detail) =>
+                            logFailure(
+                                "story/notify",
+                                { requestId, storyId },
+                                {
+                                    reason: "The story is ready; the email about it was not sent.",
+                                    code: "internal",
+                                    retryable: false,
+                                    detail,
+                                },
+                            ),
+                    },
+                    storyId,
+                ),
+            );
+        }
 
         return { storyId, status: "ready_for_review" };
     } catch (error) {

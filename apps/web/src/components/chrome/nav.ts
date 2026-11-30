@@ -1,5 +1,7 @@
 import {
+    DoorMark,
     FaceMark,
+    GearMark,
     HouseMark,
     PencilMark,
     ShelfMark,
@@ -87,10 +89,48 @@ export function activeItem(pathname: string): NavItem | null {
     return best;
 }
 
+/**
+ * The two rooms that are about the Guardian rather than about the work.
+ *
+ * They sit at the foot of the sidebar rather than in NAV, because they are
+ * not sections of the product — nobody comes to Bramble to visit Settings.
+ * One list, read by the sidebar and by `pageTitle`, so a route added here
+ * cannot end up titled "Bramble" by accident.
+ */
+export const FOOT_NAV: readonly NavItem[] = [
+    {
+        href: "/settings" as Route,
+        label: "Settings",
+        note: "how this works for you",
+        Mark: GearMark,
+        tone: "text-sage",
+        match: ["/settings"],
+    },
+    {
+        href: "/account" as Route,
+        label: "Account",
+        note: "what you pay for",
+        Mark: DoorMark,
+        tone: "text-muted-foreground",
+        match: ["/account"],
+    },
+] as const;
+
 /** What the topbar calls the current page. */
 export function pageTitle(pathname: string): string {
-    if (pathname === "/account" || pathname.startsWith("/account/")) {
-        return "Account";
+    for (const item of FOOT_NAV) {
+        for (const prefix of item.match) {
+            if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+                return item.label;
+            }
+        }
     }
     return activeItem(pathname)?.label ?? "Bramble";
+}
+
+/** True when `pathname` belongs to `item` — the sidebar's selected test. */
+export function isActive(item: NavItem, pathname: string): boolean {
+    return item.match.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
 }

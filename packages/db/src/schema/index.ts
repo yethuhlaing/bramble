@@ -6,5 +6,6 @@ export * from "./child";
 export * from "./character-sheet";
 export * from "./conversation";
 export * from "./generation";
+export * from "./preferences";
 export * from "./waitlist";
 export {};

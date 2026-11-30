@@ -55,6 +55,7 @@ import {
     threadOrThrow,
 } from "../conversation";
 import { recordGenerationEvent } from "../generation-events";
+import { widenSensitivities } from "../household";
 import { illustratePage } from "../jobs/illustrateStory";
 import { postGenerationGate, preGenerationGate } from "../safety";
 import { childProcedure } from "../procedures/child";
@@ -147,10 +148,19 @@ function engineProfileFrom(profile: ProfileVersionRow): EngineProfile {
     } as EngineProfile;
 }
 
-/** The Child's current Profile Version, which a new Story pins. */
+/**
+ * The Child's current Profile Version, which a new Story pins.
+ *
+ * The row comes back with its Sensitivities already widened by the
+ * household's standing avoid lists (ADR 0011), because every caller here
+ * hands `profile.sensitivities` to a safety gate or to the Blueprint, and a
+ * caller that remembered to widen and a caller that forgot would be two
+ * different safety policies. The rest of the row is the stored Version,
+ * untouched.
+ */
 async function currentProfileOrThrow(
     db: Database,
-    childRow: { currentProfileVersionId: string | null },
+    childRow: { id: string; currentProfileVersionId: string | null },
 ): Promise<ProfileVersionRow> {
     if (!childRow.currentProfileVersionId) {
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
@@ -163,7 +173,14 @@ async function currentProfileOrThrow(
     if (!profile) {
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     }
-    return profile;
+    return {
+        ...profile,
+        sensitivities: await widenSensitivities(
+            db,
+            childRow.id,
+            profile.sensitivities,
+        ),
+    };
 }
 
 /**
@@ -1286,14 +1303,24 @@ export const storyRouter = router({
                 .set({ textRetryCount: existing.textRetryCount + 1 })
                 .where(eq(story.id, existing.id));
 
-            const [profile] = await ctx.db
+            const [pinned] = await ctx.db
                 .select()
                 .from(profileVersion)
                 .where(eq(profileVersion.id, existing.profileVersionId))
                 .limit(1);
-            if (!profile) {
+            if (!pinned) {
                 throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
             }
+            // A retry reads the *pinned* Version rather than the current one,
+            // so it has to widen for itself (ADR 0011).
+            const profile = {
+                ...pinned,
+                sensitivities: await widenSensitivities(
+                    ctx.db,
+                    existing.childId,
+                    pinned.sensitivities,
+                ),
+            };
 
             /**
              * The identical deterministic plan the job built (S4). For a

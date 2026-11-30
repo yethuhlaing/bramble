@@ -123,6 +123,9 @@ importers:
       '@bramble/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@bramble/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       '@bramble/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
@@ -180,6 +183,9 @@ importers:
       next:
         specifier: ^16.4.6
         version: 16.4.6(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(varlock@1.25.0)
+      next-themes:
+        specifier: ^0.4.6
+        version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       posthog-js:
         specifier: ^1.451.2
         version: 1.451.2(@types/react@19.3.0)(react@19.3.1)
@@ -272,6 +278,9 @@ importers:
       '@bramble/db':
         specifier: workspace:*
         version: link:../db
+      '@bramble/email':
+        specifier: workspace:*
+        version: link:../email
       '@bramble/jobs':
         specifier: workspace:*
         version: link:../jobs
@@ -377,6 +386,15 @@ importers:
       varlock:
         specifier: 'catalog:'
         version: 1.25.0
+
+  packages/email:
+    devDependencies:
+      '@bramble/config':
+        specifier: workspace:*
+        version: link:../config
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
 
   packages/jobs:
     dependencies:
@@ -4066,6 +4084,12 @@ packages:
   nanostores@1.5.5:
     resolution: {integrity: sha512-FixtE239Gl6Gz0ZGCK0WzvNwObNCIwVT+L7zQcf1QgcA6AzBxblzqe9OT88qiucNkhsjSOqiogSaF5jVbJiqSA==}
     engines: {node: ^20.0.0 || >=22.0.0}
+
+  next-themes@0.4.6:
+    resolution: {integrity: sha512-pZvgD5L0IEvX5/9GWyHMf3m8BKiVQwsCMHfoFosXtXBMnaS0ZnIJ9ST4b4NqLVKDEm8QBxoNNGNaBv2JNF6XNA==}
+    peerDependencies:
+      react: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
 
   next@16.4.6:
     resolution: {integrity: sha512-QZJiYhaZLJMo2KpkQGQIwvmd79WVsAWeYIU554a8d7zArS3si/IRy3lBNV/rtYhE70oLwdLYhPAXLPx8HwcwtA==}
@@ -8207,6 +8231,11 @@ snapshots:
   nanoid@3.3.20: {}
 
   nanostores@1.5.5: {}
+
+  next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(varlock@1.25.0):
     dependencies:

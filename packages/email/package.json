@@ -1,0 +1,15 @@
+{
+    "name": "@bramble/email",
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts",
+        "./*": "./src/*.ts"
+    },
+    "scripts": {
+        "check-types": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@bramble/config": "workspace:*",
+        "typescript": "catalog:"
+    }
+}

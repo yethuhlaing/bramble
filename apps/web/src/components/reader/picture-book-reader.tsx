@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { READER_TEXT_SIZES, useReaderTextSize } from "./text-size";
+
 /**
  * The picture-book reader (W5, reused by W6).
  *
@@ -134,9 +136,15 @@ export function PictureBookReader({
 
     const current = leaves[leaf] ?? leaves[0];
 
+    // The reader's own type scale, set once on the surface. Everything the
+    // story is written in is sized in `em` against it, so one number moves
+    // the words at every breakpoint without flattening the breakpoints.
+    const [textSize] = useReaderTextSize();
+
     return (
         <div
             ref={surface}
+            style={{ fontSize: `${READER_TEXT_SIZES[textSize]}rem` }}
             role="group"
             aria-roledescription="book"
             aria-labelledby={labelId}
@@ -261,7 +269,9 @@ function PageLeaf({
                 </div>
                 {/* pb-20 keeps the words clear of the dot row below. */}
                 <div className="relative flex flex-1 flex-col justify-center gap-5 bg-paper px-6 pt-8 pb-20 sm:px-10 lg:px-14">
-                    <p className="font-story text-xl leading-relaxed text-balance sm:text-2xl lg:text-3xl">
+                    {/* `em`, not `rem`: these multiply the surface's scale
+                        above, which is what the text-size setting moves. */}
+                    <p className="font-story text-[1.25em] leading-relaxed text-balance sm:text-[1.5em] lg:text-[1.875em]">
                         {page.text}
                     </p>
                     {action ? <div>{action}</div> : null}

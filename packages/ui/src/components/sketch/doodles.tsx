@@ -139,6 +139,37 @@ export const PanelMark = mark(
     </>,
 );
 
+/**
+ * Settings: a cog, drawn as a ring with six teeth flicked off it rather than
+ * a closed gear outline. A clean gear reads as an icon set; this reads as a
+ * cog someone sketched in a margin.
+ */
+export const GearMark = mark(
+    <>
+        <circle cx="12" cy="12" r="3.3" />
+        <path d="M12 2.8v2.6M12 18.6v2.6M4.9 5.1l1.9 1.8M17.2 17.1l1.9 1.8M2.8 12.1h2.6M18.6 11.9h2.6M4.9 18.9l1.9-1.8M17.2 6.9l1.9-1.8" />
+        <circle cx="12" cy="12" r="7.3" strokeDasharray="2.4 3.4" />
+    </>,
+);
+
+/** Notifications: a bell with the clapper left loose under it. */
+export const BellMark = mark(
+    <>
+        <path d="M6.1 17.3c1-1.3 1.5-2.8 1.5-4.5v-2a4.5 4.5 0 0 1 8.9 0v2c0 1.7.5 3.2 1.5 4.5-4 .5-7.9.5-11.9 0z" />
+        <path d="M10.3 20.1c.5.6 1 .9 1.7.9s1.2-.3 1.7-.9" />
+        <path d="M12 4.3V2.6" />
+    </>,
+);
+
+/** Reading level and age band: a slider pushed along its track. */
+export const SliderMark = mark(
+    <>
+        <path d="M3.6 8.1c5.5-.4 11-.4 16.8-.1M3.6 16c5.5-.4 11-.4 16.8-.1" />
+        <circle cx="9" cy="8" r="2.4" />
+        <circle cx="15.6" cy="15.9" r="2.4" />
+    </>,
+);
+
 /** Pointing on: one small chevron, for a breadcrumb or a row's tail. */
 export const ChevronMark = mark(
     <path d="M9.4 5.6c2.3 2.2 4.4 4.3 6.4 6.5-2 2.2-4.1 4.3-6.4 6.4" />,

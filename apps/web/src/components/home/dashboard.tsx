@@ -2,38 +2,34 @@ import { EmptyChildrenScene } from "@bramble/ui/components/brand/empty-states";
 import {
     ArrowMark,
     BookMark,
-    FaceMark,
     PlusMark,
-    ShelfMark,
     SparkMark,
-    StarMark,
 } from "@bramble/ui/components/sketch/doodles";
 import type { Route } from "next";
 import Link from "next/link";
 
-import { bookCountLabel, CharacterCard } from "@/components/character-card";
 import {
     PageHeading,
     PageShell,
     SectionHeading,
     SquiggleWord,
 } from "@/components/chrome/page";
-import type { HomeBook, HomeChild, HomeData, HomeStory } from "@/types/home";
+import type { HomeBook, HomeData, HomeStory } from "@/types/home";
 
 /**
  * Tonight — the first screen of the workbench.
  *
- * What was here before was a page that behaved like the landing page one
- * screen later: a hero line, a row of cards, a drawn shelf, and the loud
- * footer under it. It looked like an advert for a product the reader had
- * already bought.
+ * This page has one job: start a story, or pick up the one already going.
+ * It used to have seven blocks, two of which ("Your latest", "Your kids")
+ * were the Library and the Cast rendered a second time, and a cocoa band of
+ * tallies above them that was really the landing page's stats strip wearing
+ * this family's numbers. A home screen that restates two other screens is
+ * not an overview, it is a duplicate — and the duplicate is the copy that
+ * goes stale.
  *
- * This is an overview instead. Four figures across the top, so a parent can
- * see the state of the house in a glance; the books most likely to be read
- * again tonight; then the list of what has been written, newest first; then
- * who it was written for. Everything is still drawn — ink tiles, dashed
- * rules, pencil in the margins — but it is laid out as a dashboard, because
- * that is what it is.
+ * What is left is the desk: the Composer, what is unfinished, and the books
+ * this family keeps coming back to. The Library and the Cast are one click
+ * away in the sidebar and are the real register of both.
  */
 export default function Dashboard({ children, books, unfinished }: HomeData) {
     const hasChildren = children.length > 0;
@@ -56,8 +52,6 @@ export default function Dashboard({ children, books, unfinished }: HomeData) {
     }
 
     const byChild = new Map(children.map((c) => [c.id, c]));
-    const rereads = books.reduce((n, b) => n + (b.rereadCount ?? 0), 0);
-    const newest = books[0];
 
     // "Read again" is the shelf's own answer to what tonight should be: the
     // books this family already comes back to, most-read first. A new family
@@ -76,57 +70,18 @@ export default function Dashboard({ children, books, unfinished }: HomeData) {
                         What will you <SquiggleWord>make today</SquiggleWord>?
                     </>
                 }
-                note={`${countLabel(children.length)}, ${bookCountLabel(books.length).toLowerCase()}.`}
-                actions={
-                    <Link
-                        href="/stories/new"
-                        className="sketch-btn sketch-btn-solid h-12 gap-2 px-5 text-base"
-                    >
-                        <BookMark className="size-5" />
-                        New story
-                    </Link>
-                }
+                note={`${countLabel(children.length)}, ${bookTally(books.length)}.`}
             />
 
-            {/* The Composer (E17.1): the front door, in the Guardian's own
-                words. A plain form, because the Home is a server component
-                and the story flow is where the words are read. */}
+            {/* The Composer (E17.1) is the only call to action on this page.
+                There used to be a "New story" button in the heading as well,
+                pointing at the same route — two front doors to one room, and
+                the quieter one won. The textarea is the door now. */}
             <Composer
                 childName={
                     children.length === 1 ? children[0]?.name : undefined
                 }
             />
-
-            {/* The landing page's cocoa band, holding this family's real
-                figures instead of marketing placeholders. */}
-            <div className="bg-cocoa text-cocoa-foreground grid grid-cols-2 gap-x-6 gap-y-8 rounded-[2.5rem] px-8 py-8 lg:grid-cols-4 lg:px-10">
-                <Tile
-                    label="Kids"
-                    value={children.length}
-                    Mark={FaceMark}
-                    chip="bg-sky"
-                />
-                <Tile
-                    label="Stories you've made"
-                    value={books.length}
-                    Mark={BookMark}
-                    chip="bg-coral"
-                />
-                <Tile
-                    label="Times read again"
-                    value={rereads}
-                    note={rereads > 0 ? "the real review" : "none yet"}
-                    Mark={StarMark}
-                    chip="bg-sun"
-                />
-                <Tile
-                    label="Newest"
-                    value={newest ? sinceLabel(newest.createdAt) : "—"}
-                    note={newest?.title ?? "nothing made yet"}
-                    Mark={SparkMark}
-                    chip="bg-sage"
-                />
-            </div>
 
             {unfinished.length > 0 ? (
                 <Section
@@ -167,6 +122,7 @@ export default function Dashboard({ children, books, unfinished }: HomeData) {
                 <Section
                     title="Read again"
                     note="The ones they keep asking for."
+                    action={<LibraryLink />}
                 >
                     <ul className="grid gap-5 sm:grid-cols-3">
                         {favourites.map((book, index) => (
@@ -184,81 +140,15 @@ export default function Dashboard({ children, books, unfinished }: HomeData) {
                 </Section>
             ) : null}
 
-            <Section
-                title="Your latest"
-                note="Everything you've made, newest first."
-                action={
-                    books.length > 0 ? (
-                        <Link
-                            href="/library"
-                            className="text-foreground inline-flex items-center gap-2 text-sm font-semibold"
-                        >
-                            <span className="scratch-underline">
-                                Your library
-                            </span>
-                            <ArrowMark className="size-5" />
-                        </Link>
-                    ) : null
-                }
-            >
-                {books.length === 0 ? (
-                    <EmptyShelf />
-                ) : (
-                    <ul className="sketch-panel divide-rule divide-y divide-dashed p-2">
-                        {books.slice(0, 6).map((book) => (
-                            <li key={book.id}>
-                                <Link
-                                    href={
-                                        `/library/${book.childId}/${book.id}` as Route
-                                    }
-                                    className="sketch-row"
-                                >
-                                    <Spine title={book.title} />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate font-semibold">
-                                            {book.title ?? "Untitled"}
-                                        </span>
-                                        <span className="text-muted-foreground block text-sm leading-tight">
-                                            for{" "}
-                                            {byChild.get(book.childId)?.name ??
-                                                "someone"}{" "}
-                                            · {sinceLabel(book.createdAt)}
-                                        </span>
-                                    </span>
-                                    <RereadBadge
-                                        count={book.rereadCount ?? 0}
-                                    />
-                                    <ArrowMark className="text-muted-foreground size-5 shrink-0" />
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </Section>
-
-            <Section
-                title="Your kids"
-                note="Every story you make is built around one of them."
-            >
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {children.map((child) => (
-                        <li key={child.id}>
-                            <CharacterCard
-                                child={child}
-                                href={`/children/${child.id}` as Route}
-                                caption={bookCountLabel(
-                                    books.filter((b) => b.childId === child.id)
-                                        .length,
-                                )}
-                                ariaLabel={`Open ${child.name}'s profile`}
-                            />
-                        </li>
-                    ))}
-                    <li>
-                        <AddSomeone />
-                    </li>
-                </ul>
-            </Section>
+            {/* With no favourites yet there is nothing under the Composer but
+                the desk, so the shelf needs its own way in from here. Once a
+                book has been re-read, "Read again" carries the same link in
+                its heading and this disappears. */}
+            {favourites.length === 0 ? (
+                <div className="mt-10">
+                    {books.length === 0 ? <EmptyShelf /> : <LibraryLink />}
+                </div>
+            ) : null}
         </PageShell>
     );
 }
@@ -274,7 +164,7 @@ function Composer({ childName }: { childName?: string }) {
         <form
             action="/stories/new"
             method="get"
-            className="sketch-panel mb-8 flex flex-col gap-4 px-5 py-5 md:px-7"
+            className="sketch-panel flex flex-col gap-4 px-5 py-5 md:px-7"
         >
             <label htmlFor="home-situation" className="text-2xl md:text-3xl">
                 What&rsquo;s going on with{" "}
@@ -286,7 +176,7 @@ function Composer({ childName }: { childName?: string }) {
                 rows={2}
                 maxLength={600}
                 placeholder="She's frightened of the hand dryer in public toilets…"
-                className="sketch-line bg-card w-full rounded-2xl px-5 py-4 font-display text-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="sketch-line bg-card font-display focus-visible:ring-ring w-full rounded-2xl px-5 py-4 text-lg outline-hidden focus-visible:ring-2"
             />
             <div className="flex flex-wrap items-center gap-4">
                 <button
@@ -305,8 +195,26 @@ function Composer({ childName }: { childName?: string }) {
     );
 }
 
+function LibraryLink() {
+    return (
+        <Link
+            href="/library"
+            className="text-foreground inline-flex items-center gap-2 text-sm font-semibold"
+        >
+            <span className="scratch-underline">Your library</span>
+            <ArrowMark className="size-5" />
+        </Link>
+    );
+}
+
 function countLabel(n: number): string {
     return `${n} ${n === 1 ? "kid" : "kids"}`;
+}
+
+/** The book half of the Home's subtitle, lowercase mid-sentence. */
+function bookTally(n: number): string {
+    if (n === 0) return "nothing made yet";
+    return `${n} ${n === 1 ? "story" : "stories"} made`;
 }
 
 /**
@@ -324,48 +232,6 @@ export function sinceLabel(date: Date, now: Date = new Date()): string {
 }
 
 /* ------------------------------------------------------------- the furniture */
-
-/**
- * One figure in the cocoa band: a crayon chip holding its mark, the number in
- * the display face, the label and pencil note under it — the landing page's
- * stat, told with this family's numbers.
- */
-function Tile({
-    label,
-    value,
-    note,
-    Mark,
-    chip,
-}: {
-    label: string;
-    value: React.ReactNode;
-    note?: string;
-    Mark: typeof BookMark;
-    chip: string;
-}) {
-    return (
-        <div className="flex min-w-0 items-center gap-4">
-            <span
-                className={`${chip} text-cocoa flex size-12 shrink-0 items-center justify-center rounded-2xl`}
-            >
-                <Mark className="size-6" />
-            </span>
-            <div className="min-w-0">
-                <p className="font-display truncate text-2xl font-bold md:text-3xl">
-                    {value}
-                </p>
-                <p className="text-cocoa-foreground/70 mt-0.5 text-sm">
-                    {label}
-                </p>
-                {note ? (
-                    <p className="text-cocoa-foreground/60 truncate text-xs leading-tight">
-                        {note}
-                    </p>
-                ) : null}
-            </div>
-        </div>
-    );
-}
 
 /**
  * A section of the page, headed in the landing page's voice: the hand-written
@@ -465,40 +331,14 @@ function StatusBadge({ status }: { status: HomeStory["status"] }) {
     );
 }
 
-function RereadBadge({ count }: { count: number }) {
-    if (count === 0) return null;
-    return (
-        <span className="text-muted-foreground hidden shrink-0 items-center gap-1 text-sm sm:inline-flex">
-            <StarMark className="text-coral size-4" />
-            {count}×
-        </span>
-    );
-}
-
 function EmptyShelf() {
     return (
         <div className="border-rule flex flex-col items-start gap-4 rounded-lg border-2 border-dashed p-6">
             <p className="text-muted-foreground">
                 Nothing on the shelf yet. Your first one takes about four
-                minutes.
+                minutes — write a line above and we&rsquo;ll take it from there.
             </p>
-            <Link href="/stories/new" className="sketch-btn h-11 gap-2 px-5">
-                <ShelfMark className="size-5" />
-                Make your first story
-            </Link>
         </div>
-    );
-}
-
-function AddSomeone() {
-    return (
-        <Link
-            href="/children/new"
-            className="border-rule text-muted-foreground hover:text-foreground hover:border-ink focus-visible:ring-ring flex h-full min-h-[5.75rem] items-center justify-center gap-2 rounded-lg border-2 border-dashed outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--background)]"
-        >
-            <PlusMark className="size-5" />
-            <span className="font-semibold text-base">Add a kid</span>
-        </Link>
     );
 }
 

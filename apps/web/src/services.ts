@@ -3,6 +3,7 @@ import { runGenerateStory } from "@bramble/api/jobs/generateStory";
 import { createAuth, createPayments, hasGoogleOAuth } from "@bramble/auth";
 import { createCache } from "@bramble/cache";
 import { createDb } from "@bramble/db";
+import { createEmail } from "@bramble/email";
 import {
     createInngestClient,
     createJobFunctions,
@@ -43,6 +44,13 @@ export const payments = createPayments(ENV);
 export const cache = createCache(ENV, { onWarning: warnDegraded });
 
 export const storage = createStorage(ENV);
+
+/**
+ * Outbound mail (W8). With no `RESEND_API_KEY` this is a sender that records
+ * and drops, so local development needs no mail account and nothing has to
+ * branch on whether mail is configured.
+ */
+export const email = createEmail(ENV);
 
 export const ai = createAi(ENV, storage, {
     // Role bindings are overridable by environment, so a model changes without
@@ -88,7 +96,15 @@ const generateStory = inngest.createFunction(
     ({ event, step }) => {
         tagRequest(event.data.requestId);
         return runGenerateStory(
-            { db, ai, cache, storage },
+            {
+                db,
+                ai,
+                cache,
+                storage,
+                // W8: the "your story is ready" email, and where its link
+                // points. The job swallows its own mail failures.
+                notify: { email, baseUrl: ENV.BETTER_AUTH_URL },
+            },
             event.data,
             step,
             jobsConfig.INNGEST_CONCURRENCY_LIMIT,

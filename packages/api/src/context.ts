@@ -2,6 +2,7 @@ import type { Ai } from "@bramble/ai";
 import type { Payments, Session } from "@bramble/auth";
 import type { Cache } from "@bramble/cache";
 import type { Database } from "@bramble/db";
+import type { Email } from "@bramble/email";
 import type { Jobs } from "@bramble/jobs";
 import type { Storage } from "@bramble/storage";
 
@@ -24,6 +25,12 @@ export type Context = {
     ai: Ai;
     storage: Storage;
     cache: Cache;
+    /**
+     * Outbound mail (W8). Optional in effect rather than in type: with no
+     * provider configured every send is a recorded no-op, so a procedure
+     * never has to ask whether mail is on before offering to send some.
+     */
+    email: Email;
     /**
      * Reads payment state from Polar (S12). Polar is the only source of
      * truth for who has paid; nothing in our database duplicates it.

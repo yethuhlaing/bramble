@@ -4,7 +4,16 @@ import { redirect } from "next/navigation";
 import { cache as perRequest } from "react";
 
 import { requestIdFrom } from "@/context";
-import { ai, auth, cache, db, jobs, payments, storage } from "@/services";
+import {
+    ai,
+    auth,
+    cache,
+    db,
+    email,
+    jobs,
+    payments,
+    storage,
+} from "@/services";
 
 export type AppSession = NonNullable<
     Awaited<ReturnType<typeof auth.api.getSession>>
@@ -45,6 +54,7 @@ export async function createCaller(session: AppSession) {
         ai,
         storage,
         cache,
+        email,
         payments,
         requestId: requestIdFrom(await headers()),
     });

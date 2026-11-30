@@ -1,6 +1,11 @@
 "use client";
 
-import { ChevronMark, MenuMark } from "@bramble/ui/components/sketch/doodles";
+import {
+    ChevronMark,
+    GearMark,
+    MenuMark,
+} from "@bramble/ui/components/sketch/doodles";
+import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,9 +14,9 @@ import { activeItem, pageTitle } from "@/components/chrome/nav";
 /**
  * The thin line across the top of the workbench.
  *
- * It answers one question — where am I — and holds the one control that
- * belongs to the whole app rather than to any page: the way to the
- * account. On a small screen it also carries the menu button,
+ * It answers one question — where am I — and holds the two controls that
+ * belong to the whole app rather than to any page: the way to Settings and
+ * the way to the account. On a small screen it also carries the menu button,
  * because the sidebar is a drawer down there.
  *
  * The crumb is computed from the path, not passed down, so no page can
@@ -66,6 +71,17 @@ export function AppTopbar({
                 </div>
 
                 <div className="ml-auto flex items-center gap-2.5">
+                    {/* Settings is a destination now rather than a section of
+                        the account, so it needs a door that is not behind the
+                        menu button on a phone. */}
+                    <Link
+                        href={"/settings" as Route}
+                        aria-label="Settings"
+                        title="Settings"
+                        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-full outline-hidden transition-colors focus-visible:ring-2"
+                    >
+                        <GearMark className="size-5" />
+                    </Link>
                     <Link
                         href="/account"
                         aria-label={`Account — signed in as ${email}`}

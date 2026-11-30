@@ -1,9 +1,11 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
+import { accountRouter } from "./account";
 import { characterSheetRouter } from "./character-sheet";
 import { childRouter } from "./child";
 import { editionRouter } from "./edition";
 import { libraryRouter } from "./library";
 import { platformRouter } from "./platform";
+import { preferencesRouter } from "./preferences";
 import { scenarioRouter } from "./scenario";
 import { storyRouter } from "./story";
 import { waitlistRouter } from "./waitlist";
@@ -19,6 +21,8 @@ export const appRouter = router({
         };
     }),
     platform: platformRouter,
+    account: accountRouter,
+    preferences: preferencesRouter,
     scenario: scenarioRouter,
     child: childRouter,
     story: storyRouter,

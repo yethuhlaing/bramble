@@ -5,6 +5,14 @@
 @source "../**/*.{ts,tsx}";
 
 /*
+ * The dark variant follows a class, not the operating system. The theme
+ * is a choice a Guardian makes and we keep (Settings), and
+ * `prefers-color-scheme` cannot be overridden by a choice. `next-themes`
+ * puts `.dark` on <html>; `system` resolves to the same class.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
  * Bramble's design language: picture-book brights on warm paper.
  *
  * The reader of this website is a *parent*, and the product makes picture
@@ -94,6 +102,80 @@
     --sidebar-primary: var(--coral);
     --sidebar-primary-foreground: oklch(0.995 0.004 90);
     --sidebar-accent: oklch(0.93 0.02 85);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--rule);
+    --sidebar-ring: var(--coral);
+}
+
+/*
+ * The same room at night.
+ *
+ * The page darkens to warm cocoa and the ink inverts to cream — but the
+ * crayons do not move. `--coral`, `--sage`, `--sky` and `--sun` are the
+ * identical values they have by day, because they are a brand's colours and
+ * because every white-on-crayon pairing in the product (a book tile, a solid
+ * button) keeps exactly the contrast it was checked at. What flips is the
+ * four `-soft` washes: by day they are a pale tint on cream, by night a deep
+ * tint on cocoa, and both carry `--ink`, which has inverted with the page.
+ *
+ * The trait palette is deliberately NOT here. Skin, hair and eye colours are
+ * a record of a real child (ADR 0005) and would be a different child in
+ * another theme, so they are declared once and never overridden.
+ */
+.dark {
+    color-scheme: dark;
+
+    /* The page, by night: the cocoa band's stock, used for the whole room. */
+    --cream: oklch(0.225 0.022 52);
+    --paper: oklch(0.272 0.024 52);
+    --ink: oklch(0.955 0.012 85);
+    --ink-soft: oklch(0.762 0.018 75);
+    --rule: oklch(0.375 0.022 55);
+
+    /* The crayon box, unchanged — see above. */
+    --coral: oklch(0.67 0.185 42);
+    --coral-soft: oklch(0.345 0.072 45);
+    --sage: oklch(0.6 0.12 152);
+    --sage-soft: oklch(0.325 0.055 150);
+    --sky: oklch(0.6 0.125 248);
+    --sky-soft: oklch(0.325 0.05 243);
+    --sun: oklch(0.86 0.145 90);
+    --sun-soft: oklch(0.36 0.062 90);
+
+    /* The band has to stay a band, so at night it goes deeper than the page
+       rather than lighter. */
+    --cocoa: oklch(0.165 0.02 52);
+    --cocoa-foreground: oklch(0.97 0.012 85);
+
+    --background: var(--cream);
+    --foreground: var(--ink);
+    --card: var(--paper);
+    --card-foreground: var(--ink);
+    --popover: var(--paper);
+    --popover-foreground: var(--ink);
+    --primary: var(--coral);
+    --primary-foreground: oklch(0.995 0.004 90);
+    --secondary: oklch(0.315 0.02 55);
+    --secondary-foreground: var(--ink);
+    --muted: oklch(0.315 0.02 55);
+    --muted-foreground: var(--ink-soft);
+    --accent: oklch(0.335 0.022 55);
+    --accent-foreground: var(--ink);
+    /* Lifted, because the light-mode red disappears into cocoa. */
+    --destructive: oklch(0.63 0.19 27);
+    --border: var(--rule);
+    --input: var(--rule);
+    --ring: var(--coral);
+    --chart-1: var(--coral);
+    --chart-2: var(--sage);
+    --chart-3: var(--sky);
+    --chart-4: var(--sun);
+    --chart-5: oklch(0.7 0.09 310);
+    --sidebar: oklch(0.248 0.023 52);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--coral);
+    --sidebar-primary-foreground: oklch(0.995 0.004 90);
+    --sidebar-accent: oklch(0.335 0.022 55);
     --sidebar-accent-foreground: var(--ink);
     --sidebar-border: var(--rule);
     --sidebar-ring: var(--coral);

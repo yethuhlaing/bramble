@@ -45,7 +45,14 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en">
+        /*
+         * `suppressHydrationWarning` is required by next-themes: it writes
+         * the resolved theme onto <html> before React hydrates, so the
+         * server's markup and the client's first pass differ by that one
+         * attribute on purpose. Without it, every page logs a hydration
+         * mismatch; the suppression is scoped to this element only.
+         */
+        <html lang="en" suppressHydrationWarning>
             <body
                 className={`${fredoka.variable} ${dmSans.variable} ${andika.variable} antialiased`}
             >

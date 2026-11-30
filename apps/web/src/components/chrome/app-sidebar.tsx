@@ -2,14 +2,18 @@
 
 import {
     CrossMark,
-    DoorMark,
     PanelMark,
     PlusMark,
 } from "@bramble/ui/components/sketch/doodles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { NAV } from "@/components/chrome/nav";
+import {
+    FOOT_NAV,
+    isActive,
+    NAV,
+    type NavItem,
+} from "@/components/chrome/nav";
 import { Wordmark } from "@/components/chrome/wordmark";
 
 /**
@@ -97,48 +101,16 @@ export function AppSidebar({
             </div>
 
             <ul className={`mt-7 space-y-1.5 ${lean ? "" : "px-0.5"}`}>
-                {NAV.map((item) => {
-                    const active = item.match.some(
-                        (p) => pathname === p || pathname.startsWith(`${p}/`),
-                    );
-
-                    return (
-                        <li key={item.href}>
-                            <Link
-                                href={item.href}
-                                onClick={onNavigate}
-                                data-active={active}
-                                aria-current={active ? "page" : undefined}
-                                title={lean ? item.label : undefined}
-                                className={`sketch-nav group ${
-                                    lean ? "justify-center px-0 py-3" : ""
-                                }`}
-                            >
-                                <item.Mark
-                                    className={`ink-rough-soft size-5 shrink-0 ${
-                                        active
-                                            ? item.tone
-                                            : `${item.tone} opacity-60 transition-opacity group-hover:opacity-100`
-                                    }`}
-                                />
-                                {lean ? (
-                                    <span className="sr-only">
-                                        {item.label}
-                                    </span>
-                                ) : (
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block leading-tight">
-                                            {item.label}
-                                        </span>
-                                        <span className="text-muted-foreground block text-xs leading-tight">
-                                            {item.note}
-                                        </span>
-                                    </span>
-                                )}
-                            </Link>
-                        </li>
-                    );
-                })}
+                {NAV.map((item) => (
+                    <li key={item.href}>
+                        <NavLink
+                            item={item}
+                            pathname={pathname}
+                            lean={lean}
+                            onNavigate={onNavigate}
+                        />
+                    </li>
+                ))}
             </ul>
 
             <div className="border-rule mt-6 border-t border-dashed" />
@@ -161,41 +133,73 @@ export function AppSidebar({
                 </Link>
             </div>
 
-            {lean ? null : (
-                <div className="mt-auto pt-10">
-                    <Link
-                        href="/account"
-                        onClick={onNavigate}
-                        className="sketch-nav w-full"
-                        data-active={
-                            pathname === "/account" ||
-                            pathname.startsWith("/account/")
-                        }
-                    >
-                        <DoorMark className="text-muted-foreground size-5 shrink-0" />
-                        <span>Account</span>
-                    </Link>
-                </div>
-            )}
-
-            {lean ? (
-                <div className="mt-auto pt-10">
-                    <Link
-                        href="/account"
-                        onClick={onNavigate}
-                        title="Account"
-                        className="sketch-nav justify-center px-0 py-3"
-                        data-active={
-                            pathname === "/account" ||
-                            pathname.startsWith("/account/")
-                        }
-                    >
-                        <DoorMark className="text-muted-foreground size-5" />
-                        <span className="sr-only">Account</span>
-                    </Link>
-                </div>
-            ) : null}
+            {/* The rooms that are about the Guardian rather than the work.
+                They used to be one link written twice — once for the lean
+                rail and once for the open one — which is how the two drifted
+                apart. One list, one row component, both widths. */}
+            <ul className={`mt-auto space-y-1.5 pt-10 ${lean ? "" : "px-0.5"}`}>
+                {FOOT_NAV.map((item) => (
+                    <li key={item.href}>
+                        <NavLink
+                            item={item}
+                            pathname={pathname}
+                            lean={lean}
+                            onNavigate={onNavigate}
+                        />
+                    </li>
+                ))}
+            </ul>
         </nav>
+    );
+}
+
+/**
+ * One row of the rail, at either width.
+ *
+ * Collapsed it keeps the mark and drops the words — but the label still has
+ * to reach a screen reader, so it goes to `sr-only` rather than disappearing,
+ * and to `title` so a mouse can find out what it is.
+ */
+function NavLink({
+    item,
+    pathname,
+    lean,
+    onNavigate,
+}: {
+    item: NavItem;
+    pathname: string;
+    lean: boolean;
+    onNavigate?: () => void;
+}) {
+    const active = isActive(item, pathname);
+
+    return (
+        <Link
+            href={item.href}
+            onClick={onNavigate}
+            data-active={active}
+            aria-current={active ? "page" : undefined}
+            title={lean ? item.label : undefined}
+            className={`sketch-nav group ${lean ? "justify-center px-0 py-3" : ""}`}
+        >
+            <item.Mark
+                className={`ink-rough-soft size-5 shrink-0 ${
+                    active
+                        ? item.tone
+                        : `${item.tone} opacity-60 transition-opacity group-hover:opacity-100`
+                }`}
+            />
+            {lean ? (
+                <span className="sr-only">{item.label}</span>
+            ) : (
+                <span className="min-w-0 flex-1">
+                    <span className="block leading-tight">{item.label}</span>
+                    <span className="text-muted-foreground block text-xs leading-tight">
+                        {item.note}
+                    </span>
+                </span>
+            )}
+        </Link>
     );
 }
 
