@@ -2,7 +2,7 @@ import type { Database } from "@bramble/db";
 import { guardianship } from "@bramble/db/schema/child";
 import { userPreferences } from "@bramble/db/schema/preferences";
 import type { Sensitivities } from "@bramble/story";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 /**
  * The household's standing avoid lists, folded into a Child's own (ADR 0011).
@@ -30,31 +30,40 @@ export async function widenSensitivities(
     childId: string,
     own: Sensitivities,
 ): Promise<Sensitivities> {
-    const guardians = await db
-        .select({ guardianId: guardianship.guardianId })
-        .from(guardianship)
-        .where(eq(guardianship.childId, childId));
-
-    if (guardians.length === 0) return own;
-
+    /*
+     * One round trip, and an inner join rather than two reads.
+     *
+     * This sits on the path every Story generation and every safety gate
+     * takes, often several times in one run, so the cost of asking is paid
+     * far more often than the answer is non-empty: most Guardians have never
+     * opened Settings and so have no `user_preferences` row at all. The inner
+     * join makes that case return zero rows, which is both the cheapest
+     * possible answer and the correct one.
+     */
     const rows = await db
         .select({
             topics: userPreferences.alwaysAvoidTopics,
             words: userPreferences.alwaysAvoidWords,
         })
-        .from(userPreferences)
-        .where(
-            inArray(
-                userPreferences.userId,
-                guardians.map((g) => g.guardianId),
-            ),
-        );
+        .from(guardianship)
+        .innerJoin(
+            userPreferences,
+            eq(userPreferences.userId, guardianship.guardianId),
+        )
+        .where(eq(guardianship.childId, childId));
 
     if (rows.length === 0) return own;
 
+    const topics = rows.flatMap((row) => row.topics);
+    const words = rows.flatMap((row) => row.words);
+
+    // A row exists but both lists are empty — a Guardian who saved the page
+    // without typing anything. Nothing to widen, and no new array to make.
+    if (topics.length === 0 && words.length === 0) return own;
+
     return {
-        topicsToAvoid: union(own.topicsToAvoid, rows.flatMap((r) => r.topics)),
-        wordsToAvoid: union(own.wordsToAvoid, rows.flatMap((r) => r.words)),
+        topicsToAvoid: union(own.topicsToAvoid, topics),
+        wordsToAvoid: union(own.wordsToAvoid, words),
         knownTriggers: own.knownTriggers,
     };
 }
