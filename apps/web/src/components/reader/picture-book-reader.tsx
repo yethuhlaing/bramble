@@ -1,5 +1,6 @@
 "use client";
 
+import type { Format } from "@bramble/story";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { READER_TEXT_SIZES, useReaderTextSize } from "./text-size";
@@ -27,9 +28,22 @@ export type ReaderPage = {
     artUrl: string | null;
 };
 
+/** The page's shape, as CSS. The art was drawn at exactly this ratio. */
+const ASPECT: Record<Format, string> = {
+    portrait: "3 / 4",
+    landscape: "4 / 3",
+    square: "1 / 1",
+};
+
 export type PictureBookReaderProps = {
     title: string | null;
     coverUrl: string | null;
+    /**
+     * The Format the Book was drawn in (ADR 0012). The page is laid out at
+     * exactly that ratio, so the Text Well the illustrator left is where the
+     * words land. A Book from before Formats is portrait.
+     */
+    format?: Format;
     /** Printed on the cover sheet, under the title. */
     dedication?: string | null;
     pages: ReaderPage[];
@@ -61,6 +75,7 @@ type Leaf =
 export function PictureBookReader({
     title,
     coverUrl,
+    format = "portrait",
     dedication,
     pages,
     watermark = false,
@@ -175,6 +190,7 @@ export function PictureBookReader({
                         title={title}
                         coverUrl={coverUrl}
                         dedication={dedication}
+                        format={format}
                     />
                 ) : current?.kind === "closing" ? (
                     <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-5 py-10">
@@ -184,6 +200,7 @@ export function PictureBookReader({
                     <PageLeaf
                         page={current.page}
                         total={pages.length}
+                        format={format}
                         action={pageAction?.(current.page)}
                     />
                 ) : null}
@@ -211,87 +228,112 @@ export function PictureBookReader({
 
 /* ------------------------------------------------------------------- leaves */
 
+/**
+ * One leaf's frame: the page at its Format's ratio, as large as the reader
+ * allows, centred on a dark table. The art fills it edge to edge and the
+ * words sit over the Text Well — the quiet band the illustrator leaves at
+ * the bottom of every picture (at the top of the Cover) — on a soft paper
+ * scrim, so they read whatever the picture did there (ADR 0012).
+ */
+function Sheet({
+    format,
+    children,
+}: {
+    format: Format;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="flex min-h-0 flex-1 items-center justify-center bg-ink/92 sm:p-4">
+            <div
+                className="relative h-full max-h-full w-auto max-w-full overflow-hidden bg-secondary shadow-[0_24px_60px_-24px_rgba(0,0,0,0.6)] sm:rounded-2xl"
+                style={{ aspectRatio: ASPECT[format] }}
+            >
+                {children}
+            </div>
+        </div>
+    );
+}
+
+/** The Text Well's scrim: paper fading into the picture. */
+const WELL_SCRIM_BOTTOM =
+    "pointer-events-none absolute inset-x-0 bottom-0 h-[36%] bg-gradient-to-t from-paper via-paper/85 to-transparent";
+const WELL_SCRIM_TOP =
+    "pointer-events-none absolute inset-x-0 top-0 h-[36%] bg-gradient-to-b from-paper via-paper/85 to-transparent";
+
 function CoverLeaf({
     title,
     coverUrl,
     dedication,
+    format,
 }: {
     title: string | null;
     coverUrl: string | null;
     dedication?: string | null;
+    format: Format;
 }) {
     return (
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Sheet format={format}>
             <Art
                 url={coverUrl}
                 alt=""
                 className="absolute inset-0"
                 fallback="cover"
             />
-            <div className="relative mt-auto flex flex-col items-center gap-2 bg-gradient-to-t from-ink/55 to-transparent px-6 pt-24 pb-14 text-center">
-                <h1 className="text-balance text-4xl text-paper drop-shadow-[0_2px_0_rgba(0,0,0,0.35)] sm:text-5xl">
+            <div className={WELL_SCRIM_TOP} />
+            {/* The title over the Cover's Text Well, which is at the top. */}
+            <div className="absolute inset-x-0 top-0 flex h-[30%] flex-col items-center justify-center gap-2 px-6 text-center">
+                <h1 className="text-balance font-story text-[1.75em] leading-tight text-ink sm:text-[2.25em]">
                     {title ?? "An untitled story"}
                 </h1>
                 {dedication ? (
-                    <p className="max-w-md text-balance text-paper/90">
+                    <p className="max-w-md text-balance text-[0.9em] text-ink/75">
                         {dedication}
                     </p>
                 ) : null}
             </div>
-        </div>
+        </Sheet>
     );
 }
 
 function PageLeaf({
     page,
     total,
+    format,
     action,
 }: {
     page: ReaderPage;
     total: number;
+    format: Format;
     action?: React.ReactNode;
 }) {
     return (
-        <div className="relative flex min-h-0 flex-1 flex-col">
+        <Sheet format={format}>
+            <Art
+                url={page.artUrl}
+                alt=""
+                className="absolute inset-0"
+                fallback="page"
+            />
+            <div className={WELL_SCRIM_BOTTOM} />
             {/*
-                Full bleed: the art is the page, and the words sit on it. On a
-                wide screen the art takes the left half and the words the
-                right, the way a real spread falls open.
+                The words, over the Text Well. `em`, not `rem`: these multiply
+                the surface's scale, which is what the text-size setting
+                moves. pb keeps them clear of the dot row below.
             */}
-            <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
-                <div className="relative h-[42svh] shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">
-                    <Art
-                        url={page.artUrl}
-                        alt=""
-                        className="absolute inset-0"
-                        fallback="page"
-                    />
-                </div>
-                {/* pb-20 keeps the words clear of the dot row below. */}
-                <div className="relative flex min-h-0 flex-1 flex-col gap-5 bg-paper px-6 pt-8 pb-20 sm:px-10 lg:px-14">
-                    {/*
-                        The words centre in the column when they fit and scroll
-                        within it when they do not. `m-auto` rather than
-                        `justify-center`: centring by justification makes the
-                        top of an overflowing block unreachable in a scroller.
-                    */}
-                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                        <div className="m-auto flex w-full flex-col gap-5">
-                            {/* `em`, not `rem`: these multiply the surface's
-                                scale above, which is what the text-size
-                                setting moves. */}
-                            <p className="font-story text-[1.25em] leading-relaxed text-balance sm:text-[1.5em] lg:text-[1.875em]">
-                                {page.text}
-                            </p>
-                            {action ? <div>{action}</div> : null}
-                        </div>
+            <div className="absolute inset-x-0 bottom-0 flex h-[30%] flex-col px-6 pt-2 pb-10 sm:px-10">
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                    <div className="m-auto flex w-full flex-col gap-3">
+                        <p className="font-story text-[1.05em] leading-snug text-balance text-ink sm:text-[1.3em] lg:text-[1.5em]">
+                            {page.text}
+                        </p>
+                        {action ? <div>{action}</div> : null}
                     </div>
-                    <span className="text-sm text-muted-foreground">
-                        {page.pageNumber} of {total}
-                    </span>
                 </div>
             </div>
-        </div>
+            <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-xs text-ink/55">
+                {page.pageNumber} of {total}
+            </span>
+        </Sheet>
     );
 }
 

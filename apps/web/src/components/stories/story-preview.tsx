@@ -1,5 +1,6 @@
 "use client";
 
+import type { Format } from "@bramble/story";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,6 +11,8 @@ import {
     type ReaderPage,
 } from "@/components/reader/picture-book-reader";
 import { useTRPC } from "@/utils/trpc";
+
+import EditChat from "./edit-chat";
 
 /**
  * Preview: the Guardian reads the whole Story as a picture book before any
@@ -31,7 +34,11 @@ export type StoryPreviewProps = {
     title: string | null;
     dedication: string | null;
     coverUrl: string | null;
+    /** The Format the Story was drawn in (ADR 0012). */
+    format?: Format;
     pages: ReaderPage[];
+    /** Who the story is about, for the editing conversation's labels. */
+    childName?: string;
 };
 
 export default function StoryPreview({
@@ -40,7 +47,9 @@ export default function StoryPreview({
     title,
     dedication,
     coverUrl,
+    format = "portrait",
     pages,
+    childName = "your child",
 }: StoryPreviewProps) {
     const router = useRouter();
     const trpc = useTRPC();
@@ -81,51 +90,59 @@ export default function StoryPreview({
     );
 
     return (
-        <PictureBookReader
-            title={title}
-            coverUrl={coverUrl}
-            dedication={dedication}
-            pages={pages}
-            pageAction={(page) => (
-                <PageTools
-                    page={page}
-                    busy={
-                        saveText.isPending ||
-                        rewrite.isPending ||
-                        redraw.isPending
-                    }
-                    onSave={(text) =>
-                        saveText.mutate({
-                            childId,
-                            storyId,
-                            pageNumber: page.pageNumber,
-                            text,
-                        })
-                    }
-                    onRewrite={() =>
-                        rewrite.mutate({
-                            childId,
-                            storyId,
-                            pageNumber: page.pageNumber,
-                        })
-                    }
-                    onRedraw={() =>
-                        redraw.mutate({
-                            childId,
-                            storyId,
-                            pageNumber: page.pageNumber,
-                        })
-                    }
-                />
-            )}
-            closing={
-                <FinaliseMoment
-                    title={title}
-                    busy={finalise.isPending}
-                    onFinalise={() => finalise.mutate({ childId, storyId })}
-                />
-            }
-        />
+        <>
+            <EditChat
+                childId={childId}
+                storyId={storyId}
+                childName={childName}
+            />
+            <PictureBookReader
+                title={title}
+                coverUrl={coverUrl}
+                format={format}
+                dedication={dedication}
+                pages={pages}
+                pageAction={(page) => (
+                    <PageTools
+                        page={page}
+                        busy={
+                            saveText.isPending ||
+                            rewrite.isPending ||
+                            redraw.isPending
+                        }
+                        onSave={(text) =>
+                            saveText.mutate({
+                                childId,
+                                storyId,
+                                pageNumber: page.pageNumber,
+                                text,
+                            })
+                        }
+                        onRewrite={() =>
+                            rewrite.mutate({
+                                childId,
+                                storyId,
+                                pageNumber: page.pageNumber,
+                            })
+                        }
+                        onRedraw={() =>
+                            redraw.mutate({
+                                childId,
+                                storyId,
+                                pageNumber: page.pageNumber,
+                            })
+                        }
+                    />
+                )}
+                closing={
+                    <FinaliseMoment
+                        title={title}
+                        busy={finalise.isPending}
+                        onFinalise={() => finalise.mutate({ childId, storyId })}
+                    />
+                }
+            />
+        </>
     );
 }
 

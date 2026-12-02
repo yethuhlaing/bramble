@@ -17,6 +17,7 @@
         "@bramble/jobs": "workspace:*",
         "@bramble/storage": "workspace:*",
         "@bramble/story": "workspace:*",
+        "@pdf-lib/fontkit": "1.1.1",
         "@trpc/client": "catalog:",
         "@trpc/server": "catalog:",
         "drizzle-orm": "catalog:",

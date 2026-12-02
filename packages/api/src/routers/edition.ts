@@ -1,25 +1,33 @@
 import type { Database } from "@bramble/db";
-import { book, type BookContent } from "@bramble/db/schema/book";
+import { book } from "@bramble/db/schema/book";
 import { edition, EDITION_MEDIA } from "@bramble/db/schema/edition";
 import type { Storage, StorageKey } from "@bramble/storage";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import type { WebEditionPayload } from "../editions/render";
 import {
-    renderPdfEdition,
-    renderWebEdition,
-    type WebEditionPayload,
-} from "../editions/render";
+    ensureEdition,
+    latestEdition,
+    renderAndStoreEdition,
+} from "../editions/store";
 import { router } from "../index";
 import { childProcedure } from "../procedures/child";
 import { resolveTier } from "../tier";
 
 /**
- * Editions (S11, ADR 0002): rendering a Book for a medium produces an
- * Edition; several Editions, one Book. Rendering reads `book.content` only,
- * so a failed render is retried by calling `render` again — a NEW row and
- * key every time, and the Book (and its finalised Story) stay untouched.
+ * Editions (S11, ADR 0002; ADR 0012): rendering a Book for a medium
+ * produces an Edition; several Editions, one Book. Rendering reads
+ * `book.content` only, so a failed render is retried by calling `render`
+ * again — a NEW row and key every time, and the Book (and its finalised
+ * Story) stay untouched.
+ *
+ * Since ADR 0012 a Finalise renders the web Edition and the screen PDF by
+ * job, so a Book is readable and downloadable without anyone asking. A Book
+ * made before that, or one whose job failed, gets its Edition the first
+ * time it is opened or downloaded: `web` and `download` render lazily
+ * through the same code the job runs.
  *
  * Rendered output is Child content: PRIVATE bucket, short-lived signed URL.
  * S12 turns `watermark` on for free-tier Books (ADR 0004).
@@ -54,6 +62,17 @@ async function getBookOrThrow(db: Database, bookId: string, childId: string) {
     return found;
 }
 
+/** A file name a Guardian will recognise in their downloads folder. */
+export function downloadFileName(title: string | null): string {
+    const base = (title ?? "story")
+        .normalize("NFKD")
+        .replace(/[^\w\s-]/g, "")
+        .trim()
+        .replace(/\s+/g, "-")
+        .slice(0, 60);
+    return `${base.length > 0 ? base : "story"}.pdf`;
+}
+
 export const editionRouter = router({
     /**
      * Renders one Edition of a Book. Idempotent from `book.content`: call it
@@ -73,57 +92,17 @@ export const editionRouter = router({
                 input.bookId,
                 ctx.child.id,
             );
-            const content = found.content as BookContent;
             // A free-tier Book is ALWAYS watermarked (S12, ADR 0004); a paid
             // Guardian renders clean unless a watermark was asked for.
             const tier = await resolveTier(ctx);
             const watermark = tier === "free" ? true : input.watermark;
-            const options = { watermark };
 
-            const rendered =
-                input.medium === "web"
-                    ? {
-                          body: new TextEncoder().encode(
-                              JSON.stringify(
-                                  renderWebEdition(content, options),
-                              ),
-                          ),
-                          extension: "json",
-                          contentType: "application/json",
-                      }
-                    : {
-                          body: await renderPdfEdition(ctx.storage, content, {
-                              ...options,
-                              medium: input.medium,
-                          }),
-                          extension: "pdf",
-                          contentType: "application/pdf",
-                      };
-
-            const stored = await ctx.storage.put(
-                "private",
-                {
-                    entityType: "edition",
-                    tenantId: ctx.child.id,
-                    entityId: found.id,
-                    purpose: input.medium,
-                },
-                rendered.extension,
-                rendered.body,
-                { contentType: rendered.contentType },
+            const row = await renderAndStoreEdition(
+                { db: ctx.db, storage: ctx.storage },
+                found,
+                input.medium,
+                { watermark },
             );
-
-            const [row] = await ctx.db
-                .insert(edition)
-                .values({
-                    bookId: found.id,
-                    medium: input.medium,
-                    storageKey: stored.key,
-                })
-                .returning();
-            if (!row) {
-                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-            }
             return {
                 ...row,
                 watermark,
@@ -160,35 +139,81 @@ export const editionRouter = router({
         }),
 
     /**
+     * Which Editions a Book has. The shelf and the reader read this to
+     * decide whether a download is instant or will take a moment.
+     */
+    status: childProcedure
+        .input(z.object({ bookId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            await getBookOrThrow(ctx.db, input.bookId, ctx.child.id);
+            const have = await Promise.all(
+                EDITION_MEDIA.map(async (medium) => [
+                    medium,
+                    (await latestEdition(ctx.db, input.bookId, medium)) !==
+                        null,
+                ]),
+            );
+            return Object.fromEntries(have) as Record<
+                (typeof EDITION_MEDIA)[number],
+                boolean
+            >;
+        }),
+
+    /**
+     * The screen PDF, as a short-lived signed URL to save or open (ADR
+     * 0012). Rendered now if the Finalise job has not got to it yet, or
+     * failed, so the button always ends in a file. A free-tier Book's PDF
+     * is complete and watermarked (ADR 0004), never withheld.
+     */
+    download: childProcedure
+        .input(z.object({ bookId: z.string().min(1) }))
+        .mutation(async ({ ctx, input }) => {
+            const found = await getBookOrThrow(
+                ctx.db,
+                input.bookId,
+                ctx.child.id,
+            );
+            const watermark = (await resolveTier(ctx)) === "free";
+            const row = await ensureEdition(
+                { db: ctx.db, storage: ctx.storage },
+                found,
+                "screen_pdf",
+                { watermark },
+            );
+            return {
+                editionId: row.id,
+                url: await signArt(ctx.storage, row.storageKey),
+                fileName: downloadFileName(found.content.title),
+                expiresInSeconds: EDITION_URL_TTL_SECONDS,
+            };
+        }),
+
+    /**
      * The latest web Edition of a Book, as the payload the browser reader
      * consumes (W5/W6): pages in reading order with SHORT-LIVED signed art
      * URLs. The stored keys never leave the server as fetchable locations.
+     *
+     * Rendered on the spot when none exists yet — a cache fill, not an
+     * edit: the Book is read, never written.
      */
     web: childProcedure
         .input(z.object({ bookId: z.string().min(1) }))
         .query(async ({ ctx, input }) => {
-            await getBookOrThrow(ctx.db, input.bookId, ctx.child.id);
-            const rows = await ctx.db
-                .select()
-                .from(edition)
-                .where(
-                    and(
-                        eq(edition.bookId, input.bookId),
-                        eq(edition.medium, "web"),
-                    ),
-                )
-                .orderBy(desc(edition.createdAt))
-                .limit(1);
-            const found = rows[0];
-            if (!found) {
-                throw new TRPCError({
-                    code: "NOT_FOUND",
-                    message: "This Book has no web Edition yet",
-                });
-            }
+            const found = await getBookOrThrow(
+                ctx.db,
+                input.bookId,
+                ctx.child.id,
+            );
+            const watermark = (await resolveTier(ctx)) === "free";
+            const row = await ensureEdition(
+                { db: ctx.db, storage: ctx.storage },
+                found,
+                "web",
+                { watermark },
+            );
             const stored = await ctx.storage.get(
                 "private",
-                found.storageKey as StorageKey,
+                row.storageKey as StorageKey,
             );
             if (!stored) {
                 throw new TRPCError({
@@ -201,14 +226,16 @@ export const editionRouter = router({
                 new TextDecoder().decode(stored.body),
             ) as WebEditionPayload;
             return {
-                editionId: found.id,
-                bookId: found.bookId,
-                createdAt: found.createdAt,
+                editionId: row.id,
+                bookId: row.bookId,
+                createdAt: row.createdAt,
                 version: payload.version,
                 watermark: payload.watermark,
                 title: payload.title,
                 dedication: payload.dedication,
                 parentLetter: payload.parentLetter,
+                // A payload written before Formats existed is portrait.
+                format: payload.format ?? "portrait",
                 coverUrl: await signArt(ctx.storage, payload.coverKey),
                 pages: await Promise.all(
                     payload.pages.map(async (p) => ({

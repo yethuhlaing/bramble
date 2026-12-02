@@ -336,7 +336,11 @@ export async function* converseTurn(
     }
 
     const verdict = conversationVerdictSchema.parse(raw);
-    const brief = briefFromVerdict(verdict, pending);
+    const brief = briefFromVerdict(
+        verdict,
+        pending,
+        thread.brief?.settings ?? undefined,
+    );
 
     const decision = decideConversation({
         brief,

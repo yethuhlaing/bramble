@@ -170,6 +170,18 @@ export function pageTextOf(beatId: string): string {
     return STORY_PAGES.find(([id]) => id === beatId)![1];
 }
 
+/**
+ * The Scene Note one page comes back with (ADR 0012): what the illustrator
+ * is shown instead of the page's words. Named after the beat so a test can
+ * tell the illustrator was handed the note and not the text.
+ */
+export function sceneNoteOf(beatId: string): string {
+    return `Ayla in the ${beatId} moment, a medium shot, the bottom third quiet.`;
+}
+
+export const STORY_COVER_SCENE_NOTE =
+    "Ayla at her bedroom window, looking out toward a new school, the top third quiet sky.";
+
 export const ALLOW = { allowed: true, reason: null };
 
 export type StoryBackMatter = {
@@ -213,19 +225,26 @@ export function stubSafeStory(
     h.ai.stubText("the title and the dedication", {
         title: STORY_BACK_MATTER.title,
         dedication: STORY_BACK_MATTER.dedication,
+        coverSceneNote: STORY_COVER_SCENE_NOTE,
     });
     h.ai.stubText(STORY_BACK_MATTER.title, ALLOW);
     h.ai.stubText("Parent Letter", STORY_BACK_MATTER.parentLetter);
     h.ai.stubText("This Story helps", ALLOW);
     for (const [beatId, text] of STORY_PAGES) {
-        h.ai.stubText(promptFor(beatId), { narration: text });
+        h.ai.stubText(promptFor(beatId), {
+            narration: text,
+            sceneNote: sceneNoteOf(beatId),
+        });
         h.ai.stubText(text, ALLOW);
     }
     // A Full Story's pages are numbered out of twelve, so they are different
     // keys and both sets can be registered without colliding.
     STORY_FULL_ARC.beats.forEach((beat, index) => {
         const text = `Page ${index + 1}. Ayla goes on with the day.`;
-        h.ai.stubText(promptFor(beat.id, "full"), { narration: text });
+        h.ai.stubText(promptFor(beat.id, "full"), {
+            narration: text,
+            sceneNote: `Ayla, page ${index + 1}, a quiet moment in the day.`,
+        });
         h.ai.stubText(text, ALLOW);
     });
 }

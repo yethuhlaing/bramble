@@ -12,3 +12,5 @@ export * from "./arc";
 export * from "./conversation";
 export * from "./compose";
 export * from "./blueprint";
+export * from "./settings";
+export * from "./edit";

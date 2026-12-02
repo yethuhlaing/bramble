@@ -9,6 +9,13 @@ import {
     type StoryBrief,
 } from "./brief";
 import { SITUATION_MAX_LENGTH } from "./mapping";
+import {
+    resolveStorySettings,
+    settingsLines,
+    STORY_SETTING_LABELS,
+    storySettingsPatchSchema,
+    type StorySettings,
+} from "./settings";
 
 /**
  * The Conversation (E17.1, revised again): the Composer as a conversation,
@@ -125,6 +132,11 @@ export const conversationVerdictSchema = z.object({
     reply: z.string().trim().min(1).max(AGENT_REPLY_MAX_LENGTH),
     /** The agent's own view that it has enough to plan a book. */
     enough: z.boolean().default(false),
+    /**
+     * Story Settings the parent asked for in their own words (ADR 0012):
+     * only the axes they mentioned. Never asked for; only ever recorded.
+     */
+    settings: storySettingsPatchSchema.nullish(),
 });
 export type ConversationVerdict = z.infer<typeof conversationVerdictSchema>;
 
@@ -142,6 +154,7 @@ export function conversationSchema() {
         notes: briefNotesSchema().optional(),
         reply: z.string().min(1).max(AGENT_REPLY_MAX_LENGTH),
         enough: z.boolean().optional(),
+        settings: storySettingsPatchSchema.optional(),
     });
 }
 
@@ -260,6 +273,8 @@ export const CONVERSATION_SYSTEM = [
     "What you must never do: never describe, outline, promise or begin the story; never say what will happen in it or what it will teach; never mention briefs, notes, questions or any machinery. They are talking to a person, not filling in a form. The plan is shown to them on the next screen, not by you.",
     "",
     "When you have enough — you could describe this child's week to someone else and they would recognise it — set enough to true and let your reply be a short, warm line that says you have what you need. Do not ask anything in that line.",
+    "",
+    `The book has a few settings the parent may mention in passing — never ask about them. If they say how they want it to look or feel, record only the axes they mentioned in settings: format (${[...Object.keys(STORY_SETTING_LABELS.format.values)].join(", ")}), mood (${[...Object.keys(STORY_SETTING_LABELS.mood.values)].join(", ")}), setting (${[...Object.keys(STORY_SETTING_LABELS.setting.values)].join(", ")}), light (${[...Object.keys(STORY_SETTING_LABELS.light.values)].join(", ")}), season (${[...Object.keys(STORY_SETTING_LABELS.season.values)].join(", ")}). "Make it a wide book" is format landscape; "something silly" is mood silly; "at bedtime" is light night; "in the woods" is setting nature. Leave settings out entirely when nothing was said about them.`,
 ].join("\n");
 
 /**
@@ -293,6 +308,13 @@ export function conversationPrompt(input: {
 
     if (brief) {
         lines.push("What you have learned so far:", ...briefLines(brief), "");
+        if (brief.settings) {
+            lines.push(
+                "How the parent has asked for the book to look and feel:",
+                ...settingsLines(resolveStorySettings(brief.settings)),
+                "",
+            );
+        }
     } else {
         lines.push(
             "You have not learned anything yet. Start from what they have just said.",
@@ -314,12 +336,25 @@ export function conversationPrompt(input: {
  * with the Situation standing in for a summary the agent did not write.
  */
 export function briefFromVerdict(
-    verdict: Pick<ConversationVerdict, "summary" | "notes">,
+    verdict: Pick<ConversationVerdict, "summary" | "notes" | "settings">,
     transcript: readonly ConversationTurn[],
+    /** The Settings as the previous turn left them, carried unless changed. */
+    previous?: StorySettings | undefined,
 ): StoryBrief {
+    const changed =
+        verdict.settings &&
+        Object.values(verdict.settings).some((v) => v !== undefined);
+    const settings =
+        changed || previous
+            ? resolveStorySettings({
+                  ...(previous ?? {}),
+                  ...(verdict.settings ?? {}),
+              })
+            : undefined;
     return acceptBrief({
         summary: verdict.summary,
         notes: verdict.notes,
         fallbackSummary: situationFrom(transcript),
+        settings,
     });
 }

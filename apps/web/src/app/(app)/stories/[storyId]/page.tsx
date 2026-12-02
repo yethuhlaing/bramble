@@ -39,6 +39,9 @@ export default async function StoryPage({
     const session = await requireSession();
     const caller = await createCaller(session);
     const story = await caller.story.get({ childId, storyId });
+    const children = await caller.child.list();
+    const childName =
+        children.find((item) => item.id === childId)?.name ?? "your child";
 
     if (story.status === "draft") {
         // Started but never sent to the drawing desk: the flow owns that.
@@ -99,6 +102,8 @@ export default async function StoryPage({
             title={story.title}
             dedication={story.dedication}
             coverUrl={story.coverUrl}
+            format={story.blueprint?.settings?.format ?? "portrait"}
+            childName={childName}
             pages={story.pages.map((page) => ({
                 pageNumber: page.pageNumber,
                 text: page.text,

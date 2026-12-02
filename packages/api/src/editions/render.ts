@@ -1,6 +1,8 @@
 import type { BookContent } from "@bramble/db/schema/book";
 import type { EditionMedium } from "@bramble/db/schema/edition";
 import type { Storage, StorageKey } from "@bramble/storage";
+import { TEXT_WELL_FRACTION, type Format } from "@bramble/story";
+import fontkit from "@pdf-lib/fontkit";
 import {
     degrees,
     PDFDocument,
@@ -11,11 +13,19 @@ import {
     type PDFPage,
 } from "pdf-lib";
 
+import { ANDIKA_REGULAR_BASE64 } from "./fonts/andika";
+
 /**
- * Edition renderers (S11, ADR 0002). Every renderer is a pure function of
- * `book.content` (art is read by its frozen storage keys), so rendering is
- * idempotent and a failed render can simply be run again — the Book is never
- * read-modified, only read.
+ * Edition renderers (S11, ADR 0002; layout per ADR 0012). Every renderer is
+ * a pure function of `book.content` (art is read by its frozen storage
+ * keys), so rendering is idempotent and a failed render can simply be run
+ * again — the Book is never read-modified, only read.
+ *
+ * The page is the picture. Art fills the page edge to edge, and the words
+ * are set over the Text Well — the quiet bottom band every illustration
+ * leaves free — on a soft paper scrim so they read whatever the model drew
+ * there. The Cover's well is at the top, for the title: the title is never
+ * painted into the art.
  *
  * Watermarking is a renderer OPTION: S12 decides when it is on (free-tier
  * Books, ADR 0004); this module only knows how to stamp it.
@@ -27,6 +37,11 @@ export type RenderOptions = {
 };
 
 export const WATERMARK_TEXT = "FREE PREVIEW";
+
+/** The Format a Book was drawn in; one made before Formats is portrait. */
+export function formatOf(content: Pick<BookContent, "format">): Format {
+    return content.format ?? "portrait";
+}
 
 /* -------------------------------------------------------------------------
  * Web Edition: a structured JSON document the browser reader consumes
@@ -45,6 +60,8 @@ export type WebEditionPayload = {
     /** Pages in reading order; `artKey` is signed into a URL at read time. */
     pages: Array<{ pageNumber: number; text: string; artKey: string | null }>;
     coverKey: string | null;
+    /** The Format the art was drawn in, so the reader lays the page out to it. */
+    format: Format;
 };
 
 export function renderWebEdition(
@@ -66,6 +83,7 @@ export function renderWebEdition(
                 artKey,
             })),
         coverKey: content.coverKey,
+        format: formatOf(content),
     };
 }
 
@@ -76,23 +94,35 @@ export function renderWebEdition(
 
 export type PdfMedium = Exclude<EditionMedium, "web">;
 
-/**
- * Page geometry in PDF points (1/72 inch).
- *
- * - `screen_pdf`: a 3:4 page sized for a tablet, no bleed.
- * - `print_pdf`: a 6"x9" trim with 1/8" bleed on every edge (the common
- *   POD default; revisit when the POD partner is settled) and a wider
- *   safety margin inside the trim.
- */
-export const PDF_GEOMETRY: Record<
-    PdfMedium,
-    { width: number; height: number; margin: number; bleed: number }
-> = {
-    screen_pdf: { width: 540, height: 720, margin: 36, bleed: 0 },
-    print_pdf: { width: 450 + 18, height: 648 + 18, margin: 54, bleed: 9 },
+export type PdfGeometry = {
+    width: number;
+    height: number;
+    margin: number;
+    bleed: number;
 };
 
-/** Greedy word wrap for a standard font at a given size. */
+/**
+ * Page geometry in PDF points (1/72 inch), per medium and Format.
+ *
+ * - `screen_pdf`: a page sized for a tablet, no bleed, at the Format's ratio.
+ * - `print_pdf`: a trim with 1/8" bleed on every edge (the common POD
+ *   default; revisit when the POD partner is settled) and a wider safety
+ *   margin inside the trim. 6"x9" portrait, 9"x6" landscape, 8"x8" square.
+ */
+export const PDF_GEOMETRY: Record<PdfMedium, Record<Format, PdfGeometry>> = {
+    screen_pdf: {
+        portrait: { width: 540, height: 720, margin: 36, bleed: 0 },
+        landscape: { width: 720, height: 540, margin: 36, bleed: 0 },
+        square: { width: 600, height: 600, margin: 36, bleed: 0 },
+    },
+    print_pdf: {
+        portrait: { width: 450 + 18, height: 648 + 18, margin: 54, bleed: 9 },
+        landscape: { width: 648 + 18, height: 450 + 18, margin: 54, bleed: 9 },
+        square: { width: 576 + 18, height: 576 + 18, margin: 54, bleed: 9 },
+    },
+};
+
+/** Greedy word wrap for a font at a given size. */
 function wrapText(
     text: string,
     font: PDFFont,
@@ -117,9 +147,8 @@ function wrapText(
 }
 
 /**
- * The standard 14 fonts only encode WinAnsi; a Book may carry characters
- * outside it (names above all). Rather than fail the render, substitute the
- * character — typography perfection is explicitly not the goal at v1.
+ * Andika covers Latin, Greek and Cyrillic in full; a character outside it
+ * (an emoji, say) is substituted rather than failing the render.
  */
 function encodable(text: string, font: PDFFont): string {
     return [...text]
@@ -151,28 +180,54 @@ async function embedArt(
     }
 }
 
-function drawArtPanel(
+const PAPER = rgb(0.985, 0.97, 0.94);
+const INK = rgb(0.13, 0.11, 0.1);
+const PLACEHOLDER = rgb(0.93, 0.93, 0.95);
+
+/**
+ * Art edge to edge, the way `object-fit: cover` does it: scaled to fill the
+ * whole page and centred, the overflow clipped by the page itself.
+ */
+function drawArtFull(page: PDFPage, image: PDFImage | null) {
+    const { width, height } = page.getSize();
+    if (!image) {
+        page.drawRectangle({ x: 0, y: 0, width, height, color: PLACEHOLDER });
+        return;
+    }
+    const scale = Math.max(width / image.width, height / image.height);
+    const drawn = { width: image.width * scale, height: image.height * scale };
+    page.drawImage(image, {
+        x: (width - drawn.width) / 2,
+        y: (height - drawn.height) / 2,
+        ...drawn,
+    });
+}
+
+/**
+ * The scrim: a band of paper at low opacity over the Text Well, so the
+ * words read even when the model ignored the "keep it quiet" rule. Several
+ * stacked, thinning strips stand in for a gradient, which pdf-lib's simple
+ * API does not draw.
+ */
+function drawScrim(
     page: PDFPage,
-    image: PDFImage | null,
-    box: { x: number; y: number; width: number; height: number },
+    band: { y: number; height: number },
+    edge: "top" | "bottom",
 ) {
-    if (image) {
-        const scale = Math.min(
-            box.width / image.width,
-            box.height / image.height,
-        );
-        const width = image.width * scale;
-        const height = image.height * scale;
-        page.drawImage(image, {
-            x: box.x + (box.width - width) / 2,
-            y: box.y + (box.height - height) / 2,
-            width,
-            height,
-        });
-    } else {
+    const { width } = page.getSize();
+    const strips = 6;
+    const stripHeight = band.height / strips;
+    for (let index = 0; index < strips; index += 1) {
+        // Strongest at the page edge, fading toward the picture.
+        const fromEdge = edge === "bottom" ? index : strips - 1 - index;
+        const opacity = 0.9 - (fromEdge / strips) * 0.55;
         page.drawRectangle({
-            ...box,
-            color: rgb(0.93, 0.93, 0.95),
+            x: 0,
+            y: band.y + index * stripHeight,
+            width,
+            height: stripHeight + 0.5,
+            color: PAPER,
+            opacity,
         });
     }
 }
@@ -191,10 +246,33 @@ function drawWatermark(page: PDFPage, font: PDFFont) {
     });
 }
 
+/** Fits a block of lines into a height by shrinking the size if it must. */
+function fitLines(
+    text: string,
+    font: PDFFont,
+    maxWidth: number,
+    maxHeight: number,
+    startSize: number,
+    minSize: number,
+    leading: number,
+): { lines: string[]; size: number } {
+    let size = startSize;
+    for (;;) {
+        const lines = wrapText(text, font, size, maxWidth);
+        if (lines.length * size * leading <= maxHeight || size <= minSize) {
+            return { lines, size };
+        }
+        size -= 1;
+    }
+}
+
 /**
- * Renders a Book as a PDF: a cover page (title, dedication, cover art),
- * then one page per Page with the art above the text. Deliberately simple
- * layout; the two media differ in geometry, margins and bleed.
+ * Renders a Book as a PDF: the Cover, then one page per Page, each the art
+ * edge to edge with the words over its Text Well. The two media differ in
+ * geometry, margins and bleed; the Format decides the page's shape.
+ *
+ * Art is fetched in parallel: a twelve-page Book is thirteen objects, and
+ * serial fetches were most of a render's wall time.
  *
  * Throws when an art object the Book references is missing from storage:
  * the render FAILED and can be retried; the Book itself is untouched.
@@ -204,10 +282,19 @@ export async function renderPdfEdition(
     content: BookContent,
     options: RenderOptions & { medium: PdfMedium },
 ): Promise<Uint8Array> {
-    const geometry = PDF_GEOMETRY[options.medium];
+    const format = formatOf(content);
+    const geometry = PDF_GEOMETRY[options.medium][format];
     const doc = await PDFDocument.create();
-    const font = await doc.embedFont(StandardFonts.TimesRoman);
-    const titleFont = await doc.embedFont(StandardFonts.TimesRomanBold);
+    doc.registerFontkit(fontkit);
+    const font = await doc.embedFont(
+        Uint8Array.from(Buffer.from(ANDIKA_REGULAR_BASE64, "base64")),
+        { subset: true },
+    );
+    const stampFont = await doc.embedFont(StandardFonts.HelveticaBold);
+
+    const ordered = [...content.pages].sort(
+        (a, b) => a.pageNumber - b.pageNumber,
+    );
 
     const fetchArt = async (key: string | null): Promise<PDFImage | null> => {
         if (!key) return null;
@@ -219,48 +306,55 @@ export async function renderPdfEdition(
         }
         return embedArt(doc, stored.body, stored.contentType ?? "");
     };
+    const [cover, ...art] = await Promise.all([
+        fetchArt(content.coverKey),
+        ...ordered.map((p) => fetchArt(p.artKey)),
+    ]);
 
     // Content sits inside the trim; the bleed is extra canvas around it.
     const inset = geometry.bleed + geometry.margin;
     const contentWidth = geometry.width - inset * 2;
+    const wellHeight = geometry.height * TEXT_WELL_FRACTION;
 
     const addPage = () => doc.addPage([geometry.width, geometry.height]);
 
-    // Cover page.
+    // The Cover: art edge to edge, the title set over the well at the top.
     {
         const page = addPage();
-        const cover = await fetchArt(content.coverKey);
-        drawArtPanel(page, cover, {
-            x: inset,
-            y: geometry.height / 2,
-            width: contentWidth,
-            height: geometry.height / 2 - inset,
-        });
-        const title = encodable(content.title ?? "A Story", titleFont);
-        const titleSize = 28;
-        let y = geometry.height / 2 - titleSize * 1.5;
-        for (const line of wrapText(
+        drawArtFull(page, cover ?? null);
+        const band = { y: geometry.height - wellHeight, height: wellHeight };
+        drawScrim(page, band, "top");
+
+        const title = encodable(content.title ?? "A Story", font);
+        const titleBlock = fitLines(
             title,
-            titleFont,
-            titleSize,
+            font,
             contentWidth,
-        )) {
+            wellHeight * 0.6,
+            30,
+            18,
+            1.2,
+        );
+        let y = geometry.height - inset - titleBlock.size;
+        for (const line of titleBlock.lines) {
             page.drawText(line, {
                 x:
                     inset +
                     (contentWidth -
-                        titleFont.widthOfTextAtSize(line, titleSize)) /
+                        font.widthOfTextAtSize(line, titleBlock.size)) /
                         2,
                 y,
-                size: titleSize,
-                font: titleFont,
+                size: titleBlock.size,
+                font,
+                color: INK,
             });
-            y -= titleSize * 1.3;
+            y -= titleBlock.size * 1.2;
         }
         if (content.dedication) {
-            y -= 12;
+            y -= 6;
             const dedication = encodable(content.dedication, font);
             for (const line of wrapText(dedication, font, 12, contentWidth)) {
+                if (y < band.y + 8) break;
                 page.drawText(line, {
                     x:
                         inset +
@@ -268,44 +362,58 @@ export async function renderPdfEdition(
                     y,
                     size: 12,
                     font,
-                    color: rgb(0.35, 0.35, 0.4),
+                    color: rgb(0.35, 0.33, 0.32),
                 });
                 y -= 16;
             }
         }
-        if (options.watermark) drawWatermark(page, titleFont);
+        if (options.watermark) drawWatermark(page, stampFont);
     }
 
-    // One PDF page per Page: art above, text below.
-    const ordered = [...content.pages].sort(
-        (a, b) => a.pageNumber - b.pageNumber,
-    );
-    for (const bookPage of ordered) {
+    // One PDF page per Page: art edge to edge, words over the Text Well.
+    ordered.forEach((bookPage, index) => {
         const page = addPage();
-        const art = await fetchArt(bookPage.artKey);
-        const textAreaHeight = geometry.height * 0.3;
-        drawArtPanel(page, art, {
-            x: inset,
-            y: inset + textAreaHeight,
-            width: contentWidth,
-            height: geometry.height - inset * 2 - textAreaHeight,
-        });
-        const size = 14;
-        let y = inset + textAreaHeight - size * 1.5;
+        drawArtFull(page, art[index] ?? null);
+        const band = { y: 0, height: wellHeight };
+        drawScrim(page, band, "bottom");
+
         const text = encodable(bookPage.text, font);
-        for (const line of wrapText(text, font, size, contentWidth)) {
-            page.drawText(line, { x: inset, y, size, font });
-            y -= size * 1.45;
+        const block = fitLines(
+            text,
+            font,
+            contentWidth,
+            wellHeight - inset - 14,
+            16,
+            10,
+            1.4,
+        );
+        const blockHeight = block.lines.length * block.size * 1.4;
+        // Centred vertically within the well, above the page number.
+        let y =
+            inset / 2 +
+            12 +
+            (wellHeight - inset / 2 - 12 - blockHeight) / 2 +
+            blockHeight -
+            block.size;
+        for (const line of block.lines) {
+            page.drawText(line, {
+                x: inset,
+                y,
+                size: block.size,
+                font,
+                color: INK,
+            });
+            y -= block.size * 1.4;
         }
         page.drawText(String(bookPage.pageNumber), {
-            x: geometry.width / 2,
+            x: geometry.width / 2 - 3,
             y: inset / 2,
-            size: 10,
+            size: 9,
             font,
-            color: rgb(0.5, 0.5, 0.55),
+            color: rgb(0.45, 0.43, 0.42),
         });
-        if (options.watermark) drawWatermark(page, titleFont);
-    }
+        if (options.watermark) drawWatermark(page, stampFont);
+    });
 
     return doc.save();
 }

@@ -1,24 +1,44 @@
 import type { Ai } from "@bramble/ai";
 import type { Database } from "@bramble/db";
 import { characterSheet } from "@bramble/db/schema/character-sheet";
-import { page, scenario, story } from "@bramble/db/schema/story";
+import { profileVersion } from "@bramble/db/schema/child";
+import { page, story } from "@bramble/db/schema/story";
 import type { Storage, StorageKey } from "@bramble/storage";
-import { and, eq } from "drizzle-orm";
+import {
+    coverPrompt,
+    fallbackCoverSceneNote,
+    framingFor,
+    illustrationPrompt,
+    IMAGE_SIZE_BY_FORMAT,
+    resolveStorySettings,
+    sceneNoteFromTextPrompt,
+    sceneNoteSchema,
+    type StorySettings,
+} from "@bramble/story";
+import { and, count, eq } from "drizzle-orm";
+import { z } from "zod";
 
 import { recordGenerationEvent } from "../generation-events";
 
 /**
- * Scene art per Page and the Cover (S8).
+ * Scene art per Page and the Cover (S8, revised by ADR 0012).
  *
- * Each function here is one expensive unit of work — exactly one image model
- * call — so each is run as its own step by `runGenerateStory` and each can be
+ * Each function here is one expensive unit of work — one image model call,
+ * plus at most one small text call for a page that has no Scene Note yet —
+ * so each is run as its own step by `runGenerateStory` and each can be
  * invoked alone: S9's single-Page retry is a direct call to `illustratePage`
  * with the same arguments the fan-out step uses, nothing more.
  *
- * Likeness lives in two anchors on every call: the Character Sheet of the
- * STORY's pinned Profile Version as the reference image, and the House Style
- * LoRA. The sheet is selected by `profile_version_id`, never by the Child's
- * current pointer, so a later Profile edit cannot change how this Book looks.
+ * What the illustrator is shown is the page's **Scene Note**, never its
+ * words: a model shown a sentence tends to paint it, which is where the
+ * gibberish lettering came from. The generic illustrator prompt forbids any
+ * text and reserves the Text Well; the Story Settings append their art
+ * Influences; the Scene Note is the scene.
+ *
+ * Likeness lives in the Character Sheet of the STORY's pinned Profile
+ * Version, passed as the reference image on every call. The sheet is
+ * selected by `profile_version_id`, never by the Child's current pointer, so
+ * a later Profile edit cannot change how this Book looks.
  *
  * Art is Child content, so it goes to the PRIVATE bucket and is read through
  * signed URLs. Storage is content-addressed (F2): regeneration yields a new
@@ -35,6 +55,9 @@ type IllustrationContext = {
     storyRow: typeof story.$inferSelect;
     /** Public CDN URL of the Character Sheet, the Hero's likeness anchor. */
     referenceImageUrl: string;
+    childName: string;
+    settings: StorySettings;
+    pageCount: number;
 };
 
 async function loadIllustrationContext(
@@ -59,17 +82,39 @@ async function loadIllustrationContext(
             "No Character Sheet exists for this Story's Profile Version; generate it first",
         );
     }
+    const [pinned] = await db
+        .select({ name: profileVersion.name })
+        .from(profileVersion)
+        .where(eq(profileVersion.id, storyRow.profileVersionId))
+        .limit(1);
+    const [pages] = await db
+        .select({ n: count() })
+        .from(page)
+        .where(eq(page.storyId, storyId));
     return {
         storyRow,
         referenceImageUrl: storage.publicUrl(sheet.imageKey as StorageKey),
+        childName: pinned?.name ?? "the child",
+        // The Settings frozen on the Blueprint at `start`; the Brief's as a
+        // fallback for a Story started before the Blueprint carried them.
+        settings: resolveStorySettings(
+            storyRow.blueprint?.settings ?? storyRow.brief?.settings,
+            storyRow.createdAt,
+        ),
+        pageCount: Number(pages?.n ?? 0),
     };
 }
 
 /**
  * Illustrates exactly one Page: one `image.bulk` call anchored to the
- * Character Sheet and the House Style, persisted as a storage key on the
- * Page row. Idempotent to call again — a retry or regeneration simply points
- * the row at the freshly produced key.
+ * Character Sheet, persisted as a storage key on the Page row. Idempotent to
+ * call again — a retry or regeneration simply points the row at the freshly
+ * produced key.
+ *
+ * A page with no Scene Note — written before Scene Notes existed, or edited
+ * by a Guardian since — gets one written first, by the writer, from its
+ * text. That is the one place the words are read, and they are read by a
+ * text model, never an image model.
  */
 export async function illustratePage(
     services: IllustrateServices,
@@ -86,10 +131,8 @@ export async function illustratePage(
     ctx: { requestId: string },
 ): Promise<{ artKey: StorageKey }> {
     const { db, ai } = services;
-    const { storyRow, referenceImageUrl } = await loadIllustrationContext(
-        services,
-        args.storyId,
-    );
+    const context = await loadIllustrationContext(services, args.storyId);
+    const { storyRow, referenceImageUrl, settings } = context;
     const [pageRow] = await db
         .select()
         .from(page)
@@ -104,19 +147,40 @@ export async function illustratePage(
         throw new Error(`Story ${args.storyId} has no page ${args.pageNumber}`);
     }
 
+    const framing = framingFor(args.pageNumber, args.attempt ?? 0);
+
+    let sceneNote = pageRow.sceneNote;
+    if (!sceneNote) {
+        const { value } = await ai.text.generate(
+            {
+                role: "text.bulk",
+                schema: z.object({ sceneNote: sceneNoteSchema }),
+                prompt: sceneNoteFromTextPrompt({
+                    childName: context.childName,
+                    pageNumber: args.pageNumber,
+                    pageCount: context.pageCount,
+                    pageText: pageRow.text,
+                    framing,
+                    settings,
+                }),
+            },
+            { requestId: ctx.requestId },
+        );
+        sceneNote = value.sceneNote;
+        await db.update(page).set({ sceneNote }).where(eq(page.id, pageRow.id));
+    }
+
     const generated = await ai.image.generate(
         {
             role: "image.bulk",
-            prompt: [
-                `Scene illustration for Page ${args.pageNumber} of a children's picture book.`,
-                ...(args.attempt
-                    ? [
-                          `This is take ${args.attempt + 1} of this scene: compose it freshly.`,
-                      ]
-                    : []),
-                "The Hero must look exactly like the child in the reference Character Sheet.",
-                `Scene: ${pageRow.text}`,
-            ].join(" "),
+            prompt: illustrationPrompt({
+                pageNumber: args.pageNumber,
+                pageCount: context.pageCount,
+                sceneNote,
+                settings,
+                framing,
+                attempt: args.attempt,
+            }),
             destination: {
                 entityType: "story",
                 tenantId: storyRow.childId,
@@ -124,6 +188,7 @@ export async function illustratePage(
                 purpose: `page-${args.pageNumber}`,
             },
             bucket: "private",
+            size: IMAGE_SIZE_BY_FORMAT[settings.format],
             referenceImageUrls: [referenceImageUrl],
         },
         { requestId: ctx.requestId },
@@ -138,7 +203,12 @@ export async function illustratePage(
         childId: storyRow.childId,
         kind: "illustration",
         skeletonVersionId: storyRow.skeletonVersionId,
-        inputs: { storyId: storyRow.id, pageNumber: args.pageNumber },
+        inputs: {
+            storyId: storyRow.id,
+            pageNumber: args.pageNumber,
+            framing,
+            format: settings.format,
+        },
         outputs: { artKey: generated.key },
         outcome: "succeeded",
     });
@@ -147,9 +217,10 @@ export async function illustratePage(
 }
 
 /**
- * The Cover: the title and Hero art, one image call, persisted as
- * `story.cover_key`. The title is the Story's generated title (S6); the
- * Scenario's title is the fallback for a Story that has none yet.
+ * The Cover: the Hero in the story's place, one image call, persisted as
+ * `story.cover_key`. The title is NOT lettered into the picture: the Cover's
+ * Text Well sits at the top, and the reader and every Edition set the
+ * Story's title over it, so a title edit never needs a redraw.
  */
 export async function generateCover(
     services: IllustrateServices,
@@ -157,35 +228,24 @@ export async function generateCover(
     ctx: { requestId: string },
 ): Promise<{ coverKey: StorageKey }> {
     const { db, ai } = services;
-    const { storyRow, referenceImageUrl } = await loadIllustrationContext(
-        services,
-        args.storyId,
-    );
-    /**
-     * The Cover is lettered with the Story's own title once generation has
-     * written one. Before that, the Blueprint's working title is the best
-     * name this book has — it is what the Guardian confirmed, and under ADR
-     * 0009 it is about this child rather than about a catalogue entry. The
-     * Template's title is the last resort, for a Story that began from one.
-     */
-    let title = storyRow.title ?? storyRow.blueprint?.title ?? null;
-    if (!title && storyRow.scenarioId) {
-        const [scenarioRow] = await db
-            .select({ title: scenario.title })
-            .from(scenario)
-            .where(eq(scenario.id, storyRow.scenarioId))
-            .limit(1);
-        title = scenarioRow?.title ?? null;
-    }
-    title ??= "A story for you";
+    const context = await loadIllustrationContext(services, args.storyId);
+    const { storyRow, referenceImageUrl, settings } = context;
+
+    const sceneNote =
+        storyRow.coverSceneNote ??
+        fallbackCoverSceneNote({
+            childName: context.childName,
+            summary:
+                storyRow.blueprint?.summary ??
+                storyRow.brief?.summary ??
+                storyRow.situationText ??
+                "an ordinary day that turned out fine",
+        });
 
     const generated = await ai.image.generate(
         {
             role: "image.bulk",
-            prompt: [
-                `Cover of a children's picture book titled "${title}", with the title lettered prominently.`,
-                "The Hero on the cover must look exactly like the child in the reference Character Sheet.",
-            ].join(" "),
+            prompt: coverPrompt({ sceneNote, settings }),
             destination: {
                 entityType: "story",
                 tenantId: storyRow.childId,
@@ -193,6 +253,7 @@ export async function generateCover(
                 purpose: "cover",
             },
             bucket: "private",
+            size: IMAGE_SIZE_BY_FORMAT[settings.format],
             referenceImageUrls: [referenceImageUrl],
         },
         { requestId: ctx.requestId },
@@ -207,7 +268,7 @@ export async function generateCover(
         childId: storyRow.childId,
         kind: "cover",
         skeletonVersionId: storyRow.skeletonVersionId,
-        inputs: { storyId: storyRow.id, title },
+        inputs: { storyId: storyRow.id, format: settings.format },
         outputs: { coverKey: generated.key },
         outcome: "succeeded",
     });

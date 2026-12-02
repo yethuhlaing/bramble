@@ -135,7 +135,22 @@ export type StoryMapping = {
 export type StoryBrief = {
     summary: string;
     notes: Array<{ label: string; value: string }>;
+    /**
+     * The Story Settings (ADR 0012), shaped by `storySettingsSchema` in
+     * @bramble/story. Absent on a Brief written before they existed, which
+     * reads as every default.
+     */
+    settings?: {
+        format: "portrait" | "landscape" | "square";
+        mood: "gentle" | "playful" | "brave" | "cosy" | "silly";
+        setting: "everyday" | "nature" | "dreamlike" | "adventure";
+        light: "morning" | "daylight" | "golden_hour" | "dusk" | "night";
+        season: "spring" | "summer" | "autumn" | "winter";
+    };
 };
+
+/** The Settings as frozen on a Blueprint: the same shape as the Brief's. */
+export type StorySettingsRecord = NonNullable<StoryBrief["settings"]>;
 
 /**
  * The Blueprint (E17.5) as confirmed before generation, frozen at `start`.
@@ -195,6 +210,8 @@ export type StoryBlueprint = {
     composed?: boolean;
     /** Composed lines refused before the Guardian saw them, and why. */
     rejected?: Array<{ beatId: string; reason: string; terms?: string[] }>;
+    /** The Story Settings as confirmed (ADR 0012). Absent before they existed. */
+    settings?: StorySettingsRecord;
 };
 
 /**
@@ -281,6 +298,12 @@ export const story = pgTable(
          */
         coverKey: text("cover_key"),
         /**
+         * The Cover's Scene Note (ADR 0012): what the illustrator is told
+         * to draw on the Cover. The title is never lettered into the art;
+         * the reader and every Edition set it over the Cover's Text Well.
+         */
+        coverSceneNote: text("cover_scene_note"),
+        /**
          * How many Page TEXT regenerations this Story has used (S10), checked
          * against the tier's retry budget so the under-15% regeneration
          * target is measurable. Art retries (S9) keep their own counter.
@@ -316,6 +339,14 @@ export const page = pgTable(
         beatId: text("beat_id").notNull(),
         variantId: text("variant_id").notNull(),
         text: text("text").notNull(),
+        /**
+         * The Scene Note (ADR 0012): what the illustrator is told about this
+         * page, written by the writer alongside the text. The page's words
+         * are never sent to the illustrator. Null on a page written before
+         * Scene Notes existed, or after a Guardian edits the words, so the
+         * next illustration writes a fresh one.
+         */
+        sceneNote: text("scene_note"),
         /**
          * Content-addressed `@bramble/storage` key of this Page's scene art
          * (S8), in the private bucket. Null until illustrated; regeneration

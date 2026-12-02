@@ -40,6 +40,33 @@ export const EVENTS = {
             storyId: z.string().min(1),
         }),
     }),
+    /**
+     * Render a Book's Editions (S11, ADR 0012): the web Edition and the
+     * screen PDF, as two parallel steps, the moment a Story is finalised.
+     * Progress is published under the Book id.
+     */
+    /**
+     * Carry out the actions an editing turn decided on (ADR 0012): rewrite
+     * or redraw pages, insert or remove one, change a Story Setting. The
+     * actions are validated by `@bramble/story`'s `editActionSchema` at the
+     * router; here they are an opaque list the job re-validates.
+     */
+    "story/edit": eventType("story/edit", {
+        schema: z.object({
+            requestId,
+            storyId: z.string().min(1),
+            actions: z.array(z.unknown()).min(1).max(12),
+        }),
+    }),
+    "book/render-editions": eventType("book/render-editions", {
+        schema: z.object({
+            requestId,
+            bookId: z.string().min(1),
+            childId: z.string().min(1),
+            /** Resolved where there is a session: a free-tier Book is stamped. */
+            watermark: z.boolean(),
+        }),
+    }),
 } as const;
 
 export type EventRegistry = typeof EVENTS;
@@ -65,7 +92,12 @@ const assertEveryEventCarriesRequestId: {
     [Name in EventName]: EventPayload<Name> extends RequestIdCarrier
         ? true
         : never;
-} = { "platform/progress.demo": true, "story/generate": true };
+} = {
+    "platform/progress.demo": true,
+    "story/generate": true,
+    "story/edit": true,
+    "book/render-editions": true,
+};
 void assertEveryEventCarriesRequestId;
 
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[];

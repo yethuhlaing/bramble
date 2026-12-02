@@ -18,6 +18,12 @@ export type BookContent = {
     pages: Array<{ pageNumber: number; text: string; artKey: string | null }>;
     coverKey: string | null;
     /**
+     * The Format the Book was drawn in (ADR 0012), so every Edition lays
+     * the page out at the shape the art was made for. Absent on a Book made
+     * before Formats existed, which was always portrait.
+     */
+    format?: "portrait" | "landscape" | "square";
+    /**
      * The pinned bindings, frozen permanently (ADR 0002). A composed Story
      * (ADR 0009) pinned no Skeleton version — its Arc was frozen in the
      * Blueprint instead — so this is null for every Book made from one.

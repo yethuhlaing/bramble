@@ -6,18 +6,19 @@ import type { Storage } from "@bramble/storage";
 import { page, scenario, story } from "@bramble/db/schema/story";
 import {
     NonRetriableError,
-    fanOut,
+    Semaphore,
     type EventPayload,
+    type GenerationConcurrency,
     type StepRunner,
 } from "@bramble/jobs";
 import {
     arcSteers,
-    authoredText,
     buildPagePlan,
-    checkReadingLevel,
     childDisplayName,
+    influenceLines,
     parseSkeleton,
-    renderPageText,
+    resolveStorySettings,
+    sceneNoteSchema,
     skeletonFromArc,
     steersFrom,
     type StoryContext,
@@ -25,13 +26,15 @@ import {
     type IntakeAnswers,
     type PagePlan,
     type ParentLetter,
+    type PlannedPage,
     type Sensitivities,
     type Skeleton,
+    type StorySettings,
 } from "@bramble/story";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { describeFailure, GuardianFacingError, logFailure } from "../failure";
+import { describeFailure, logFailure } from "../failure";
 import { widenSensitivities } from "../household";
 import { notifyStoryReady } from "../notify";
 import {
@@ -44,16 +47,10 @@ import {
     type PreGenerationResult,
 } from "../safety";
 import { generateCover, illustratePage } from "./illustrateStory";
+import { GateRejectedError, writePageText } from "./writePage";
 
 /** Job progress outlives the run by enough margin for a client to reconnect. */
 const PROGRESS_TTL_SECONDS = 60 * 60;
-
-/**
- * How many times one Page's text may be asked for before a Reading Level
- * violation fails the Story. Small: each attempt is a paid model call, and a
- * level the model cannot hit in three tries will not be hit in ten.
- */
-const READING_LEVEL_ATTEMPTS = 3;
 
 /**
  * The structured half of a progress event (`ProgressEvent.data`).
@@ -106,10 +103,15 @@ export async function runGenerateStory(
     services: GenerateStoryServices,
     payload: EventPayload<"story/generate">,
     runnerStep: StepRunner,
-    concurrency: number,
+    /** One ceiling for both providers, or one each (ADR 0012's pipeline). */
+    concurrency: number | GenerationConcurrency,
 ): Promise<{ storyId: string; status: "ready_for_review" | "failed" }> {
     const { db, ai, cache } = services;
     const { storyId, requestId } = payload;
+    const limits: GenerationConcurrency =
+        typeof concurrency === "number"
+            ? { text: concurrency, image: concurrency }
+            : concurrency;
 
     /**
      * Every step, with the pointless retries taken out.
@@ -174,6 +176,8 @@ export async function runGenerateStory(
         hasTitle: boolean;
         hasParentLetter: boolean;
         hasCover: boolean;
+        /** The Story Settings frozen on the Blueprint (ADR 0012), resolved. */
+        settings: StorySettings;
         /**
          * How many Pages the plan will have. Computed inside the load step so
          * the very first progress event can already size the Story; the plan
@@ -283,6 +287,12 @@ export async function runGenerateStory(
                 row.intakeAnswers as IntakeAnswers,
                 { steers },
             ).pages.length;
+            // The frozen Blueprint's Settings; a Story started before the
+            // Blueprint carried them reads the Brief's, then the defaults.
+            const storySettings = resolveStorySettings(
+                row.blueprint?.settings ?? row.brief?.settings,
+                row.createdAt,
+            );
             const written = existingPages.map((p) => p.pageNumber);
             const illustrated = existingPages
                 .filter((p) => p.artKey !== null)
@@ -362,6 +372,7 @@ export async function runGenerateStory(
                 hasTitle: row.title !== null && row.dedication !== null,
                 hasParentLetter: row.parentLetter !== null,
                 hasCover: row.coverKey !== null,
+                settings: storySettings,
             };
         })) as Loaded;
 
@@ -397,7 +408,11 @@ export async function runGenerateStory(
             loaded.skeleton,
             loaded.profile,
             loaded.intake,
-            { steers: loaded.steers, context: loaded.context },
+            {
+                steers: loaded.steers,
+                context: loaded.context,
+                settings: loaded.settings,
+            },
         );
 
         // Progress counts every expensive unit: a text and an illustration
@@ -419,106 +434,115 @@ export async function runGenerateStory(
             illustrated: [...illustratedPages].sort((a, b) => a - b),
             cover: coverPainted,
         });
+        const doneUnits = () =>
+            donePages.size + illustratedPages.size + (coverPainted ? 1 : 0);
+        const working = (message: string) =>
+            cache.publishProgress(
+                storyId,
+                {
+                    state: "working",
+                    ratio: Math.min(doneUnits() / totalUnits, 0.99),
+                    message,
+                    terminal: false,
+                    data: units(),
+                },
+                PROGRESS_TTL_SECONDS,
+            );
+
+        /**
+         * The pipeline (ADR 0012). Text calls and image calls answer to two
+         * different rate limits, so each takes a slot from its own
+         * semaphore, and nothing waits for a phase to end: a Page's
+         * illustration starts the moment its text is written, the title
+         * and the Parent Letter are written alongside the Pages, and the
+         * Cover is drawn as soon as there is a title to draw it for. Wall
+         * time is roughly max(texts, images) rather than their sum.
+         *
+         * Every expensive unit is still exactly one step (the README's
+         * rule), so each retries alone and single-Page regeneration stays
+         * the same code path.
+         */
+        const textSlots = new Semaphore(limits.text);
+        const imageSlots = new Semaphore(limits.image);
+        /**
+         * One failure halts the run: nothing new starts after it, and the
+         * calls already in flight are allowed to land (each is its own step,
+         * so what they made is kept for the resume). The first real error
+         * is what the Guardian is told about; the halts are not errors.
+         */
+        let halted = false;
+        const guarded =
+            (slots: Semaphore) =>
+            <T>(id: string, work: () => Promise<T>) =>
+                slots.use(() => {
+                    if (halted) throw new HaltedError();
+                    return step.run(id, work) as Promise<T>;
+                });
+        const textStep = guarded(textSlots);
+        const imageStep = guarded(imageSlots);
 
         // One Page's text = one model call = one step.
-        await fanOut(
-            step,
-            plan.pages,
-            { concurrency, stepId: (p) => `page-${p.pageNumber}` },
-            async (planned) => {
-                // Already written by an earlier run, and possibly edited
-                // since: generating it again would overwrite a Guardian.
-                if (donePages.has(planned.pageNumber)) {
-                    return planned.pageNumber;
-                }
-                const schema = z.object(
-                    Object.fromEntries(
-                        planned.slots.map((slot) => [
-                            slot.name,
-                            z.string().min(1),
-                        ]),
-                    ),
-                );
-                // S5: Reading Level is measured on the output, never assumed
-                // from the template (ADR 0003). A violating draft is discarded
-                // and asked for again with the rules it broke quoted back, because
-                // one over-long sentence is a model slip, not a reason to lose the
-                // Story. Only an exhausted budget fails, with the concrete rule.
-                const level = loaded!.profile.readingLevel;
-                let text = "";
-                let violations: string[] = [];
-                for (
-                    let attempt = 1;
-                    attempt <= READING_LEVEL_ATTEMPTS;
-                    attempt += 1
-                ) {
-                    const { value } = await ai.text.generate(
-                        {
-                            role: "text.bulk",
-                            schema,
-                            prompt:
-                                violations.length === 0
-                                    ? planned.prompt
-                                    : `${planned.prompt}\n\nYour previous attempt broke the reading level: ` +
-                                      `${violations.join("; ")}. Rewrite it so every rule holds.`,
-                        },
-                        { requestId },
-                    );
-                    text = renderPageText(planned, value);
-                    // Measured on what the model wrote, not on the rendered
-                    // Page: the template around the slots is fixed and chosen
-                    // by Age Band, so a cap it breaks repeats identically on
-                    // every attempt and would lose the Story (ADR 0003).
-                    const readingReport = checkReadingLevel(
-                        authoredText(planned, value),
-                        level,
-                    );
-                    if (readingReport.ok) {
-                        violations = [];
-                        break;
-                    }
-                    violations = readingReport.violations;
-                }
-                if (violations.length > 0) {
-                    throw new ReadingLevelViolationError(level, violations);
-                }
-                // S14 gate 2: a not-ok output is discarded, never persisted.
-                const verdict = await postGenerationGate(
-                    ai,
-                    { text, sensitivities: loaded!.sensitivities },
-                    { requestId },
-                );
-                if (!verdict.ok) {
-                    throw new GateRejectedError(verdict.reason);
-                }
-                await db.insert(page).values({
-                    storyId,
-                    pageNumber: planned.pageNumber,
-                    beatId: planned.beatId,
-                    variantId: planned.variantId,
-                    text,
-                });
-                donePages.add(planned.pageNumber);
-                await cache.publishProgress(
-                    storyId,
-                    {
-                        state: "working",
-                        ratio: planned.pageNumber / totalUnits,
-                        message: `page ${planned.pageNumber} of ${plan.pageCount}`,
-                        terminal: false,
-                        data: units(),
-                    },
-                    PROGRESS_TTL_SECONDS,
-                );
+        const writePage = async (planned: PlannedPage): Promise<number> => {
+            // Already written by an earlier run, and possibly edited
+            // since: generating it again would overwrite a Guardian.
+            if (donePages.has(planned.pageNumber)) {
                 return planned.pageNumber;
-            },
-        );
+            }
+            const { text, sceneNote } = await writePageText(
+                ai,
+                {
+                    planned,
+                    readingLevel: loaded!.profile.readingLevel,
+                    sensitivities: loaded!.sensitivities,
+                },
+                { requestId },
+            );
+            await db.insert(page).values({
+                storyId,
+                pageNumber: planned.pageNumber,
+                beatId: planned.beatId,
+                variantId: planned.variantId,
+                text,
+                sceneNote,
+            });
+            donePages.add(planned.pageNumber);
+            await working(`page ${planned.pageNumber} of ${plan.pageCount}`);
+            return planned.pageNumber;
+        };
 
-        // S6: title, dedication and the Parent Letter, generated after the
-        // Pages without the Guardian being asked. They are stored on the
-        // Story row, not on a Page, so a later Page regeneration (S10) can
-        // never touch them or a Guardian's edits to them.
-        await step.run("title-dedication", async () => {
+        // S8: one Page's illustration = one image call = one step, so a
+        // single Page's art retries alone and S9's single-Page redo is just
+        // `illustratePage` again. Likeness anchors (Character Sheet of the
+        // pinned Profile Version + House Style) live inside `illustratePage`.
+        const drawPage = async (planned: PlannedPage) => {
+            if (illustratedPages.has(planned.pageNumber)) return null;
+            const { artKey } = await illustratePage(
+                services,
+                { storyId, pageNumber: planned.pageNumber },
+                { requestId },
+            );
+            illustratedPages.add(planned.pageNumber);
+            await working(
+                `illustration ${planned.pageNumber} of ${plan.pageCount}`,
+            );
+            return artKey;
+        };
+
+        const pageChain = async (planned: PlannedPage) => {
+            const n = planned.pageNumber;
+            await textStep(`page-${n}`, () => writePage(planned));
+            donePages.add(n);
+            await imageStep(`illustration-${n}`, () => drawPage(planned));
+            illustratedPages.add(n);
+        };
+
+        // S6: title, dedication and the Parent Letter, generated without
+        // the Guardian being asked. They are stored on the Story row, not
+        // on a Page, so a later Page regeneration (S10) can never touch
+        // them or a Guardian's edits to them.
+        const writeTitle = async () => {
+            // A resume keeps the title it has, edited or not; a missing
+            // Cover note then falls back inside `generateCover`.
             if (loaded!.hasTitle) return;
             const { value } = await ai.text.generate(
                 {
@@ -526,12 +550,22 @@ export async function runGenerateStory(
                     schema: z.object({
                         title: z.string().min(1),
                         dedication: z.string().min(1),
+                        // Optional for the same reason as a page's: a model
+                        // that drops it costs the Cover its note, not the run.
+                        coverSceneNote: sceneNoteSchema.optional(),
                     }),
-                    prompt:
+                    prompt: [
                         `Write the title and the dedication for a storybook ` +
-                        `for ${loaded!.displayName} about "${loaded!.scenarioTitle}". ` +
-                        `The title is short and child-facing; the dedication ` +
-                        `is one warm sentence to the child.`,
+                            `for ${loaded!.displayName} about "${loaded!.scenarioTitle}". ` +
+                            `The title is short and child-facing; the dedication ` +
+                            `is one warm sentence to the child.`,
+                        "",
+                        ...influenceLines(loaded!.settings, "writer"),
+                        "",
+                        "Also write a coverSceneNote for the illustrator: one or two sentences describing the cover as a single picture — " +
+                            `${loaded!.profile.name} in the place where this story happens, warm and inviting, looking toward the reader. ` +
+                            "Describe people and places, never words, signs or letters. Keep the top third of the picture quiet, because the title will be printed over it.",
+                    ].join("\n"),
                 },
                 { requestId },
             );
@@ -539,7 +573,9 @@ export async function runGenerateStory(
             const verdict = await postGenerationGate(
                 ai,
                 {
-                    text: `${value.title}\n${value.dedication}`,
+                    text: [value.title, value.dedication, value.coverSceneNote]
+                        .filter(Boolean)
+                        .join("\n"),
                     sensitivities: loaded!.sensitivities,
                 },
                 { requestId },
@@ -549,11 +585,15 @@ export async function runGenerateStory(
             }
             await db
                 .update(story)
-                .set({ title: value.title, dedication: value.dedication })
+                .set({
+                    title: value.title,
+                    dedication: value.dedication,
+                    coverSceneNote: value.coverSceneNote ?? null,
+                })
                 .where(eq(story.id, storyId));
-        });
+        };
 
-        await step.run("parent-letter", async () => {
+        const writeParentLetter = async () => {
             if (loaded!.hasParentLetter) return;
             const { value } = await ai.text.generate(
                 {
@@ -604,63 +644,49 @@ export async function runGenerateStory(
                 .update(story)
                 .set({ parentLetter: letter })
                 .where(eq(story.id, storyId));
-        });
-
-        // S8: one Page's illustration = one image call = one step, so a
-        // single Page's art retries alone and S9's single-Page redo is just
-        // `illustratePage` again. Likeness anchors (Character Sheet of the
-        // pinned Profile Version + House Style) live inside `illustratePage`.
-        await fanOut(
-            step,
-            plan.pages,
-            { concurrency, stepId: (p) => `illustration-${p.pageNumber}` },
-            async (planned) => {
-                if (illustratedPages.has(planned.pageNumber)) return null;
-                const { artKey } = await illustratePage(
-                    services,
-                    { storyId, pageNumber: planned.pageNumber },
-                    { requestId },
-                );
-                illustratedPages.add(planned.pageNumber);
-                await cache.publishProgress(
-                    storyId,
-                    {
-                        state: "working",
-                        ratio:
-                            (plan.pageCount + planned.pageNumber) / totalUnits,
-                        message: `illustration ${planned.pageNumber} of ${plan.pageCount}`,
-                        terminal: false,
-                        data: units(),
-                    },
-                    PROGRESS_TTL_SECONDS,
-                );
-                return artKey;
-            },
-        );
+        };
 
         // The Cover (title + Hero art) is its own step for the same reason.
-        await step.run("cover", async () => {
-            if (loaded!.hasCover) return;
+        const drawCover = async () => {
+            if (loaded!.hasCover) return null;
             const { coverKey } = await generateCover(
                 services,
                 { storyId },
                 { requestId },
             );
             coverPainted = true;
-            await cache.publishProgress(
-                storyId,
-                {
-                    state: "working",
-                    ratio: (plan.pageCount * 2 + 1) / totalUnits,
-                    message: "cover",
-                    terminal: false,
-                    data: units(),
-                },
-                PROGRESS_TTL_SECONDS,
-            );
+            await working("cover");
             return coverKey;
-        });
+        };
 
+        const backMatter = async () => {
+            await textStep("title-dedication", writeTitle);
+            await Promise.all([
+                textStep("parent-letter", writeParentLetter),
+                imageStep("cover", drawCover).then(() => {
+                    coverPainted = true;
+                }),
+            ]);
+        };
+
+        const outcomes = await Promise.allSettled([
+            ...plan.pages.map((planned) =>
+                pageChain(planned).catch((error: unknown) => {
+                    halted = true;
+                    throw error;
+                }),
+            ),
+            backMatter().catch((error: unknown) => {
+                halted = true;
+                throw error;
+            }),
+        ]);
+        const failure = outcomes.find(
+            (outcome): outcome is PromiseRejectedResult =>
+                outcome.status === "rejected" &&
+                !(outcome.reason instanceof HaltedError),
+        );
+        if (failure) throw failure.reason;
         await step.run("finish", async () => {
             await db
                 .update(story)
@@ -747,24 +773,10 @@ export async function runGenerateStory(
     }
 }
 
-/** A safety gate said no: the outcome is "refused", not an error. */
-class GateRejectedError extends GuardianFacingError {
-    constructor(reason: string) {
-        super(`Blocked by a safety gate: ${reason}`, "refused");
-        this.name = "GateRejectedError";
-    }
-}
-
-/**
- * Generated text broke the Reading Level's rules (S5). The message is the
- * Guardian-facing failure reason, so it names the level and each violation.
- */
-class ReadingLevelViolationError extends GuardianFacingError {
-    constructor(level: string, violations: string[]) {
-        super(
-            `Generated text violates the ${level} Reading Level: ${violations.join("; ")}`,
-            "reading_level",
-        );
-        this.name = "ReadingLevelViolationError";
+/** Not a failure of its own: this unit never started because another unit failed. */
+class HaltedError extends Error {
+    constructor() {
+        super("Generation halted after an earlier failure");
+        this.name = "HaltedError";
     }
 }

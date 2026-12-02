@@ -7,6 +7,7 @@ import {
     CharacterCard,
     HOTSPOT,
 } from "@/components/character-card";
+import DownloadPdfButton from "@/components/library/download-pdf-button";
 import { PageHeading, PageShell, SquiggleWord } from "@/components/chrome/page";
 import type { Shelf, ShelfBook } from "@/server/library";
 
@@ -131,36 +132,44 @@ function BookOnShelf({
             : `read ${book.rereadCount} ${book.rereadCount === 1 ? "time" : "times"}`;
 
     return (
-        <Link
-            href={`/library/${childId}/${book.id}`}
-            aria-label={`Open “${title}” — ${reads}`}
-            className={`${HOTSPOT} w-36 shrink-0 md:w-44 hover:-translate-y-2 active:translate-y-0`}
-        >
-            <span
-                className={`sketch-line relative block h-52 w-full overflow-hidden rounded-l-sm rounded-r-xl shadow-[0_14px_28px_-14px_color-mix(in_oklab,var(--ink)_35%,transparent)] md:h-64 ${COVER_TONES[index % COVER_TONES.length]}`}
+        <div className="flex w-36 shrink-0 flex-col items-center md:w-44">
+            <Link
+                href={`/library/${childId}/${book.id}`}
+                aria-label={`Open “${title}” — ${reads}`}
+                className={`${HOTSPOT} w-full hover:-translate-y-2 active:translate-y-0`}
             >
-                {book.coverUrl ? (
-                    // Signed, short-lived R2 URLs (S13): no loader, no proxy.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                        src={book.coverUrl}
-                        alt=""
-                        className="h-full w-full object-cover"
-                    />
-                ) : null}
-                {/* The spine: the edge a Book shows when it stands up. */}
                 <span
-                    aria-hidden
-                    className="bg-ink/10 absolute inset-y-0 left-0 w-3"
-                />
-                <span className="bg-paper/90 text-ink absolute inset-x-0 bottom-0 px-2 py-1.5 pl-4 text-center text-sm leading-tight font-semibold backdrop-blur-[2px]">
-                    {title}
+                    className={`sketch-line relative block h-52 w-full overflow-hidden rounded-l-sm rounded-r-xl shadow-[0_14px_28px_-14px_color-mix(in_oklab,var(--ink)_35%,transparent)] md:h-64 ${COVER_TONES[index % COVER_TONES.length]}`}
+                >
+                    {book.coverUrl ? (
+                        // Signed, short-lived R2 URLs (S13): no loader, no proxy.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                            src={book.coverUrl}
+                            alt=""
+                            className="h-full w-full object-cover"
+                        />
+                    ) : null}
+                    {/* The spine: the edge a Book shows when it stands up. */}
+                    <span
+                        aria-hidden
+                        className="bg-ink/10 absolute inset-y-0 left-0 w-3"
+                    />
+                    <span className="bg-paper/90 text-ink absolute inset-x-0 bottom-0 px-2 py-1.5 pl-4 text-center text-sm leading-tight font-semibold backdrop-blur-[2px]">
+                        {title}
+                    </span>
                 </span>
-            </span>
-            <span className="mt-2 block text-center text-xs text-muted-foreground">
-                {reads}
-            </span>
-        </Link>
+                <span className="mt-2 block text-center text-xs text-muted-foreground">
+                    {reads}
+                </span>
+            </Link>
+            {/* Nobody reads on the web; the PDF is the Book they keep. */}
+            <DownloadPdfButton
+                childId={childId}
+                bookId={book.id}
+                className="hand mt-1 cursor-pointer text-sm underline decoration-ink/25 underline-offset-4 disabled:opacity-60"
+            />
+        </div>
     );
 }
 

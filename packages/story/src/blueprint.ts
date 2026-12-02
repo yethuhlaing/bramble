@@ -15,6 +15,7 @@ import {
 import type { EngineProfile } from "./engine";
 import { applyLexicon, type LexiconTerm } from "./lexicon";
 import type { Sensitivities } from "./safety";
+import { resolveStorySettings, type StorySettings } from "./settings";
 import type { SkeletonKind } from "./skeleton";
 
 /**
@@ -74,6 +75,11 @@ export type Blueprint = {
     notes: BriefNote[];
     /** Whether any arc line is the agent's rather than the plain fallback. */
     composed: boolean;
+    /**
+     * The Story Settings (ADR 0012), resolved to defaults, so what is frozen
+     * is complete: a Blueprint never records "whatever the default was".
+     */
+    settings: StorySettings;
     /**
      * Composed lines that did not survive `acceptComposed`, with why. Never
      * shown to a Guardian — the plain line simply stands in its place — but
@@ -237,6 +243,7 @@ export function buildBlueprint(input: BlueprintInput): Blueprint {
         notes: [...input.brief.notes],
         composed,
         rejected,
+        settings: resolveStorySettings(input.brief.settings),
     };
 }
 

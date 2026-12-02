@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "647e65dc-f802-469f-aecc-f142d7eb3dfc",
+  "prevIds": [
+    "ef9d24bf-48ca-48af-ae73-35143ed59539"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "page",
+        "scene_note"
+      ],
+      "writes": [
+        "s|col|public.page.scene_note",
+        "n|col|public.page.scene_note",
+        "e|col|public.page.scene_note"
+      ],
+      "reads": [
+        "n|tbl|public.page",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "cover_scene_note"
+      ],
+      "writes": [
+        "s|col|public.story.cover_scene_note",
+        "n|col|public.story.cover_scene_note",
+        "e|col|public.story.cover_scene_note"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "page",
+        "name": "scene_note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story",
+        "name": "cover_scene_note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

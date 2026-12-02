@@ -1,5 +1,7 @@
 import { createAi, overridesFromEnv } from "@bramble/ai";
+import { runEditStory } from "@bramble/api/jobs/editStory";
 import { runGenerateStory } from "@bramble/api/jobs/generateStory";
+import { runRenderEditions } from "@bramble/api/jobs/renderEditions";
 import { createAuth, createPayments, hasGoogleOAuth } from "@bramble/auth";
 import { createCache } from "@bramble/cache";
 import { createDb } from "@bramble/db";
@@ -69,6 +71,8 @@ export const jobsConfig = {
     INNGEST_EVENT_KEY: ENV.INNGEST_EVENT_KEY,
     INNGEST_SIGNING_KEY: ENV.INNGEST_SIGNING_KEY,
     INNGEST_CONCURRENCY_LIMIT: ENV.INNGEST_CONCURRENCY_LIMIT ?? 4,
+    AI_TEXT_CONCURRENCY: ENV.AI_TEXT_CONCURRENCY ?? 8,
+    AI_IMAGE_CONCURRENCY: ENV.AI_IMAGE_CONCURRENCY ?? 8,
     // Signature verification is mandatory everywhere else. This flag is
     // derived from NODE_ENV and nothing else.
     INNGEST_ALLOW_UNSIGNED: isDevelopment,
@@ -107,8 +111,48 @@ const generateStory = inngest.createFunction(
             },
             event.data,
             step,
-            jobsConfig.INNGEST_CONCURRENCY_LIMIT,
+            {
+                text: jobsConfig.AI_TEXT_CONCURRENCY,
+                image: jobsConfig.AI_IMAGE_CONCURRENCY,
+            },
         );
+    },
+);
+
+/**
+ * An editing turn's actions (ADR 0012), carried out through the same writer
+ * and illustrator generation uses, under the same two ceilings.
+ */
+const editStory = inngest.createFunction(
+    {
+        id: "story-edit",
+        name: "Carry out a Story edit",
+        concurrency: { limit: jobsConfig.INNGEST_CONCURRENCY_LIMIT },
+        triggers: [EVENTS["story/edit"]],
+    },
+    ({ event, step }) => {
+        tagRequest(event.data.requestId);
+        return runEditStory({ db, ai, cache, storage }, event.data, step, {
+            text: jobsConfig.AI_TEXT_CONCURRENCY,
+            image: jobsConfig.AI_IMAGE_CONCURRENCY,
+        });
+    },
+);
+
+/**
+ * Editions at Finalise (S11, ADR 0012): the web Edition and the screen PDF,
+ * rendered as two parallel steps the moment a Book exists.
+ */
+const renderEditions = inngest.createFunction(
+    {
+        id: "book-render-editions",
+        name: "Render a Book's Editions",
+        concurrency: { limit: jobsConfig.INNGEST_CONCURRENCY_LIMIT },
+        triggers: [EVENTS["book/render-editions"]],
+    },
+    ({ event, step }) => {
+        tagRequest(event.data.requestId);
+        return runRenderEditions({ db, storage, cache }, event.data, step);
     },
 );
 
@@ -119,4 +163,6 @@ export const jobFunctions = [
         onRun: tagRequest,
     }),
     generateStory,
+    editStory,
+    renderEditions,
 ];

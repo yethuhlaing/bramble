@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { storySettingsSchema, type StorySettings } from "./settings";
+
 /**
  * The Brief (E17.1, revised again): what the Conversation actually gathered.
  *
@@ -58,8 +60,23 @@ export const storyBriefSchema = z.object({
     /** What this Story is about, in one line, in the agent's words. */
     summary: z.string().trim().min(1).max(BRIEF_SUMMARY_MAX_LENGTH),
     notes: z.array(briefNoteSchema).max(BRIEF_MAX_NOTES).default([]),
+    /**
+     * The Story Settings (ADR 0012): how this Story is told and drawn.
+     * Optional on the way in — a Brief written before Settings existed, or
+     * by a Guardian who never touched them, is a complete Brief — and
+     * resolved to the defaults wherever they are read.
+     */
+    settings: storySettingsSchema.optional(),
 });
 export type StoryBrief = z.infer<typeof storyBriefSchema>;
+
+/** Carries the Settings through a Brief rewrite; a turn that said nothing keeps them. */
+export function withSettings(
+    brief: StoryBrief,
+    settings: StorySettings | undefined,
+): StoryBrief {
+    return settings ? { ...brief, settings } : brief;
+}
 
 /** The typed output contract for the notes the agent reports each turn. */
 export function briefNotesSchema() {
@@ -121,6 +138,8 @@ export function acceptBrief(input: {
     notes?: readonly { label?: unknown; value?: unknown }[];
     /** Every Guardian line joined, used when the agent wrote no summary. */
     fallbackSummary: string;
+    /** The Settings as they stand after this turn, if any were ever set. */
+    settings?: StorySettings;
 }): StoryBrief {
     const written = input.summary?.trim() ?? "";
     const summary = (
@@ -129,6 +148,7 @@ export function acceptBrief(input: {
     return {
         summary,
         notes: acceptNotes(input.notes),
+        ...(input.settings ? { settings: input.settings } : {}),
     };
 }
 

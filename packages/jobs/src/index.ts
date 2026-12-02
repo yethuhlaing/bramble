@@ -29,8 +29,10 @@ export {
 export { serveGuard, type ServeGuardResult } from "./serve";
 export {
     NonRetriableError,
+    Semaphore,
     fanOut,
     type FanOutOptions,
+    type GenerationConcurrency,
     type StepRunner,
 } from "./steps";
 export type { Jobs, PublishOptions, PublishResult } from "./types";

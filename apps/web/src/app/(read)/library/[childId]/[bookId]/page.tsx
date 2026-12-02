@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import DownloadPdfButton from "@/components/library/download-pdf-button";
 import RecordReread from "@/components/library/record-reread";
+import ReviseButton from "@/components/library/revise-button";
 import { PictureBookReader } from "@/components/reader/picture-book-reader";
 import { loadWebEdition } from "@/server/edition";
 
@@ -51,9 +53,18 @@ export default async function ReadBookPage({
             <div className="absolute top-4 left-4 z-20">
                 <BackToShelf childId={childId} />
             </div>
+            <div className="absolute top-4 right-4 z-20 flex gap-2">
+                <ReviseButton childId={childId} bookId={bookId} />
+                <DownloadPdfButton
+                    childId={childId}
+                    bookId={bookId}
+                    className="rounded-full border-2 border-ink bg-paper/90 px-4 py-2 font-semibold text-sm text-ink shadow-[0_3px_0_0_var(--ink)] disabled:opacity-60"
+                />
+            </div>
             <PictureBookReader
                 title={edition.title}
                 coverUrl={edition.coverUrl}
+                format={edition.format}
                 dedication={edition.dedication}
                 pages={edition.pages}
                 watermark={edition.watermark}
@@ -73,13 +84,19 @@ function BackToShelf({ childId }: { childId: string }) {
     );
 }
 
-/** The Book exists but its Web Edition has not been rendered (S11). */
+/**
+ * The Book exists but its web Edition could not be read or rendered (S11).
+ * Rare since ADR 0012: the Edition is rendered at Finalise and, failing
+ * that, on the spot when the Book is opened — so this is a real error, not
+ * a wait.
+ */
 function NotReadableYet() {
     return (
         <div className="mx-auto max-w-md text-center">
-            <h1 className="text-2xl">This Book is not ready to read yet</h1>
+            <h1 className="text-2xl">This Book could not be opened</h1>
             <p className="mt-2 text-muted-foreground">
-                Its web edition has not been made. Try again in a moment.
+                Something went wrong making its reading copy. Try again in a
+                moment; the Book itself is safe on the shelf.
             </p>
         </div>
     );

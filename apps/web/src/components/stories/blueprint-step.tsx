@@ -18,6 +18,7 @@ import { useTRPC } from "@/utils/trpc";
 
 import { BackLink, NOTE_LINK, PRIMARY, QUIET, SHELL } from "./furniture";
 import { PipAtWork, PlanSketch } from "./plan-sketch";
+import { SettingsStrip } from "./settings-strip";
 
 /**
  * The Blueprint (E17.5, 17.6; ADR 0009): what we understood, before anything
@@ -236,6 +237,15 @@ export function BlueprintStep({
                         />
                     </Row>
                 ) : null}
+
+                <Row term="How it looks">
+                    <SettingsStrip
+                        settings={brief.settings}
+                        onChange={(settings) =>
+                            onBriefChange({ ...brief, settings })
+                        }
+                    />
+                </Row>
 
                 <Row term="Your words">
                     <LexiconEditor

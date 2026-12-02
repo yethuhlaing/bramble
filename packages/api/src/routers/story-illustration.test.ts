@@ -9,9 +9,12 @@ import { illustratePage } from "../jobs/illustrateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import {
     pageTextOf,
+    sceneNoteOf,
     startComposedStory,
     STORY_ARC,
     STORY_BACK_MATTER,
+    STORY_COVER_SCENE_NOTE,
+    STORY_PAGES,
     stubSafeStory,
     STORY_PROFILE,
 } from "../testing/story-fixture";
@@ -134,14 +137,17 @@ describe("story illustration and Cover (S8)", () => {
             expect(h.jobs.steps).toContain(`illustration-${n}`);
         }
         expect(h.jobs.steps).toContain("cover");
-        expect(maxInFlight).toBeLessThanOrEqual(CONCURRENCY);
+        // Text and image calls answer to separate ceilings (ADR 0012's
+        // pipeline), so one number given for both allows twice it overall.
+        expect(maxInFlight).toBeLessThanOrEqual(CONCURRENCY * 2);
     });
 
     it("retries one Page's illustration independently: one failure neither discards finished art nor restarts the Book", async () => {
         const { child, draft } = await createStoryFixture();
-        // Pages 1 and 2 (the first wave) finish; page 3's illustration fails.
+        // Page 3's illustration fails; every other unit either lands or
+        // never starts, and nothing already made is thrown away.
         h.ai.failNext(
-            "Scene illustration for Page 3",
+            "This is page 3 of 6, framed as",
             "server_error",
             "provider unavailable",
         );
@@ -150,10 +156,11 @@ describe("story illustration and Cover (S8)", () => {
 
         const rows = await pageRows(draft.id);
         expect(rows).toHaveLength(STORY_ARC.beats.length);
-        expect(rows[0]?.artKey).toBeTruthy();
-        expect(rows[1]?.artKey).toBeTruthy();
         expect(rows[2]?.artKey).toBeNull();
-        const firstPageKey = rows[0]?.artKey;
+        const drawn = rows.filter((r) => r.artKey !== null);
+        expect(drawn.length).toBeGreaterThan(0);
+        const firstDrawn = drawn[0]!;
+        const firstPageKey = firstDrawn.artKey;
 
         // The S9 entry point: re-illustrate exactly one Page.
         const retried = await illustratePage(
@@ -164,7 +171,10 @@ describe("story illustration and Cover (S8)", () => {
         const rowsAfter = await pageRows(draft.id);
         expect(rowsAfter[2]?.artKey).toBe(retried.artKey);
         // The rest of the Book is untouched: same art, same text.
-        expect(rowsAfter[0]?.artKey).toBe(firstPageKey);
+        expect(
+            rowsAfter.find((r) => r.pageNumber === firstDrawn.pageNumber)
+                ?.artKey,
+        ).toBe(firstPageKey);
         expect(rowsAfter.map((r) => r.text)).toEqual(rows.map((r) => r.text));
     });
 
@@ -201,10 +211,13 @@ describe("story illustration and Cover (S8)", () => {
         expect(oldKey).toBeTruthy();
 
         // A changed Page reads differently, so the scene art is redrawn.
+        // An edit clears the Scene Note (as `updatePageText` does), and the
+        // next illustration writes a fresh one from the new words.
         await h.db
             .update(page)
             .set({
                 text: "Ayla smiles bravely at the gate. " + pageTextOf("worry"),
+                sceneNote: null,
             })
             .where(eq(page.id, before!.id));
         const regenerated = await illustratePage(
@@ -226,17 +239,42 @@ describe("story illustration and Cover (S8)", () => {
         expect(row).toBeTruthy();
     });
 
-    it("produces a Cover carrying the title and the Hero art", async () => {
+    it("produces a Cover from its Scene Note and the Hero art, with no title lettered in (ADR 0012)", async () => {
         const { child, sheet, draft } = await createStoryFixture();
         const after = await generate(child.id, draft.id);
 
         expect(after.coverKey).toBeTruthy();
-        const cover = h.ai.imageCalls.find((c) => c.prompt.includes("Cover"));
+        const cover = h.ai.imageCalls.find((c) =>
+            c.prompt.includes("cover of the book"),
+        );
         expect(cover).toBeTruthy();
-        // The Cover carries the Story's generated title (S6), not the
-        // Scenario's; the Scenario title is only the fallback for a Story
-        // without one.
-        expect(cover?.prompt).toContain(TITLE);
+        // The title is set over the Cover's Text Well by the reader and the
+        // Editions, never painted: a title edit must not need a redraw, and
+        // a painted title is where gibberish lettering comes from.
+        expect(cover?.prompt).not.toContain(TITLE);
+        expect(cover?.prompt).toContain(STORY_COVER_SCENE_NOTE);
+        expect(cover?.prompt).toContain("no letters");
         expect(cover?.referenceImageUrls).toEqual([sheet.imageUrl]);
+    });
+
+    it("hands the illustrator the Scene Note, never the page's words (ADR 0012)", async () => {
+        const { child, draft } = await createStoryFixture();
+        await generate(child.id, draft.id);
+
+        const pageCalls = h.ai.imageCalls.filter((c) =>
+            c.prompt.includes("framed as"),
+        );
+        expect(pageCalls).toHaveLength(STORY_ARC.beats.length);
+        for (const [beatId, text] of STORY_PAGES) {
+            const call = pageCalls.find((c) =>
+                c.prompt.includes(sceneNoteOf(beatId)),
+            );
+            expect(call).toBeTruthy();
+            expect(call?.prompt).not.toContain(text);
+        }
+        const rows = await pageRows(draft.id);
+        expect(rows.map((r) => r.sceneNote)).toEqual(
+            STORY_ARC.beats.map((b) => sceneNoteOf(b.id)),
+        );
     });
 });

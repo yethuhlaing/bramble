@@ -4,7 +4,10 @@ import { eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { edition } from "@bramble/db/schema/edition";
+
 import { runGenerateStory } from "../jobs/generateStory";
+import { runRenderEditions } from "../jobs/renderEditions";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import {
     pageTextOf,
@@ -30,11 +33,30 @@ describe("Editions: web, screen PDF, print PDF, watermarking (S11)", () => {
     let h: AuthedHarness;
 
     /** One allow per moderation call, as in story-finalise.test.ts (S10). */
-    async function finalisedBook() {
+    async function finalisedBook(
+        settings?: Parameters<typeof startComposedStory>[0] extends string
+            ? { format: "portrait" | "landscape" | "square" }
+            : never,
+    ) {
         const child = await h.caller.child.create({ ...STORY_PROFILE });
         await h.caller.characterSheet.generate({ childId: child.id });
+        const input = startComposedStory(child.id);
         const started = await h.caller.story.start(
-            startComposedStory(child.id),
+            settings
+                ? {
+                      ...input,
+                      brief: {
+                          ...input.brief,
+                          settings: {
+                              format: settings.format,
+                              mood: "gentle",
+                              setting: "everyday",
+                              light: "daylight",
+                              season: "spring",
+                          },
+                      },
+                  }
+                : input,
         );
         stubSafeStory(h);
         await h.caller.story.generate({
@@ -70,10 +92,103 @@ describe("Editions: web, screen PDF, print PDF, watermarking (S11)", () => {
                         step,
                         2,
                     ),
+                "book/render-editions": (payload, step) =>
+                    runRenderEditions(
+                        {
+                            db: h.db,
+                            storage: h.context.storage,
+                            cache: h.context.cache,
+                        },
+                        payload,
+                        step,
+                    ),
             },
         });
         const health = await h.caller.platform.health();
         expect(health.dependencies.database).toBe(true);
+    });
+
+    it("Finalise renders the web Edition and the screen PDF by job, one step each, so a Book is readable and downloadable unasked (ADR 0012)", async () => {
+        const { childId, book: frozen } = await finalisedBook();
+
+        expect(h.jobs.published.map((e) => e.name)).toContain(
+            "book/render-editions",
+        );
+        expect(h.jobs.steps).toContain("edition-web");
+        expect(h.jobs.steps).toContain("edition-screen_pdf");
+
+        const rows = await h.db
+            .select()
+            .from(edition)
+            .where(eq(edition.bookId, frozen.id));
+        expect(rows.map((r) => r.medium).sort()).toEqual(["screen_pdf", "web"]);
+
+        // The reader opens what the job made, with no render of its own.
+        const before = rows.length;
+        const reader = await h.caller.edition.web({
+            childId,
+            bookId: frozen.id,
+        });
+        expect(reader.pages).toHaveLength(6);
+        expect(reader.format).toBe("portrait");
+        const after = await h.db
+            .select()
+            .from(edition)
+            .where(eq(edition.bookId, frozen.id));
+        expect(after).toHaveLength(before);
+
+        // The download is the job's PDF, signed for a short while.
+        const download = await h.caller.edition.download({
+            childId,
+            bookId: frozen.id,
+        });
+        expect(download.url).toMatch(
+            /^https:\/\/signed\.test\.invalid\/private\/edition\//,
+        );
+        expect(download.fileName).toMatch(/\.pdf$/);
+    });
+
+    it("a Book with no Editions yet gets them on first open and first download, through the same renderer (ADR 0012)", async () => {
+        const { childId, book: frozen } = await finalisedBook();
+        // As if the job never ran: a Book from before, or a job that failed.
+        await h.db.delete(edition).where(eq(edition.bookId, frozen.id));
+
+        const reader = await h.caller.edition.web({
+            childId,
+            bookId: frozen.id,
+        });
+        expect(reader.pages).toHaveLength(6);
+        const download = await h.caller.edition.download({
+            childId,
+            bookId: frozen.id,
+        });
+        expect(download.url).toBeTruthy();
+
+        const rows = await h.db
+            .select()
+            .from(edition)
+            .where(eq(edition.bookId, frozen.id));
+        expect(rows.map((r) => r.medium).sort()).toEqual(["screen_pdf", "web"]);
+    });
+
+    it("a landscape Book's PDF is a landscape page: the Format decides the geometry (ADR 0012)", async () => {
+        const { childId, book: frozen } = await finalisedBook({
+            format: "landscape",
+        });
+        expect(frozen.content.format).toBe("landscape");
+
+        const rendered = await h.caller.edition.render({
+            childId,
+            bookId: frozen.id,
+            medium: "screen_pdf",
+        });
+        const stored = await h.storage.get(
+            "private",
+            rendered.storageKey as Parameters<typeof h.storage.get>[1],
+        );
+        const doc = await PDFDocument.load(stored!.body);
+        expect(doc.getPage(0).getSize()).toEqual({ width: 720, height: 540 });
+        expect(doc.getPageCount()).toBe(7);
     });
 
     it("an Edition renders from a Book, and a re-render leaves the Book untouched (ADR 0002)", async () => {

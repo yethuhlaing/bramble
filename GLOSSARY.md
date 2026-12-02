@@ -118,8 +118,10 @@ _Avoid_: form, answers, intake
 
 **Arc**:
 The shape of one Story, composed for one Child from its Brief: a working
-title and one Plan Line per page. How many pages is fixed by the kind; what
-each page is comes from the conversation. The Arc is what a Guardian
+title and one Plan Line per page. The kind sets a ceiling on pages (a Short
+Story at most six, a Full Book at most twelve); what each page is comes from
+the conversation, and a page can be added, rewritten or removed up to that
+ceiling until the Story is finalised. The Arc is what a Guardian
 confirms, what is frozen on the Story at start, and the only thing each page
 is generated from.
 _Avoid_: outline, structure, skeleton
@@ -133,6 +135,12 @@ syntax, and re-checked against the Child's Sensitivities and Crisis Routing
 before a Guardian sees it and again on the way into the Story; one that fails
 is replaced by the plain arc's line for its position.
 _Avoid_: beat text, page summary, caption
+
+**Scene Note**:
+What the illustrator is told about one page: the moment, who is in it, the
+framing and the Text Well, written by the agent from the page's text. The
+page's words are never sent to the illustrator, so no lettering is painted.
+_Avoid_: image prompt, caption, description
 
 **Plain arc**:
 The generic arc a Story falls back to, line by line, when a composed line is
@@ -186,7 +194,11 @@ catalogue to land on — and it keeps a Brief of what it learns. At most five
 Guardian turns, after which the Brief goes to the Blueprint as it stands.
 While it is talking the agent is a listener, not an author: it never
 describes or begins the Story. Crisis Routing and moderation run on every
-Guardian turn, not only the first.
+Guardian turn, not only the first. After the Preview the same Conversation
+continues as an editor: a Guardian says what should be different and the
+agent turns it into actions — rewrite or redraw a page, add or remove one,
+change a Story Setting — carried out through the same writer, gates and
+illustrator the Story was made with (ADR 0012).
 
 A Conversation is **kept**, and is the unit a Guardian returns to. It is a
 row with its own address (`/stories/new/<id>`): the turns, the Brief and the
@@ -198,10 +210,12 @@ _Avoid_: chat, assistant, interview, session
 **Blueprint**:
 The plan shown before generation, and the one screen a Story is configured
 on — the title, what we understood, the Cast, the Arc, the notes the
-Conversation gathered and the Lexicon it will use. Every part of it is
-correctable without spending a Credit. Frozen on the Story when it starts, as
-the record of what was confirmed — and, for a composed Story, as the only
-record of the Arc it was generated from.
+Conversation gathered, the Story Settings and the Lexicon it will use. Every
+part of it is correctable without spending a Credit. Frozen on the Story when
+it starts, as the record of what was confirmed — and, for a composed Story,
+as the only record of the Arc it was generated from. An edit made by talking
+after the Preview amends it, so it stays the record of the Story as it now
+stands.
 _Avoid_: plan, preview (Preview is reading the Story itself)
 
 **Crisis Routing**:
@@ -212,6 +226,50 @@ a Situation before Mapping: a routed Situation never reaches a Skeleton.
 **Medical Disclaimer**:
 The statement that a Story is not therapy and not diagnosis, shown on
 sensitive Scenarios.
+
+### Story Settings
+
+**Story Settings**:
+The handful of per-Story choices that shape how a Story is told and drawn,
+never what it is about: Format, Mood, Setting, Light and Season. Every one has
+a default, none is asked before the first Preview (ADR 0008), all live in the
+Brief, are shown on the Blueprint and are frozen when the Story starts. Per
+Story only; never an account default (ADR 0011).
+_Avoid_: options, preferences, style, config
+
+**Influence**:
+What one Story Setting value contributes to generation: a short fragment for
+the writer and one for the illustrator, appended to a generic system prompt.
+Data, not code; one per value.
+_Avoid_: modifier, prompt snippet, style prompt
+
+**Format**:
+The shape of a Book's page: portrait, landscape or square. Decides the size
+every illustration and the Cover are drawn at, the geometry of every Edition
+and the reader's layout. Character Sheets are not pages and keep their own
+shape.
+_Avoid_: ratio, aspect, orientation, screen size
+
+**Mood**:
+The single emotional register of a Story: gentle, playful, brave, cosy or
+silly. Shapes the prose and the lighting, palette and pacing of the art,
+never the drawing style, which is the House Style's.
+_Avoid_: tone, vibe, feel
+
+**Setting**:
+Where a Story's pictures live: everyday, nature, dreamlike or adventure.
+Distinct from World Details, which are the real people, pets and things in
+the Child's life.
+_Avoid_: world, scene type, theme, backdrop
+
+**Light**:
+The time of day the pictures are lit for: morning, daylight, golden hour,
+dusk or night.
+_Avoid_: lighting, palette, time
+
+**Season**:
+The season the pictures are set in: spring, summer, autumn or winter.
+Defaults from the date the Story is made.
 
 ### Illustration
 
@@ -234,11 +292,19 @@ _Avoid_: reference image, model sheet, avatar
 The single visual style every illustration is drawn in. Owned, not chosen —
 there is no style picker. It is carried by the illustration prompt and by
 the Character Sheet every Page is drawn from; there is no style adapter and
-nothing per-Story to configure.
+nothing per-Story to configure except the Story Settings, which vary the
+lighting, palette and setting of the pictures inside it (ADR 0012).
 
 **Art QA**:
 Automatic rejection of a failed illustration — wrong character, malformed
 anatomy, stray text — before a Guardian ever sees it.
+
+**Text Well**:
+The quiet band at the bottom of every illustration, about a third of its
+height, that the illustrator leaves free of faces, objects and lettering so
+the page's words can be set over it. On the Cover it sits at the top, for the
+title. The same place on every page; never a choice.
+_Avoid_: caption area, text box, overlay, safe zone
 
 ### The thing being made
 
@@ -258,7 +324,9 @@ regenerable without the other.
 
 **Edition**:
 One rendering of a Book for a particular medium — web reader, screen PDF,
-print-at-home, hardcover. Several Editions, one Book.
+print-at-home, hardcover. Several Editions, one Book. Rendered by a job the
+moment a Story is finalised, so a Book is readable and downloadable without
+anyone asking for it.
 
 **Cover**:
 A Book's title and hero illustration.
@@ -271,6 +339,13 @@ doing, how to use it, and prompts for the conversation that follows.
 Approving a Story and locking it into a Book, which renders its Editions. The
 point after which content stops changing.
 _Avoid_: approve and lock, publish, complete
+
+**Revision**:
+A new Story cloned from a Book's frozen Blueprint and pages so a Guardian can
+keep editing — rewrite, add or remove a page, change a Story Setting — and
+finalise a new Book. The original Book is untouched (ADR 0002) and both sit
+in the Library.
+_Avoid_: edit, new version, update
 
 **Preview**:
 Reading a Story in full before finalising it. A Guardian always previews

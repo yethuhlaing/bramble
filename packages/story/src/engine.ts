@@ -1,6 +1,13 @@
 import type { IntakeAnswers } from "./intake";
 import { applyLexicon, lexiconGuidance, type LexiconTerm } from "./lexicon";
 import { readingLevelGuidance, type ReadingLevel } from "./reading-level";
+import {
+    framingFor,
+    influenceLines,
+    sceneNoteGuidance,
+    type Framing,
+    type StorySettings,
+} from "./settings";
 import type { AgeBand, Beat, Skeleton, Variant } from "./skeleton";
 
 /**
@@ -88,6 +95,12 @@ export type PlannedPage = {
     steer?: string;
     /** The family words `renderPageText` writes into the page, verbatim. */
     lexicon: LexiconTerm[];
+    /**
+     * How this page's picture is framed (ADR 0012). Chosen by position so
+     * no two adjacent pages are framed alike; the writer is told it when
+     * it writes the Scene Note and the illustrator when it draws.
+     */
+    framing: Framing;
 };
 
 export type PagePlan = {
@@ -232,11 +245,14 @@ function buildComposedPrompt(
     readingLevel: ReadingLevel,
     lexicon: readonly LexiconTerm[],
     context: StoryContext | undefined,
+    settings: StorySettings | undefined,
+    framing: Framing,
 ): string {
     const words = lexiconGuidance(lexicon);
     const variableLines = Object.entries(variables)
         .map(([name, value]) => `- ${name}: ${value}`)
         .join("\n");
+    const influences = settings ? influenceLines(settings, "writer") : [];
 
     return [
         "You are writing one page of a therapeutic picture book for a child.",
@@ -263,8 +279,11 @@ function buildComposedPrompt(
         ...(variableLines ? [`About this child:\n${variableLines}`, ""] : []),
         "Write it as the book's narration, in the third person, present or past tense consistently. Name the feeling plainly rather than explaining it. No moral, no lesson, and no sentence telling the child how to feel.",
         "",
+        ...(influences.length > 0 ? [...influences, ""] : []),
         ...(words ? [words, ""] : []),
         readingLevelGuidance(readingLevel),
+        "",
+        sceneNoteGuidance(framing),
     ].join("\n");
 }
 
@@ -275,6 +294,8 @@ function buildPrompt(
     readingLevel: ReadingLevel,
     lexicon: readonly LexiconTerm[],
     steer: string | undefined,
+    settings: StorySettings | undefined,
+    framing: Framing,
 ): string {
     const variableLines = Object.entries(variables)
         .map(([name, value]) => `- ${name}: ${value}`)
@@ -283,6 +304,7 @@ function buildPrompt(
         .map((slot) => `- ${slot.name}: ${slot.instruction}`)
         .join("\n");
     const words = lexiconGuidance(lexicon);
+    const influences = settings ? influenceLines(settings, "writer") : [];
     return [
         "You are writing one page of a therapeutic picture book for a child.",
         "The page text below is fixed. Fill ONLY the named slots; do not add, remove or reorder anything else.",
@@ -300,8 +322,11 @@ function buildPrompt(
             : []),
         `Slots to fill:\n${slotLines}`,
         "",
+        ...(influences.length > 0 ? [...influences, ""] : []),
         ...(words ? [words, ""] : []),
         readingLevelGuidance(readingLevel),
+        "",
+        sceneNoteGuidance(framing),
     ].join("\n");
 }
 
@@ -325,6 +350,13 @@ export type PagePlanOptions = {
      * the template already supplies the continuity.
      */
     context?: StoryContext;
+    /**
+     * The Story Settings (ADR 0012). Their writer Influences are appended
+     * to every page's prompt. Omitted, a plan is byte-identical to one made
+     * before Settings existed, except for the Scene Note the writer is now
+     * always asked for.
+     */
+    settings?: StorySettings;
 };
 
 /**
@@ -387,6 +419,7 @@ export function buildPagePlan(
          */
         const composedPage =
             isBareSlot(variant.guidance) && steer !== undefined;
+        const framing = framingFor(index + 1);
 
         return {
             pageNumber: index + 1,
@@ -404,6 +437,8 @@ export function buildPagePlan(
                       profile.readingLevel,
                       lexicon,
                       options.context,
+                      options.settings,
+                      framing,
                   )
                 : buildPrompt(
                       template,
@@ -412,11 +447,14 @@ export function buildPagePlan(
                       profile.readingLevel,
                       lexicon,
                       steer,
+                      options.settings,
+                      framing,
                   ),
             template,
             slots,
             variables,
             lexicon,
+            framing,
             ...(steer ? { steer } : {}),
         };
     });

@@ -63,18 +63,68 @@ export async function fanOut<Item, Result>(
 
     const results: Result[] = new Array(items.length);
 
-    for (let offset = 0; offset < items.length; offset += limit) {
-        const wave = items.slice(offset, offset + limit);
-        await Promise.all(
-            wave.map(async (item, waveIndex) => {
-                const index = offset + waveIndex;
-                results[index] = (await step.run(
-                    options.stepId(item, index),
-                    () => worker(item, index),
-                )) as Result;
-            }),
-        );
-    }
+    /**
+     * A sliding window, not waves: the moment one step finishes the next
+     * item starts, so one slow call holds up one slot rather than the whole
+     * batch. The ceiling is still exact.
+     */
+    const slots = new Semaphore(limit);
+    await Promise.all(
+        items.map(async (item, index) => {
+            results[index] = (await slots.use(
+                () =>
+                    step.run(options.stepId(item, index), () =>
+                        worker(item, index),
+                    ) as Promise<Result>,
+            )) as Result;
+        }),
+    );
 
     return results;
 }
+
+/**
+ * A counting semaphore: at most `limit` callers inside `use` at once.
+ *
+ * This is what lets two fan-outs with different ceilings — text calls and
+ * image calls answer to different rate limits — run interleaved in one job:
+ * each expensive call takes a slot from its own semaphore, and a Page's
+ * illustration can start the moment its text is written rather than after
+ * every text is.
+ */
+export class Semaphore {
+    private active = 0;
+    private readonly waiting: Array<() => void> = [];
+
+    constructor(private readonly limit: number) {
+        if (!Number.isFinite(limit) || limit < 1) {
+            throw new Error(
+                `Semaphore needs a limit of at least 1; received ${String(limit)}`,
+            );
+        }
+    }
+
+    async use<T>(work: () => Promise<T>): Promise<T> {
+        if (this.active >= this.limit) {
+            await new Promise<void>((resolve) => this.waiting.push(resolve));
+        }
+        this.active += 1;
+        try {
+            return await work();
+        } finally {
+            this.active -= 1;
+            this.waiting.shift()?.();
+        }
+    }
+}
+
+/**
+ * The ceilings a generation job runs under: how many text calls and how
+ * many image calls may be in flight at once. Two numbers because the two
+ * providers have two rate limits, and because the whole point of running
+ * them interleaved is that neither waits for the other.
+ */
+export type GenerationConcurrency = {
+    text: number;
+    image: number;
+};

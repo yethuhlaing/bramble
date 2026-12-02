@@ -7,29 +7,29 @@ import type { StorageKey } from "@bramble/storage";
 import {
     page,
     scenario,
-    skeletonVersion,
     story,
     type StoryStatus,
 } from "@bramble/db/schema/story";
 import {
     acceptArc,
+    acceptEditActions,
     ARC_BEAT_COUNTS,
     arcFromBlueprint,
     arcSteers,
-    authoredText,
     buildBlueprint,
     buildPagePlan,
     castFromProfile,
-    checkReadingLevel,
     composePrompt,
     composedArcSchema,
     composedArcSchemaFor,
     COMPOSE_SYSTEM,
+    EDIT_SYSTEM,
+    editPrompt,
+    editSchema,
+    editVerdictSchema,
     EngineError,
     parentLetterSchema,
-    parseSkeleton,
-    renderPageText,
-    steersFrom,
+    resolveStorySettings,
     revisionSchema,
     sensitiveScenarioNotice,
     situationFrom,
@@ -38,6 +38,7 @@ import {
     skeletonKindSchema,
     storyBriefSchema,
     type BlueprintTemplate,
+    type EditVerdict,
     type EngineProfile,
     type StoryBrief,
 } from "@bramble/story";
@@ -57,7 +58,10 @@ import {
 import { recordGenerationEvent } from "../generation-events";
 import { widenSensitivities } from "../household";
 import { illustratePage } from "../jobs/illustrateStory";
-import { postGenerationGate, preGenerationGate } from "../safety";
+import { NoPlanError, rebuildPagePlan } from "../jobs/plan";
+import { writePageText } from "../jobs/writePage";
+import { GuardianFacingError } from "../failure";
+import { preGenerationGate } from "../safety";
 import { childProcedure } from "../procedures/child";
 import { RETRY_BUDGETS, resolveTier } from "../tier";
 import { router } from "../index";
@@ -261,74 +265,30 @@ async function templateOf(
 }
 
 /**
- * The page plan a Story was generated from, rebuilt.
- *
- * A composed Story (ADR 0009) has no Skeleton version: its Arc was frozen
- * in the Blueprint at `start`, so that is what the plan comes from, and
- * `skeletonFromArc` turns it back into the Skeleton the engine plans. A
- * Story made before ADR 0009 still has its authored Skeleton. Either way the
- * result is the plan the job built, which is the only thing that makes a
- * regenerated Page a new attempt at the same page.
+ * The thread an editing turn continues (ADR 0010, ADR 0012): the one that
+ * made the Story, or — for a Story that came from no conversation, or a
+ * Revision cloned without one — a fresh thread closed to the front door
+ * and opened to the editor.
  */
-async function rebuildPagePlan(
+async function editThreadFor(
     db: Database,
-    storyRow: typeof story.$inferSelect,
-    engineProfile: EngineProfile,
-) {
-    const arc = storyRow.blueprint?.arc ?? [];
-    if (storyRow.skeletonVersionId === null) {
-        if (arc.length === 0) {
-            throw new TRPCError({
-                code: "PRECONDITION_FAILED",
-                message: "This Story has no confirmed plan to regenerate from",
-            });
-        }
-        return buildPagePlan(
-            skeletonFromArc(
-                arc.map((step) => ({
-                    id: step.beatId,
-                    label: step.label,
-                    line: step.line,
-                })),
-                storyRow.blueprint?.kind === "full" ? "full" : "short",
-            ),
-            engineProfile,
-            {},
-            {
-                steers: arcSteers(arc),
-                context: {
-                    title:
-                        storyRow.blueprint?.title ??
-                        `A story for ${engineProfile.name}`,
-                    summary:
-                        storyRow.blueprint?.summary ??
-                        storyRow.brief?.summary ??
-                        storyRow.situationText ??
-                        "",
-                    cast: storyRow.blueprint?.cast ?? [],
-                    arc: arc.map((step) => ({
-                        label: step.label,
-                        line: step.line,
-                    })),
-                },
-            },
-        );
-    }
-
-    const [version] = await db
+    existing: typeof story.$inferSelect,
+): Promise<typeof storyConversation.$inferSelect> {
+    const [thread] = await db
         .select()
-        .from(skeletonVersion)
-        .where(eq(skeletonVersion.id, storyRow.skeletonVersionId))
+        .from(storyConversation)
+        .where(eq(storyConversation.storyId, existing.id))
+        .orderBy(desc(storyConversation.updatedAt))
         .limit(1);
-    if (!version) {
-        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    }
-    return buildPagePlan(
-        parseSkeleton(version.content),
-        engineProfile,
-        storyRow.intakeAnswers,
-        { steers: steersFrom(arc) },
-    );
+    if (thread) return thread;
+    const opened = await openThread(db, existing.childId, {
+        title: existing.title ?? existing.blueprint?.title ?? null,
+        brief: existing.brief,
+        scenarioId: existing.scenarioId,
+        status: "started",
+    });
+    await saveThread(db, opened.id, { storyId: existing.id });
+    return { ...opened, storyId: existing.id };
 }
 
 /**
@@ -757,8 +717,7 @@ export const storyRouter = router({
             const { arc, composed } = acceptArc({
                 kind: input.kind,
                 proposed: proposed as
-                    | { title?: unknown; beats?: readonly unknown[] }
-                    | undefined,
+                    { title?: unknown; beats?: readonly unknown[] } | undefined,
                 childName: profile.name,
             });
 
@@ -1221,9 +1180,11 @@ export const storyRouter = router({
                 ctx.child.id,
             );
             assertEditable(existing.status);
+            // The Scene Note was written for the old words; the next
+            // illustration writes a fresh one from the Guardian's (ADR 0012).
             const [row] = await ctx.db
                 .update(page)
-                .set({ text: input.text })
+                .set({ text: input.text, sceneNote: null })
                 .where(
                     and(
                         eq(page.storyId, existing.id),
@@ -1330,7 +1291,18 @@ export const storyRouter = router({
              * not a page of a book the Guardian never confirmed.
              */
             const engineProfile = engineProfileFrom(profile);
-            const plan = await rebuildPagePlan(ctx.db, existing, engineProfile);
+            let plan: Awaited<ReturnType<typeof rebuildPagePlan>>;
+            try {
+                plan = await rebuildPagePlan(ctx.db, existing, engineProfile);
+            } catch (error) {
+                if (error instanceof NoPlanError) {
+                    throw new TRPCError({
+                        code: "PRECONDITION_FAILED",
+                        message: error.message,
+                    });
+                }
+                throw error;
+            }
             const planned = plan.pages.find(
                 (p) => p.pageNumber === input.pageNumber,
             );
@@ -1356,55 +1328,19 @@ export const storyRouter = router({
                 });
 
             try {
-                const schema = z.object(
-                    Object.fromEntries(
-                        planned.slots.map((slot) => [
-                            slot.name,
-                            z.string().min(1),
-                        ]),
-                    ),
-                );
-                const { value } = await ctx.ai.text.generate(
+                const { text, sceneNote } = await writePageText(
+                    ctx.ai,
                     {
-                        role: "text.bulk",
-                        schema,
-                        prompt: planned.prompt,
+                        planned,
+                        readingLevel: engineProfile.readingLevel,
+                        sensitivities: profile.sensitivities,
                     },
                     { requestId: ctx.requestId },
                 );
-                const text = renderPageText(planned, value);
-
-                // S5: measured on what the model wrote, exactly as in the
-                // job — the fixed template around the slots is the engine's,
-                // chosen by Age Band, and no regeneration can shorten it.
-                const report = checkReadingLevel(
-                    authoredText(planned, value),
-                    engineProfile.readingLevel,
-                );
-                if (!report.ok) {
-                    await audit("failed");
-                    throw new TRPCError({
-                        code: "BAD_REQUEST",
-                        message: `Regenerated text violates the ${engineProfile.readingLevel} Reading Level: ${report.violations.join("; ")}`,
-                    });
-                }
-                // S14 gate 2: a not-ok output is discarded, never persisted.
-                const verdict = await postGenerationGate(
-                    ctx.ai,
-                    { text, sensitivities: profile.sensitivities },
-                    { requestId: ctx.requestId },
-                );
-                if (!verdict.ok) {
-                    await audit("refused");
-                    throw new TRPCError({
-                        code: "BAD_REQUEST",
-                        message: `Blocked by a safety gate: ${verdict.reason}`,
-                    });
-                }
 
                 const [row] = await ctx.db
                     .update(page)
-                    .set({ text })
+                    .set({ text, sceneNote })
                     .where(eq(page.id, pageRow.id))
                     .returning();
                 if (!row) {
@@ -1413,6 +1349,17 @@ export const storyRouter = router({
                 await audit("succeeded", { pageNumber: input.pageNumber });
                 return row;
             } catch (error) {
+                // A refusal or a Reading Level miss is a recorded outcome
+                // with a Guardian-facing message, not a 500.
+                if (error instanceof GuardianFacingError) {
+                    await audit(
+                        error.code === "refused" ? "refused" : "failed",
+                    );
+                    throw new TRPCError({
+                        code: "BAD_REQUEST",
+                        message: error.message,
+                    });
+                }
                 if (!(error instanceof TRPCError)) {
                     await audit("failed");
                 }
@@ -1464,6 +1411,12 @@ export const storyRouter = router({
                 coverKey: existing.coverKey,
                 skeletonVersionId: existing.skeletonVersionId,
                 profileVersionId: existing.profileVersionId,
+                // The shape the art was drawn in (ADR 0012), so every
+                // Edition lays the page out to it.
+                format: resolveStorySettings(
+                    existing.blueprint?.settings ?? existing.brief?.settings,
+                    existing.createdAt,
+                ).format,
             };
 
             const [row] = await ctx.db
@@ -1481,7 +1434,359 @@ export const storyRouter = router({
                 .update(story)
                 .set({ status: "finalised" })
                 .where(eq(story.id, existing.id));
+
+            /**
+             * The Editions are rendered now, by job (ADR 0012): a Book is
+             * readable and downloadable minutes after Finalise without
+             * anyone asking. The tier is resolved here, where there is a
+             * session to resolve it for, and carried on the event: a job
+             * has no Guardian to ask Polar about. A publish that fails is
+             * not a failed Finalise — the Book exists, and opening it
+             * renders the Edition on the spot.
+             */
+            const watermark = (await resolveTier(ctx)) === "free";
+            try {
+                await ctx.jobs.publish(
+                    "book/render-editions",
+                    { bookId: row.id, childId: ctx.child.id, watermark },
+                    {
+                        requestId: ctx.requestId,
+                        idempotencyKey: `book-render-${row.id}`,
+                    },
+                );
+            } catch {
+                // Deliberately swallowed: see above.
+            }
             return row;
+        }),
+
+    /**
+     * One editing turn (ADR 0012): the Conversation continues after the
+     * Preview, and now it can act.
+     *
+     * The Guardian's line meets the same gate every turn meets, then an
+     * editor agent reads the book as it stands and answers with a line and
+     * a list of actions — rewrite this page, add one here, take that one
+     * out, change a Setting. The actions are checked against the pages that
+     * exist and the kind's ceiling, appended to the thread that made the
+     * Story, and carried out by job: the Story is `generating` until they
+     * land, then back in review. A turn with no actions is a question or an
+     * answer, and costs nothing beyond the call.
+     */
+    edit: childProcedure
+        .input(
+            z.object({
+                storyId: z.string().min(1),
+                text: situationSchema,
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            if (existing.status !== "ready_for_review") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        existing.status === "generating"
+                            ? "The Story is still being drawn; say more once it is back"
+                            : "Only a Story in review can be edited",
+                });
+            }
+            if (!existing.blueprint) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message: "This Story has no plan to edit",
+                });
+            }
+            const [pinned] = await ctx.db
+                .select()
+                .from(profileVersion)
+                .where(eq(profileVersion.id, existing.profileVersionId))
+                .limit(1);
+            if (!pinned) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            const rows = await ctx.db
+                .select()
+                .from(page)
+                .where(eq(page.storyId, existing.id))
+                .orderBy(asc(page.pageNumber));
+
+            const thread = await editThreadFor(ctx.db, existing);
+            const text = input.text.trim();
+
+            const audit = (
+                outcome: "succeeded" | "refused" | "failed",
+                outputs: unknown,
+            ) =>
+                recordGenerationEvent(ctx.db, {
+                    requestId: ctx.requestId,
+                    childId: ctx.child.id,
+                    kind: "conversation",
+                    inputs: {
+                        conversationId: thread.id,
+                        storyId: existing.id,
+                        edit: true,
+                        latest: text,
+                    },
+                    outputs,
+                    outcome,
+                });
+
+            const gate = await preGenerationGate(
+                ctx.ai,
+                {
+                    intakeText: text,
+                    scenario: { sensitive: false },
+                    improvised: false,
+                },
+                { requestId: ctx.requestId },
+            );
+            if (!gate.ok) {
+                await audit("refused", { reason: gate.reason });
+                if (gate.reason === "crisis") {
+                    return {
+                        outcome: "routed" as const,
+                        resources: gate.resources,
+                    };
+                }
+                return { outcome: "rejected" as const };
+            }
+
+            const pending = [
+                ...thread.transcript,
+                { role: "guardian" as const, text },
+            ];
+            const settings = resolveStorySettings(
+                existing.blueprint.settings ?? existing.brief?.settings,
+                existing.createdAt,
+            );
+            const arc = existing.blueprint.arc;
+            const prompt = editPrompt({
+                child: {
+                    name: pinned.name,
+                    ageBand: pinned.ageBand,
+                    pronouns: pinned.pronouns,
+                },
+                story: {
+                    title: existing.title ?? existing.blueprint.title ?? null,
+                    kind: existing.blueprint.kind === "full" ? "full" : "short",
+                    settings,
+                    pages: rows.map((row, index) => ({
+                        pageNumber: row.pageNumber,
+                        label: arc[index]?.label ?? `Page ${row.pageNumber}`,
+                        line: arc[index]?.line ?? "",
+                        text: row.text,
+                    })),
+                },
+                transcript: pending,
+            });
+
+            let verdict: EditVerdict;
+            try {
+                const { value } = await ctx.ai.text.generate(
+                    {
+                        role: "text.bulk",
+                        schema: editSchema(),
+                        system: EDIT_SYSTEM,
+                        prompt,
+                    },
+                    { requestId: ctx.requestId },
+                );
+                verdict = editVerdictSchema.parse(value);
+            } catch (error) {
+                await audit("failed", {
+                    error: error instanceof Error ? error.message : "unknown",
+                });
+                throw new TRPCError({
+                    code: "INTERNAL_SERVER_ERROR",
+                    message:
+                        "The editor did not answer. Nothing was changed; try again in a moment.",
+                });
+            }
+
+            const { accepted, refused } = acceptEditActions(verdict.actions, {
+                kind: existing.blueprint.kind === "full" ? "full" : "short",
+                pageCount: rows.length,
+            });
+
+            await saveThread(ctx.db, thread.id, {
+                transcript: [
+                    ...pending,
+                    { role: "agent", text: verdict.reply },
+                ],
+            });
+            await audit("succeeded", {
+                reply: verdict.reply,
+                actions: accepted,
+                refused,
+            });
+
+            if (accepted.length === 0) {
+                return {
+                    outcome: "answered" as const,
+                    reply: verdict.reply,
+                    actions: [],
+                    working: false,
+                };
+            }
+
+            const [updated] = await ctx.db
+                .update(story)
+                .set({ status: "generating" })
+                .where(eq(story.id, existing.id))
+                .returning();
+            await ctx.jobs.publish(
+                "story/edit",
+                { storyId: existing.id, actions: accepted },
+                {
+                    requestId: ctx.requestId,
+                    idempotencyKey: `story-edit-${existing.id}-${
+                        updated?.updatedAt.getTime() ?? 0
+                    }`,
+                },
+            );
+            return {
+                outcome: "answered" as const,
+                reply: verdict.reply,
+                actions: accepted,
+                working: true,
+            };
+        }),
+
+    /** The editing thread of a Story: every turn since the first telling. */
+    editThread: childProcedure
+        .input(z.object({ storyId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            const [thread] = await ctx.db
+                .select()
+                .from(storyConversation)
+                .where(eq(storyConversation.storyId, existing.id))
+                .orderBy(desc(storyConversation.updatedAt))
+                .limit(1);
+            return {
+                conversationId: thread?.id ?? null,
+                transcript: thread?.transcript ?? [],
+            };
+        }),
+
+    /**
+     * A Revision (ADR 0012): a new Story cloned from a Book's frozen
+     * content so a Guardian can keep editing — rewrite, add or remove a
+     * page, change a Setting — and finalise a new Book. The original Book
+     * is untouched (ADR 0002); both sit in the Library. The conversation
+     * that made the Book comes along, so the editor knows the whole story.
+     */
+    revise: childProcedure
+        .input(z.object({ bookId: z.string().min(1) }))
+        .mutation(async ({ ctx, input }) => {
+            const [found] = await ctx.db
+                .select()
+                .from(book)
+                .where(
+                    and(
+                        eq(book.id, input.bookId),
+                        eq(book.childId, ctx.child.id),
+                    ),
+                )
+                .limit(1);
+            if (!found) {
+                throw new TRPCError({
+                    code: "NOT_FOUND",
+                    message: "Book not found",
+                });
+            }
+            const source = await getStoryOrThrow(
+                ctx.db,
+                found.storyId,
+                ctx.child.id,
+            );
+            const rows = await ctx.db
+                .select()
+                .from(page)
+                .where(eq(page.storyId, source.id))
+                .orderBy(asc(page.pageNumber));
+
+            const [cloned] = await ctx.db
+                .insert(story)
+                .values({
+                    childId: source.childId,
+                    scenarioId: source.scenarioId,
+                    skeletonVersionId: source.skeletonVersionId,
+                    profileVersionId: source.profileVersionId,
+                    status: "ready_for_review",
+                    title: found.content.title,
+                    dedication: found.content.dedication,
+                    parentLetter: found.content.parentLetter,
+                    intakeAnswers: source.intakeAnswers,
+                    brief: source.brief,
+                    situationText: source.situationText,
+                    mapping: source.mapping,
+                    blueprint: source.blueprint,
+                    coverKey: found.content.coverKey,
+                    coverSceneNote: source.coverSceneNote,
+                })
+                .returning();
+            if (!cloned) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            // Content-addressed art keys are immutable objects (F2), so the
+            // Revision shares them until a page is drawn again.
+            if (rows.length > 0) {
+                await ctx.db.insert(page).values(
+                    rows.map((row) => ({
+                        storyId: cloned.id,
+                        pageNumber: row.pageNumber,
+                        beatId: row.beatId,
+                        variantId: row.variantId,
+                        text:
+                            found.content.pages.find(
+                                (p) => p.pageNumber === row.pageNumber,
+                            )?.text ?? row.text,
+                        sceneNote: row.sceneNote,
+                        artKey:
+                            found.content.pages.find(
+                                (p) => p.pageNumber === row.pageNumber,
+                            )?.artKey ?? row.artKey,
+                    })),
+                );
+            }
+            const [thread] = await ctx.db
+                .select()
+                .from(storyConversation)
+                .where(eq(storyConversation.storyId, source.id))
+                .orderBy(desc(storyConversation.updatedAt))
+                .limit(1);
+            await openThread(ctx.db, ctx.child.id, {
+                title: thread?.title ?? found.content.title ?? null,
+                brief: source.brief,
+                scenarioId: source.scenarioId,
+                status: "started",
+                transcript: thread?.transcript ?? [],
+            }).then((opened) =>
+                saveThread(ctx.db, opened.id, {
+                    storyId: cloned.id,
+                    arc: thread?.arc ?? null,
+                }),
+            );
+            await recordGenerationEvent(ctx.db, {
+                requestId: ctx.requestId,
+                childId: ctx.child.id,
+                kind: "story",
+                skeletonVersionId: source.skeletonVersionId,
+                inputs: { revisionOf: found.id, storyId: cloned.id },
+                outputs: null,
+                outcome: "succeeded",
+            });
+            return cloned;
         }),
 
     /** Every Story for this Child, newest first. */
