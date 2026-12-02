@@ -32,7 +32,7 @@ const STATS = [
 
 export function StatsBand() {
     return (
-        <section className="mx-auto w-full max-w-6xl px-5 md:px-8">
+        <section className="mx-auto w-full max-w-6xl px-5 pt-2 md:px-8">
             <div className="bg-cocoa text-cocoa-foreground grid gap-8 rounded-[2.5rem] px-8 py-10 sm:grid-cols-3 md:px-12">
                 {STATS.map(({ value, note, Mark, chip }) => (
                     <div key={value} className="flex items-center gap-4">

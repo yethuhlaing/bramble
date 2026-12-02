@@ -10,7 +10,7 @@ import { PlaceholderPhoto } from "./placeholder-photo";
 
 export function CtaBanner() {
     return (
-        <section className="mx-auto w-full max-w-6xl px-5 pt-6 pb-20 md:px-8">
+        <section className="mx-auto w-full max-w-6xl px-5 pt-4 pb-16 md:px-8">
             <div className="bg-sky relative grid items-center gap-8 overflow-hidden rounded-[2.5rem] p-8 text-white md:grid-cols-[1.4fr_1fr] md:p-14">
                 <StarMark className="absolute top-8 right-10 size-7 text-white/60" />
                 <div>

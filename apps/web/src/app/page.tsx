@@ -12,7 +12,6 @@ import { Pricing } from "@/components/landing/pricing";
 import { PromoDuo } from "@/components/landing/promo-duo";
 import { StatsBand } from "@/components/landing/stats-band";
 import { Testimonials } from "@/components/landing/testimonials";
-import { VideoTeaser } from "@/components/landing/video-teaser";
 
 import { auth } from "../services";
 
@@ -23,7 +22,6 @@ import { auth } from "../services";
  * It reads top to bottom as a pitch: the promise (hero), the proof
  * (stats), what you get (feature tiles), how it works (four steps), two
  * loud reasons to care (promo duo), the trust moment (empower split),
- * where it is going (video teaser),
  * who already trusts it (testimonials), what it costs (pricing), the
  * careful parent's questions (faq), and one last door (cta banner).
  *
@@ -48,7 +46,6 @@ export default async function LandingPage() {
                 <HowItWorks />
                 <PromoDuo />
                 <EmpowerSplit />
-                <VideoTeaser />
                 <Testimonials />
                 <Pricing />
                 <Faq />

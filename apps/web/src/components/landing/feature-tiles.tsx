@@ -46,7 +46,7 @@ const TILES = [
 
 export function FeatureTiles() {
     return (
-        <section className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-20">
+        <section className="mx-auto w-full max-w-6xl px-5 py-12 md:px-8 md:py-16">
             <div className="grid items-end gap-6 md:grid-cols-[1.2fr_1fr]">
                 <h2 className="text-4xl leading-tight text-balance md:text-5xl">
                     Smart little heroes, ready to{" "}

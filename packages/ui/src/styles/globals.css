@@ -50,12 +50,13 @@
 .light {
     color-scheme: light;
 
-    /* The page, by day: warm cream stock. */
-    --cream: oklch(0.966 0.015 85);
-    --paper: oklch(0.995 0.004 90);
+    /* The page, by day: near-white stock with the faintest warmth — no
+       yellow. Cards go pure white and lift off it on border + shadow. */
+    --cream: oklch(0.985 0.004 80);
+    --paper: oklch(1 0 0);
     --ink: oklch(0.3 0.045 45);
     --ink-soft: oklch(0.5 0.035 50);
-    --rule: oklch(0.89 0.014 80);
+    --rule: oklch(0.91 0.008 75);
 
     /* The crayon box. */
     --coral: oklch(0.67 0.185 42);
@@ -81,11 +82,11 @@
     /* The primary action is the orange crayon: a solid, friendly pill. */
     --primary: var(--coral);
     --primary-foreground: oklch(0.995 0.004 90);
-    --secondary: oklch(0.94 0.018 85);
+    --secondary: oklch(0.955 0.006 75);
     --secondary-foreground: var(--ink);
-    --muted: oklch(0.94 0.018 85);
+    --muted: oklch(0.955 0.006 75);
     --muted-foreground: var(--ink-soft);
-    --accent: oklch(0.93 0.02 85);
+    --accent: oklch(0.945 0.008 70);
     --accent-foreground: var(--ink);
     --destructive: oklch(0.55 0.2 27);
     --border: var(--rule);
@@ -101,7 +102,7 @@
     --sidebar-foreground: var(--ink);
     --sidebar-primary: var(--coral);
     --sidebar-primary-foreground: oklch(0.995 0.004 90);
-    --sidebar-accent: oklch(0.93 0.02 85);
+    --sidebar-accent: oklch(0.945 0.008 70);
     --sidebar-accent-foreground: var(--ink);
     --sidebar-border: var(--rule);
     --sidebar-ring: var(--coral);

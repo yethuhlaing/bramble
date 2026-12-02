@@ -32,7 +32,7 @@ export function Faq() {
     return (
         <section
             id="faq"
-            className="mx-auto w-full max-w-3xl scroll-mt-24 px-5 py-16 md:px-8 md:py-20"
+            className="mx-auto w-full max-w-3xl scroll-mt-24 px-5 py-12 md:px-8 md:py-16"
         >
             <div className="text-center">
                 <p className="eyebrow text-coral">Before you ask</p>

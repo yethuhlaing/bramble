@@ -10,15 +10,17 @@ import { PlaceholderPhoto } from "./placeholder-photo";
 /**
  * The "empower" split: chip, big serif claim, copy and a door on the left;
  * on the right a photo with a floating stat card tucked over its corner —
- * the reference's trust moment. Figures are placeholders.
+ * the reference's trust moment. Sits on a full-bleed sage wash so the
+ * page changes rhythm once between the tiles and pricing. Figures are
+ * placeholders.
  */
 
 export function EmpowerSplit() {
     return (
-        <section className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-20">
-            <div className="grid items-center gap-10 md:grid-cols-[1.1fr_1fr]">
+        <section className="bg-sage-soft w-full py-14 md:py-20">
+            <div className="mx-auto grid w-full max-w-6xl px-5 md:px-8 items-center gap-10 md:grid-cols-[1.1fr_1fr]">
                 <div>
-                    <span className="hand bg-sun-soft inline-block rounded-full px-4 py-1 text-base">
+                    <span className="hand bg-paper inline-block border border-current/10 rounded-full px-4 py-1 text-base">
                         Open for every family
                     </span>
                     <h2 className="mt-4 max-w-lg text-4xl leading-tight text-balance md:text-5xl">

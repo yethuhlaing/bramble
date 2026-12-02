@@ -4,6 +4,8 @@ import Link from "next/link";
 /**
  * Two honest cards: try it free, then one payment for the full storybook.
  * Mirrors the actual Polar setup (one-time payment, nothing recurring).
+ * The free card carries the solid button: it is the zero-friction door,
+ * and the paid card still stands out on its coral border and badge.
  * Prices and feature lists are placeholders.
  */
 
@@ -40,7 +42,7 @@ export function Pricing() {
     return (
         <section
             id="pricing"
-            className="mx-auto w-full max-w-5xl scroll-mt-24 px-5 py-16 md:px-8 md:py-20"
+            className="mx-auto w-full max-w-5xl scroll-mt-24 px-5 py-12 md:px-8 md:py-16"
         >
             <div className="mx-auto max-w-2xl text-center">
                 <p className="eyebrow text-coral">Simple on purpose</p>
@@ -85,7 +87,7 @@ export function Pricing() {
                         <Link
                             href="/register"
                             className={`sketch-btn mt-8 w-full ${
-                                plan.highlight ? "sketch-btn-solid" : "bg-card"
+                                plan.highlight ? "bg-card" : "sketch-btn-solid"
                             }`}
                         >
                             {plan.cta}
