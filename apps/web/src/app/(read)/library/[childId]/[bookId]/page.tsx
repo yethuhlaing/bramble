@@ -41,7 +41,7 @@ export default async function ReadBookPage({
     }
 
     return (
-        <main className="relative min-h-svh bg-cream">
+        <main className="relative h-svh overflow-hidden bg-cream">
             <RecordReread childId={childId} bookId={bookId} />
             {/*
                 The reader is full-bleed by design (the art IS the page), so

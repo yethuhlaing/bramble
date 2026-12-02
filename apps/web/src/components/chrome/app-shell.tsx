@@ -76,10 +76,10 @@ export function AppShell({
     }, [drawer]);
 
     return (
-        <div className="bg-background flex min-h-svh">
+        <div className="bg-background flex h-svh overflow-hidden">
             {/* The strip. Sticky rather than fixed: it keeps its own scroll
                 for a long nav without taking the page's. */}
-            <div className="sticky top-0 hidden h-svh md:block">
+            <div className="hidden h-full md:block">
                 <AppSidebar collapsed={folded} onToggle={toggleFold} />
             </div>
 
@@ -104,9 +104,11 @@ export function AppShell({
                 </div>
             ) : null}
 
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <AppTopbar onOpenMenu={() => setDrawer(true)} email={email} />
-                <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+                    {children}
+                </div>
             </div>
         </div>
     );

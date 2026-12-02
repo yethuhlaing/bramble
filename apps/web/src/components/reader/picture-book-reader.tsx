@@ -152,7 +152,7 @@ export function PictureBookReader({
             onKeyDown={onKeyDown}
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
-            className={`relative flex min-h-svh w-full touch-pan-y flex-col bg-cream outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${className ?? ""}`}
+            className={`relative flex h-full min-h-0 w-full flex-1 touch-pan-y flex-col overflow-hidden bg-cream outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${className ?? ""}`}
         >
             <span id={labelId} className="sr-only">
                 {title ?? "Untitled story"}
@@ -164,7 +164,7 @@ export function PictureBookReader({
             */}
             <div
                 key={leaf}
-                className={`flex flex-1 flex-col motion-safe:animate-in motion-safe:duration-base motion-safe:ease-gentle ${
+                className={`flex min-h-0 flex-1 flex-col motion-safe:animate-in motion-safe:duration-base motion-safe:ease-gentle ${
                     turn === "forward"
                         ? "motion-safe:slide-in-from-right-8"
                         : "motion-safe:slide-in-from-left-8"
@@ -177,7 +177,7 @@ export function PictureBookReader({
                         dedication={dedication}
                     />
                 ) : current?.kind === "closing" ? (
-                    <div className="flex flex-1 items-center justify-center px-5 py-10">
+                    <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-5 py-10">
                         {closing}
                     </div>
                 ) : current ? (
@@ -221,7 +221,7 @@ function CoverLeaf({
     dedication?: string | null;
 }) {
     return (
-        <div className="relative flex flex-1 flex-col">
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <Art
                 url={coverUrl}
                 alt=""
@@ -252,14 +252,14 @@ function PageLeaf({
     action?: React.ReactNode;
 }) {
     return (
-        <div className="relative flex flex-1 flex-col">
+        <div className="relative flex min-h-0 flex-1 flex-col">
             {/*
                 Full bleed: the art is the page, and the words sit on it. On a
                 wide screen the art takes the left half and the words the
                 right, the way a real spread falls open.
             */}
-            <div className="relative flex flex-1 flex-col lg:flex-row">
-                <div className="relative min-h-[40svh] flex-1 lg:min-h-0">
+            <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
+                <div className="relative h-[42svh] shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">
                     <Art
                         url={page.artUrl}
                         alt=""
@@ -268,14 +268,25 @@ function PageLeaf({
                     />
                 </div>
                 {/* pb-20 keeps the words clear of the dot row below. */}
-                <div className="relative flex flex-1 flex-col justify-center gap-5 bg-paper px-6 pt-8 pb-20 sm:px-10 lg:px-14">
-                    {/* `em`, not `rem`: these multiply the surface's scale
-                        above, which is what the text-size setting moves. */}
-                    <p className="font-story text-[1.25em] leading-relaxed text-balance sm:text-[1.5em] lg:text-[1.875em]">
-                        {page.text}
-                    </p>
-                    {action ? <div>{action}</div> : null}
-                    <span className="mt-auto text-sm text-muted-foreground">
+                <div className="relative flex min-h-0 flex-1 flex-col gap-5 bg-paper px-6 pt-8 pb-20 sm:px-10 lg:px-14">
+                    {/*
+                        The words centre in the column when they fit and scroll
+                        within it when they do not. `m-auto` rather than
+                        `justify-center`: centring by justification makes the
+                        top of an overflowing block unreachable in a scroller.
+                    */}
+                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                        <div className="m-auto flex w-full flex-col gap-5">
+                            {/* `em`, not `rem`: these multiply the surface's
+                                scale above, which is what the text-size
+                                setting moves. */}
+                            <p className="font-story text-[1.25em] leading-relaxed text-balance sm:text-[1.5em] lg:text-[1.875em]">
+                                {page.text}
+                            </p>
+                            {action ? <div>{action}</div> : null}
+                        </div>
+                    </div>
+                    <span className="text-sm text-muted-foreground">
                         {page.pageNumber} of {total}
                     </span>
                 </div>
