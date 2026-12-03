@@ -5,14 +5,14 @@ import {
 } from "@bramble/ui/components/sketch/doodles";
 import Link from "next/link";
 
-import { PlaceholderPhoto } from "./placeholder-photo";
+import { KidPhoto } from "./kid-photo";
 
 /**
  * The "empower" split: chip, big serif claim, copy and a door on the left;
- * on the right a photo with a floating stat card tucked over its corner —
- * the reference's trust moment. Sits on a full-bleed sage wash so the
- * page changes rhythm once between the tiles and pricing. Figures are
- * placeholders.
+ * on the right a child standing on a sky field with a floating stat card
+ * tucked over its corner — the reference's trust moment. Sits on a
+ * full-bleed sage wash so the page changes rhythm once between the tiles
+ * and pricing. The figures on the card are placeholders.
  */
 
 export function EmpowerSplit() {
@@ -42,12 +42,18 @@ export function EmpowerSplit() {
                     </Link>
                 </div>
 
+                {/* The stat card is tucked over the bottom corner of the
+                    field on purpose: the cutout runs off the field's bottom
+                    edge and the card catches it, which is what stops the
+                    crop reading as an accident. */}
                 <div className="relative pb-14">
                     <SparkMark className="text-coral ink-rough-soft absolute -top-4 -right-2 size-7" />
-                    <PlaceholderPhoto
-                        tone="sky"
-                        label="Girl hugging a book, backpack on"
-                        className="aspect-[4/4.4] rounded-[2.5rem] rounded-br-[6rem]"
+                    <KidPhoto
+                        src="/kids/kid-8.png"
+                        alt="A girl with a backpack holds a book and waves"
+                        field="bg-sky-soft inset-x-0 top-[8%] bottom-0 rounded-[2.5rem] rounded-br-[6rem]"
+                        className="aspect-[4/4.4]"
+                        sizes="(max-width: 768px) 80vw, 420px"
                     />
                     {/* the floating stat card */}
                     <div className="sketch-panel absolute right-0 -bottom-0 left-6 flex items-center justify-around gap-4 px-5 py-4 sm:left-auto sm:min-w-[22rem]">

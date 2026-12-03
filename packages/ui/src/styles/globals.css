@@ -295,6 +295,15 @@
     --duration-slow: var(--motion-duration-slow);
 }
 
+/*
+ * The sticky top line on the public site. Declared here rather than in the
+ * component because the hero has to subtract it to be exactly one screen
+ * tall, and the two live in different files — one number, one place.
+ */
+:root {
+    --landing-nav-h: 5rem;
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;
@@ -352,35 +361,61 @@
 
     /* -------------------------------------------------------- the buttons */
 
+    /*
+     * One button shape for the whole site, lifted from the drawn footer:
+     * a pill with a 2px ink outline and a *hard* offset shadow sitting
+     * under it, like a sticker pressed onto the page. Hover lifts and
+     * tilts it a degree, active presses it flat onto the paper.
+     *
+     * Nothing here is blurred on purpose — a blurred shadow reads as a UI
+     * control, and this is meant to read as something drawn.
+     *
+     * Two knobs, so a caller can recolour the pill without restating the
+     * geometry:
+     *   --btn-edge    the outline (default: the ink of the page)
+     *   --btn-shadow  the hard shadow under it (default: the same ink)
+     */
     .sketch-btn {
         @apply font-heading inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold;
-        border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent);
+        --btn-edge: var(--ink);
+        --btn-shadow: var(--ink);
+        border: 2px solid var(--btn-edge);
+        letter-spacing: -0.01em;
+        box-shadow: 0 3px 0 var(--btn-shadow);
         transition:
-            translate var(--motion-duration-fast) var(--motion-ease-bounce),
+            transform var(--motion-duration-fast) var(--motion-ease-bounce),
             box-shadow var(--motion-duration-fast) var(--motion-ease-bounce),
             background-color var(--motion-duration-fast)
                 var(--motion-ease-gentle);
     }
     .sketch-btn:hover {
-        translate: 0 -2px;
-        box-shadow: 0 8px 20px -10px
-            color-mix(in oklab, var(--ink) 35%, transparent);
+        transform: translateY(-2px) rotate(-1.2deg);
+        box-shadow: 0 5px 0 var(--btn-shadow);
     }
     .sketch-btn:active {
-        translate: 0 1px;
-        box-shadow: none;
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 var(--btn-shadow);
+        transition-duration: 60ms;
     }
 
-    /* The one loud action on a screen: the orange crayon, solid. */
+    /* The one loud action on a screen. Cocoa ink with the orange crayon
+       stacked under it — the footer's solid button, exactly. */
     .sketch-btn-solid {
-        @apply bg-primary text-primary-foreground;
-        border-color: transparent;
-        box-shadow: 0 6px 18px -8px
-            color-mix(in oklab, var(--coral) 65%, transparent);
+        background: var(--cocoa);
+        color: var(--cocoa-foreground);
+        --btn-edge: var(--ink);
+        --btn-shadow: var(--coral);
     }
-    .sketch-btn-solid:hover {
-        box-shadow: 0 10px 24px -8px
-            color-mix(in oklab, var(--coral) 70%, transparent);
+
+    /* Honour the OS: no lift, no tilt, no press — only the colour moves. */
+    @media (prefers-reduced-motion: reduce) {
+        .sketch-btn,
+        .sketch-btn:hover,
+        .sketch-btn:active {
+            transform: none;
+            transition: background-color var(--motion-duration-fast)
+                var(--motion-ease-gentle);
+        }
     }
 
     /* -------------------------------------------------------- the margins */

@@ -1,1 +1,5 @@
 @import "@bramble/ui/globals.css";
+/* Lenis' own two rules (height:auto on the scroll root, overscroll
+   containment inside [data-lenis-prevent]). Required by the smooth scroll
+   mounted on the landing page — see components/landing/smooth-scroll.tsx. */
+@import "lenis/dist/lenis.css";

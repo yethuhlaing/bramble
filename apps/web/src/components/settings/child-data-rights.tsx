@@ -130,7 +130,7 @@ function ChildRow({ child }: { child: ChildDataSummary }) {
                             type="button"
                             disabled={!matches || purge.isPending}
                             onClick={() => purge.mutate({ childId: child.id })}
-                            className="sketch-btn border-transparent bg-destructive text-white disabled:pointer-events-none disabled:opacity-50"
+                            className="sketch-btn bg-destructive text-white disabled:pointer-events-none disabled:opacity-50"
                         >
                             {purge.isPending
                                 ? "Deleting…"

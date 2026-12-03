@@ -1,18 +1,22 @@
 import { StarMark } from "@bramble/ui/components/sketch/doodles";
 import Link from "next/link";
 
-import { PlaceholderPhoto } from "./placeholder-photo";
+import { KidPhoto } from "./kid-photo";
 
 /**
- * The two-card spread: a wide sunny card with a photo, and a tall orange
- * card that shouts. Both doors lead to /register.
+ * The two-card spread: a wide sunny card with a child standing in it, and
+ * a tall orange card that shouts. Both doors lead to /register.
+ *
+ * The sunny card's cutout is pulled into the card's bottom padding and
+ * clipped by the card's radius, so he stands on the yellow rather than
+ * floating in a box of it.
  */
 
 export function PromoDuo() {
     return (
         <section className="mx-auto grid w-full max-w-6xl gap-5 px-5 py-12 md:grid-cols-[1.6fr_1fr] md:px-8 md:py-16">
-            <article className="bg-sun text-ink grid items-center gap-6 rounded-[2rem] p-8 sm:grid-cols-[1.2fr_1fr] md:p-10">
-                <div>
+            <article className="bg-sun text-ink grid items-end gap-6 overflow-hidden rounded-[2rem] p-8 sm:grid-cols-[1.2fr_1fr] md:p-10">
+                <div className="sm:self-center">
                     <h3 className="text-3xl leading-tight text-balance">
                         Confidence that builds a brighter bedtime
                     </h3>
@@ -23,15 +27,16 @@ export function PromoDuo() {
                     </p>
                     <Link
                         href="/register"
-                        className="sketch-btn bg-cocoa text-cocoa-foreground mt-5 border-transparent"
+                        className="sketch-btn sketch-btn-solid mt-5"
                     >
                         Write tonight&rsquo;s story
                     </Link>
                 </div>
-                <PlaceholderPhoto
-                    tone="cream"
-                    label="Boy balancing a book on his head"
-                    className="aspect-[4/5] rounded-[1.5rem]"
+                <KidPhoto
+                    src="/kids/kid-6.png"
+                    alt="A boy with his arms folded, chin up"
+                    className="-mb-8 aspect-[4/5] w-full max-w-[240px] justify-self-center md:-mb-10 md:justify-self-end"
+                    sizes="(max-width: 640px) 50vw, 240px"
                 />
             </article>
 
@@ -46,7 +51,7 @@ export function PromoDuo() {
                 </p>
                 <Link
                     href="/register"
-                    className="sketch-btn text-coral mt-5 border-transparent bg-white"
+                    className="sketch-btn text-coral mt-5 bg-white"
                 >
                     Learn more
                 </Link>

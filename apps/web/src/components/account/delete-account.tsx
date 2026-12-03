@@ -137,7 +137,7 @@ export default function DeleteAccount({
                     type="button"
                     disabled={!matches || close.isPending}
                     onClick={() => close.mutate()}
-                    className="sketch-btn bg-destructive border-transparent text-white disabled:pointer-events-none disabled:opacity-50"
+                    className="sketch-btn bg-destructive text-white disabled:pointer-events-none disabled:opacity-50"
                 >
                     {close.isPending ? "Closing…" : "Close my account for good"}
                 </button>

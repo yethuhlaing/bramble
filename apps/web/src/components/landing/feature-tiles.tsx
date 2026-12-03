@@ -13,8 +13,16 @@ import { KidPhoto } from "./kid-photo";
  *
  * Each tile *is* the photo's background: the cutout stands straight on the
  * colour, over a chalk doodle, and is bled out to the tile's own edges so
- * the child is as big as the card allows and is clipped by the bottom
- * edge rather than floating inside a margin.
+ * the child is as big as the card allows.
+ *
+ * The photo slot is pushed down with `mt-auto`, which is the whole trick.
+ * The three tiles are stretched to one height by the grid, but their
+ * headings are not the same number of lines — so a slot that merely
+ * followed its heading would start lower in one card than the next and
+ * the children would float at three different heights with coloured dead
+ * space under their feet. Anchored to the bottom instead, every child
+ * stands on the card's own bottom edge whatever the heading above did,
+ * and the slack opens up above them where it is just colour.
  */
 
 const TILES = [
@@ -75,7 +83,7 @@ export function FeatureTiles() {
                         <p className="relative z-10 mt-1 text-sm text-white/80">
                             {note}
                         </p>
-                        <div className="relative mt-6 -mr-6 -mb-px -ml-6">
+                        <div className="relative mt-auto -mr-6 -mb-px -ml-6 pt-6">
                             <Doodle className="absolute top-[10%] left-1/2 h-1/3 w-1/3 -translate-x-1/2 text-white/25" />
                             <KidPhoto
                                 src={src}

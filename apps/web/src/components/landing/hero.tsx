@@ -10,6 +10,13 @@ import { StorySpread } from "./story-spread";
  * The headline keeps the crayon treatment ("their own" on a sun swipe,
  * "storybook" squiggled in coral). One door, one line of reassurance
  * under it — nothing else competes with the book.
+ *
+ * From `lg` up it is exactly one screen tall: the viewport minus the
+ * sticky top line (`--landing-nav-h`), with the content centred in what
+ * is left, so a parent on a laptop sees the promise and the book and
+ * nothing else, and the next section is a deliberate scroll away. Below
+ * `lg` the two halves stack and are taller than any phone, so pinning a
+ * height there would only crush them — it grows naturally instead.
  */
 
 /** Hand-drawn squiggle that underlines the last word of the promise. */
@@ -34,7 +41,7 @@ function SquiggleUnderline({ className }: { className?: string }) {
 
 export function Hero() {
     return (
-        <section className="relative mx-auto w-full max-w-6xl overflow-x-clip px-5 pt-10 pb-14 md:px-8 lg:pt-14 lg:pb-20">
+        <section className="relative mx-auto flex w-full max-w-6xl flex-col justify-center overflow-x-clip px-5 pt-10 pb-14 md:px-8 lg:min-h-[calc(100svh-var(--landing-nav-h))] lg:pt-6 lg:pb-10">
             <MoonMark className="text-sage ink-rough-soft absolute top-10 right-[2%] hidden size-8 -rotate-12 xl:block" />
 
             <div className="grid items-center gap-x-12 gap-y-12 lg:grid-cols-[1.05fr_1fr]">

@@ -1,10 +1,10 @@
 import { SparkMark } from "@bramble/ui/components/sketch/doodles";
 
-import { PlaceholderPhoto } from "./placeholder-photo";
+import { KidPhoto } from "./kid-photo";
 
 /**
  * The roadmap teaser, told like the reference's "upcoming event" band: a
- * green field, a photo of the moment it is for, and a sunny card carrying
+ * green field, a child mid-shout, and a sunny card carrying
  * the news — story videos are coming. The play button plays nothing yet,
  * on purpose.
  */
@@ -15,10 +15,11 @@ export function VideoTeaser() {
             <div className="bg-sage relative grid items-stretch gap-6 overflow-hidden rounded-[2.5rem] p-6 md:grid-cols-[1fr_1.2fr] md:p-8">
                 <SparkMark className="absolute bottom-6 left-[44%] hidden size-7 text-white/50 md:block" />
 
-                <PlaceholderPhoto
-                    tone="cream"
-                    label="Parent and kids curled up with a tablet"
-                    className="min-h-[220px] rounded-[1.75rem]"
+                <KidPhoto
+                    src="/kids/kid-1.png"
+                    alt="A girl in a cat-print top laughing with her hands up"
+                    className="min-h-[220px] self-end"
+                    sizes="(max-width: 768px) 80vw, 340px"
                 />
 
                 <div className="bg-sun text-ink rounded-[1.75rem] p-7 md:p-9">

@@ -19,7 +19,9 @@ const LINKS = [
 export function LandingNav({ signedIn = false }: { signedIn?: boolean }) {
     return (
         <header className="bg-background/85 sticky top-0 z-40 backdrop-blur-md">
-            <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-5 py-4 md:px-8">
+            {/* Its height is pinned to the token the hero subtracts, so the
+                first screen is the viewport exactly — see globals.css. */}
+            <div className="mx-auto flex h-[var(--landing-nav-h)] w-full max-w-6xl items-center gap-6 px-5 md:px-8">
                 <Link href="/" aria-label="Bramble home">
                     <Wordmark className="text-2xl" />
                 </Link>
