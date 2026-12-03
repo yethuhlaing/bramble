@@ -12,7 +12,6 @@ The factory takes an explicit typed config object plus an already-constructed
 
 ```ts
 const ai = createAi({ GOOGLE_GENERATIVE_AI_API_KEY, FAL_KEY }, storage, {
-    modelOverrides: overridesFromEnv(process.env),
     onCall: recordModelCall,
 });
 ```
@@ -27,11 +26,12 @@ const ai = createAi({ GOOGLE_GENERATIVE_AI_API_KEY, FAL_KEY }, storage, {
 | `image.reference` | Nano Banana Pro via fal |
 | `image.bulk`      | FLUX.2 edit via fal     |
 
-Bindings live in one registry (`roles.ts`) and are **overridable by
-environment**, so a model changes without a deploy. `overridesFromEnv` reads
-`AI_MODEL_TEXT_QUALITY`, `AI_MODEL_IMAGE_BULK` and so on. Only the model
-identifier is overridable; the provider is not, because a provider change
-needs a client and is not a configuration-sized decision.
+Bindings live in one registry (`roles.ts`). To change a model, edit the id
+there; the image candidates, with prices and how well each keeps lettering
+out of the picture, are listed in `catalog.ts`. Tests may pass
+`modelOverrides` to `createAi` / `createFakeAi`. Only the model identifier
+is overridable; the provider is not, because a provider change needs a
+client and is not a configuration-sized decision.
 
 **Google's Imagen family is retired** (shutdown August 2026) and is referenced
 nowhere here.

@@ -149,10 +149,14 @@ export type ConversationVerdict = z.infer<typeof conversationVerdictSchema>;
  * — `reply` is a line, a note is a fact, and the summary is a sentence.
  */
 export function conversationSchema() {
+    // `reply` comes FIRST, deliberately. The provider writes the object in
+    // schema order, and the reply is the only field a Guardian watches
+    // arrive: with it last, the stream sat on three dots while the summary
+    // and every note were re-stated, and the reply landed whole at the end.
     return z.object({
+        reply: z.string().min(1).max(AGENT_REPLY_MAX_LENGTH),
         summary: z.string().min(1).max(BRIEF_SUMMARY_MAX_LENGTH),
         notes: briefNotesSchema().optional(),
-        reply: z.string().min(1).max(AGENT_REPLY_MAX_LENGTH),
         enough: z.boolean().optional(),
         settings: storySettingsPatchSchema.optional(),
     });

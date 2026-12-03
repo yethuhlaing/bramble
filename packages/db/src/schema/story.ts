@@ -326,6 +326,9 @@ export const story = pgTable(
     (table) => [index("story_childId_idx").on(table.childId)],
 );
 
+/** Which band of the picture the page's words are set over. */
+export type TextPlacement = "top" | "bottom";
+
 export const page = pgTable(
     "page",
     {
@@ -353,6 +356,16 @@ export const page = pgTable(
          * points at a NEW key, never overwrites.
          */
         artKey: text("art_key"),
+        /**
+         * Where the words sit on this Page: over the Text Well at the
+         * bottom of the picture, which every illustration is drawn to leave
+         * quiet, or at the top. A Guardian's choice per page in the Preview;
+         * frozen into the Book at Finalise and honoured by every Edition.
+         */
+        textPlacement: text("text_placement")
+            .$type<TextPlacement>()
+            .notNull()
+            .default("bottom"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
             .defaultNow()

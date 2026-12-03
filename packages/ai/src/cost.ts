@@ -1,3 +1,4 @@
+import { imageModel } from "./catalog";
 import type { ImageRole, ModelRole, TextRole } from "./roles";
 
 /**
@@ -56,12 +57,26 @@ export function estimateTextCost(
     );
 }
 
+/**
+ * The rate for an image call: the catalogue's price for the bound model
+ * when it is listed there, so an environment override is costed as itself
+ * rather than as the role's default; the role's rate otherwise.
+ */
+export function imageRateFor(
+    role: ImageRole,
+    model: string | undefined,
+    rates: RateTable = DEFAULT_RATES,
+): ImageRate {
+    const listed = model ? imageModel(model) : null;
+    return listed?.price ?? rates.image[role];
+}
+
 export function estimateImageCost(
     role: ImageRole,
-    usage: { imageCount: number; megapixelsEach?: number },
+    usage: { imageCount: number; megapixelsEach?: number; model?: string },
     rates: RateTable = DEFAULT_RATES,
 ): number {
-    const rate = rates.image[role];
+    const rate = imageRateFor(role, usage.model, rates);
     if (rate.unit === "image") return usage.imageCount * rate.usd;
     return usage.imageCount * (usage.megapixelsEach ?? 1) * rate.usd;
 }

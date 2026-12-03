@@ -53,8 +53,9 @@ import { ThreadList } from "./thread-list";
  * and the Brief. This component no longer carries the memory — it shows it,
  * and it is rebuilt from the server on the way back in.
  *
- * The reply streams. `story.converseStream` is an async generator, so the
- * agent's answer arrives a phrase at a time instead of after a spinner.
+ * The reply streams. `story.converseStream` is a subscription over
+ * server-sent events, so the agent's answer arrives a phrase at a time
+ * instead of after a spinner.
  *
  * The semantics belong to the routers. `story.converse*` gates every turn
  * and keeps the thread; `story.plan` writes and rewrites the plan;
@@ -238,59 +239,67 @@ export default function StoryFlow({
         setStreamed("");
 
         try {
-            const events = await client.story.converseStream.mutate({
-                childId,
-                conversationId,
-                text,
+            await new Promise<void>((resolve, reject) => {
+                const sub = client.story.converseStream.subscribe(
+                    { childId, conversationId, text },
+                    {
+                        onData(event) {
+                            if (event.type === "opened") {
+                                setConversationId(event.conversationId);
+                                addressAs(event.conversationId);
+                                return;
+                            }
+                            if (event.type === "delta") {
+                                setStreamed(event.reply);
+                                return;
+                            }
+
+                            const result = event.result;
+                            setConversationId(result.conversationId);
+
+                            if (result.outcome === "routed") {
+                                setStage({
+                                    kind: "routed",
+                                    resources: result.resources,
+                                });
+                                return;
+                            }
+                            if (result.outcome === "rejected") {
+                                setTranscript(before);
+                                setDraft(text);
+                                toast.error(
+                                    "We can't make a story from that. Try describing what your child is facing.",
+                                );
+                                return;
+                            }
+
+                            setTranscript([
+                                ...before,
+                                { role: "guardian", text },
+                                { role: "agent", text: result.reply },
+                            ]);
+                            setBrief(result.brief);
+
+                            if (result.outcome === "ready") {
+                                setTemplateId(null);
+                                setArc(null);
+                                // A conversation that got here again is a
+                                // new telling: the plan is written from
+                                // what was said, and more has been said.
+                                planned.current = false;
+                                setStage({ kind: "blueprint" });
+                            }
+                        },
+                        onError(error) {
+                            sub.unsubscribe();
+                            reject(error);
+                        },
+                        onComplete() {
+                            resolve();
+                        },
+                    },
+                );
             });
-
-            for await (const event of events) {
-                if (event.type === "opened") {
-                    setConversationId(event.conversationId);
-                    addressAs(event.conversationId);
-                    continue;
-                }
-                if (event.type === "delta") {
-                    setStreamed(event.reply);
-                    continue;
-                }
-
-                const result = event.result;
-                setConversationId(result.conversationId);
-
-                if (result.outcome === "routed") {
-                    setStage({
-                        kind: "routed",
-                        resources: result.resources,
-                    });
-                    return;
-                }
-                if (result.outcome === "rejected") {
-                    setTranscript(before);
-                    setDraft(text);
-                    toast.error(
-                        "We can't make a story from that. Try describing what your child is facing.",
-                    );
-                    return;
-                }
-
-                setTranscript([
-                    ...before,
-                    { role: "guardian", text },
-                    { role: "agent", text: result.reply },
-                ]);
-                setBrief(result.brief);
-
-                if (result.outcome === "ready") {
-                    setTemplateId(null);
-                    setArc(null);
-                    // A conversation that got here again is a new telling:
-                    // the plan is written from what was said, and more has
-                    // been said.
-                    planned.current = false;
-                    setStage({ kind: "blueprint" });
-                }
-            }
         } catch (error) {
             setTranscript(before);
             setDraft(text);

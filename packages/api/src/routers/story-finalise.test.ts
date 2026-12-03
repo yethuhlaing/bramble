@@ -156,6 +156,9 @@ describe("story preview, edit, regenerate and Finalise (S10)", () => {
                 pageNumber: p.pageNumber,
                 text: p.text,
                 artKey: p.artKey,
+                // Where the words sit is part of what is frozen: the
+                // Editions lay the page out from the Book alone.
+                textPlacement: p.textPlacement,
             })),
         );
         for (const p of frozen.content.pages) {

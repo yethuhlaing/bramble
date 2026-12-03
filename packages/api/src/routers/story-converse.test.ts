@@ -351,9 +351,13 @@ describe("story router — the Conversation (E17.1, ADR 0009)", () => {
             text: nasty,
         });
         expect(result.outcome).toBe("rejected");
+        // Moderation and the turn's own model call start together so a
+        // Guardian is not kept waiting on one before the other: a refused
+        // turn therefore costs one generation, whose output is thrown away
+        // and never shown, saved or audited as anything but a refusal.
         expect(
             h.ai.textCalls.filter((call) => call.prompt.includes(TURN_KEY)),
-        ).toHaveLength(0);
+        ).toHaveLength(1);
 
         const row = await threadRow(conversationId);
         expect(row?.status).toBe("open");

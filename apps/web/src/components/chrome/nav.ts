@@ -43,7 +43,7 @@ export const NAV: readonly NavItem[] = [
     },
     {
         href: "/stories/new" as Route,
-        label: "Make a story",
+        label: "Make",
         note: "about four minutes",
         Mark: PencilMark,
         tone: "text-sun",
@@ -51,7 +51,7 @@ export const NAV: readonly NavItem[] = [
     },
     {
         href: "/library" as Route,
-        label: "Your library",
+        label: "Library",
         note: "everything you've made",
         Mark: ShelfMark,
         tone: "text-sage",
@@ -59,7 +59,7 @@ export const NAV: readonly NavItem[] = [
     },
     {
         href: "/children" as Route,
-        label: "Your kids",
+        label: "Kids",
         note: "who you're making it for",
         Mark: FaceMark,
         tone: "text-sky",
@@ -116,6 +116,20 @@ export const FOOT_NAV: readonly NavItem[] = [
     },
 ] as const;
 
+/**
+ * What a page *under* a section is called, by its path shape. A leaf that
+ * is not listed falls back to its section's name — the one case the crumb
+ * then hides, so "Make › Make" cannot happen.
+ */
+const LEAF_TITLES: ReadonlyArray<[RegExp, string]> = [
+    [/^\/stories\/new\/[^/]+$/, "Conversation"],
+    [/^\/stories\/new$/, "New story"],
+    [/^\/stories\/[^/]+$/, "Your story"],
+    [/^\/library\/[^/]+$/, "Shelf"],
+    [/^\/children\/new$/, "New profile"],
+    [/^\/children\/[^/]+$/, "Profile"],
+];
+
 /** What the topbar calls the current page. */
 export function pageTitle(pathname: string): string {
     for (const item of FOOT_NAV) {
@@ -124,6 +138,9 @@ export function pageTitle(pathname: string): string {
                 return item.label;
             }
         }
+    }
+    for (const [pattern, title] of LEAF_TITLES) {
+        if (pattern.test(pathname)) return title;
     }
     return activeItem(pathname)?.label ?? "Bramble";
 }

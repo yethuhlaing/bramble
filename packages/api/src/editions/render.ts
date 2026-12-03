@@ -1,7 +1,11 @@
 import type { BookContent } from "@bramble/db/schema/book";
 import type { EditionMedium } from "@bramble/db/schema/edition";
 import type { Storage, StorageKey } from "@bramble/storage";
-import { TEXT_WELL_FRACTION, type Format } from "@bramble/story";
+import {
+    TEXT_WELL_FRACTION,
+    type Format,
+    type TextPlacement,
+} from "@bramble/story";
 import fontkit from "@pdf-lib/fontkit";
 import {
     degrees,
@@ -58,7 +62,13 @@ export type WebEditionPayload = {
     dedication: string | null;
     parentLetter: BookContent["parentLetter"];
     /** Pages in reading order; `artKey` is signed into a URL at read time. */
-    pages: Array<{ pageNumber: number; text: string; artKey: string | null }>;
+    pages: Array<{
+        pageNumber: number;
+        text: string;
+        artKey: string | null;
+        /** Which band the words sit over. Absent on an older payload: bottom. */
+        textPlacement?: TextPlacement;
+    }>;
     coverKey: string | null;
     /** The Format the art was drawn in, so the reader lays the page out to it. */
     format: Format;
@@ -77,10 +87,11 @@ export function renderWebEdition(
         parentLetter: content.parentLetter,
         pages: [...content.pages]
             .sort((a, b) => a.pageNumber - b.pageNumber)
-            .map(({ pageNumber, text, artKey }) => ({
+            .map(({ pageNumber, text, artKey, textPlacement }) => ({
                 pageNumber,
                 text,
                 artKey,
+                textPlacement: textPlacement ?? "bottom",
             })),
         coverKey: content.coverKey,
         format: formatOf(content),
@@ -370,12 +381,16 @@ export async function renderPdfEdition(
         if (options.watermark) drawWatermark(page, stampFont);
     }
 
-    // One PDF page per Page: art edge to edge, words over the Text Well.
+    // One PDF page per Page: art edge to edge, words over the Text Well —
+    // the bottom band unless the Guardian moved this page's words up.
     ordered.forEach((bookPage, index) => {
         const page = addPage();
         drawArtFull(page, art[index] ?? null);
-        const band = { y: 0, height: wellHeight };
-        drawScrim(page, band, "bottom");
+        const top = (bookPage.textPlacement ?? "bottom") === "top";
+        const band = top
+            ? { y: geometry.height - wellHeight, height: wellHeight }
+            : { y: 0, height: wellHeight };
+        drawScrim(page, band, top ? "top" : "bottom");
 
         const text = encodable(bookPage.text, font);
         const block = fitLines(
@@ -388,16 +403,21 @@ export async function renderPdfEdition(
             1.4,
         );
         const blockHeight = block.lines.length * block.size * 1.4;
-        // Centred vertically within the well, above the page number.
-        let y =
-            inset / 2 +
-            12 +
-            (wellHeight - inset / 2 - 12 - blockHeight) / 2 +
-            blockHeight -
-            block.size;
+        // Centred vertically within the well: above the page number at
+        // the bottom, under the trim at the top.
+        const free = top
+            ? wellHeight - inset
+            : wellHeight - inset / 2 - 12;
+        let y = top
+            ? band.y + (free - blockHeight) / 2 + blockHeight - block.size
+            : inset / 2 + 12 + (free - blockHeight) / 2 + blockHeight - block.size;
         for (const line of block.lines) {
+            // Centred, as the reader sets it, so both read the same way.
             page.drawText(line, {
-                x: inset,
+                x:
+                    inset +
+                    (contentWidth - font.widthOfTextAtSize(line, block.size)) /
+                        2,
                 y,
                 size: block.size,
                 font,

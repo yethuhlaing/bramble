@@ -1,0 +1,1 @@
+ALTER TABLE "page" ADD COLUMN "text_placement" text DEFAULT 'bottom' NOT NULL;

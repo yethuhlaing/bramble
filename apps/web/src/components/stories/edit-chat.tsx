@@ -20,6 +20,11 @@ import { useTRPC } from "@/utils/trpc";
  *
  * A turn that changes nothing (a question back, an explanation of what a
  * change would redo) just lands in the thread.
+ *
+ * This is one section of the Preview's side panel, always open: it used to
+ * be a floating button that opened a sheet over the book, and a Guardian
+ * reading page four with a thought about it should not have to go and
+ * find the place to say it. It fills whatever height its parent gives it.
  */
 export default function EditChat({
     childId,
@@ -33,7 +38,6 @@ export default function EditChat({
     const trpc = useTRPC();
     const router = useRouter();
     const queryClient = useQueryClient();
-    const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState("");
     const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -81,10 +85,8 @@ export default function EditChat({
     );
 
     useEffect(() => {
-        if (open) {
-            endRef.current?.scrollIntoView({ block: "end" });
-        }
-    }, [open, transcript.length, pending, say.isPending]);
+        endRef.current?.scrollIntoView({ block: "end" });
+    }, [transcript.length, pending, say.isPending]);
 
     const send = () => {
         const text = draft.trim();
@@ -94,45 +96,17 @@ export default function EditChat({
         say.mutate({ childId, storyId, text });
     };
 
-    if (!open) {
-        return (
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="fixed right-4 bottom-20 z-30 flex items-center gap-2 rounded-full border-2 border-ink bg-paper px-4 py-2.5 font-semibold text-sm text-ink shadow-[0_4px_0_0_var(--ink)] transition duration-base ease-gentle hover:-translate-y-0.5 active:translate-y-0 sm:bottom-6"
-            >
-                <Mascot
-                    aria-hidden
-                    role={undefined}
-                    aria-label={undefined}
-                    className="size-6"
-                />
-                Change something
-            </button>
-        );
-    }
-
     return (
-        <aside
+        <section
             aria-label="Change the story"
-            className="fixed inset-x-0 bottom-0 z-30 flex max-h-[70svh] flex-col rounded-t-3xl border-2 border-ink bg-background shadow-[0_-8px_32px_-16px_rgba(0,0,0,0.4)] sm:inset-x-auto sm:top-20 sm:right-4 sm:bottom-4 sm:max-h-none sm:w-96 sm:rounded-3xl"
+            className="flex min-h-0 flex-1 flex-col"
         >
-            <header className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
-                <div>
-                    <p className="eyebrow text-coral">Keep talking</p>
-                    <h2 className="text-lg">What should be different?</h2>
-                </div>
-                <button
-                    type="button"
-                    onClick={() => setOpen(false)}
-                    aria-label="Close"
-                    className="rounded-full border border-ink/20 px-3 py-1 text-sm"
-                >
-                    Close
-                </button>
+            <header className="px-5 pt-4 pb-2">
+                <p className="eyebrow text-coral">Keep talking</p>
+                <h2 className="text-lg">What should be different?</h2>
             </header>
 
-            <section
+            <div
                 aria-live="polite"
                 className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-3"
             >
@@ -162,10 +136,10 @@ export default function EditChat({
                     </p>
                 ) : null}
                 <div ref={endRef} />
-            </section>
+            </div>
 
             <form
-                className="flex flex-col gap-2 px-5 pt-2 pb-5"
+                className="flex flex-col gap-2 px-5 pt-2 pb-3"
                 onSubmit={(event) => {
                     event.preventDefault();
                     send();
@@ -202,7 +176,7 @@ export default function EditChat({
                     say so before doing either.
                 </span>
             </form>
-        </aside>
+        </section>
     );
 }
 

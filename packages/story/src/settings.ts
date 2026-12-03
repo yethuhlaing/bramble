@@ -326,6 +326,16 @@ export function settingsLines(settings: StorySettings): string[] {
  */
 export const TEXT_WELL_FRACTION = 0.3;
 
+/**
+ * Which band of the picture the words are set over. Every page is drawn
+ * for the bottom; a Guardian may move one page's words to the top in the
+ * Preview, and a redraw after that asks the illustrator for a quiet top.
+ */
+export const TEXT_PLACEMENTS = ["bottom", "top"] as const;
+export type TextPlacement = (typeof TEXT_PLACEMENTS)[number];
+export const textPlacementSchema = z.enum(TEXT_PLACEMENTS);
+export const DEFAULT_TEXT_PLACEMENT: TextPlacement = "bottom";
+
 /** Pixel size each Format is drawn at. Multiples of 16, as the provider wants. */
 export const IMAGE_SIZE_BY_FORMAT: Record<
     Format,
@@ -395,14 +405,21 @@ export function sceneNoteGuidance(framing: Framing): string {
 /**
  * The generic illustrator system prompt. Every page and the Cover start
  * from this; the Influences and the Scene Note are appended after it.
+ * `well` is the band the words will be printed over, kept quiet.
  */
-export const ILLUSTRATOR_SYSTEM = [
-    "You are illustrating one page of a children's picture book in a single consistent house style: ink line on paper, one stroke weight, flat marker colour, hard ink shadows rather than blurs, warm and hand-drawn.",
-    "The hero must look exactly like the child in the reference image: same face, hair, skin, build and clothing proportions. Other people are drawn in the same style.",
-    "Absolutely no text of any kind anywhere in the picture: no letters, no words, no numbers, no signs, no labels, no captions, no speech bubbles, no book pages with writing, no logos. If the scene would naturally contain writing, show a blank surface instead.",
-    `Leave the bottom ${Math.round(TEXT_WELL_FRACTION * 100)}% of the picture as a quiet, low-detail area — ground, floor, water, grass, sky or a plain wall — with no faces, no hands and no important objects in it. The words of the page will be printed over this area.`,
-    "One clear moment, readable at a glance. Nothing frightening, nothing graphic, no weapons, no injuries, no blood.",
-].join(" ");
+export function illustratorSystem(well: TextPlacement = "bottom"): string {
+    const band = `${well === "top" ? "TOP" : "bottom"} ${Math.round(TEXT_WELL_FRACTION * 100)}%`;
+    return [
+        "You are illustrating one page of a children's picture book in a single consistent house style: ink line on paper, one stroke weight, flat marker colour, hard ink shadows rather than blurs, warm and hand-drawn.",
+        "The hero must look exactly like the child in the reference image: same face, hair, skin, build and clothing proportions. Other people are drawn in the same style.",
+        "Absolutely no text of any kind anywhere in the picture: no letters, no words, no numbers, no signs, no labels, no captions, no speech bubbles, no book pages with writing, no logos. If the scene would naturally contain writing, show a blank surface instead.",
+        `Leave the ${band} of the picture as a quiet, low-detail area — ground, floor, water, grass, sky or a plain wall — with no faces, no hands and no important objects in it. The words of the page will be printed over this area.`,
+        "One clear moment, readable at a glance. Nothing frightening, nothing graphic, no weapons, no injuries, no blood.",
+    ].join(" ");
+}
+
+/** The default system prompt, for callers that never move the well. */
+export const ILLUSTRATOR_SYSTEM = illustratorSystem("bottom");
 
 /**
  * The prompt for one page's picture: the system, the Influences, the
@@ -416,9 +433,11 @@ export function illustrationPrompt(input: {
     framing: Framing;
     /** Retry ordinal: a regeneration asks for a fresh take, not the same draw. */
     attempt?: number;
+    /** Where this page's words will sit. The band is left quiet. */
+    textPlacement?: TextPlacement;
 }): string {
     return [
-        ILLUSTRATOR_SYSTEM,
+        illustratorSystem(input.textPlacement ?? DEFAULT_TEXT_PLACEMENT),
         ...influenceLines(input.settings, "illustrator"),
         `This is page ${input.pageNumber} of ${input.pageCount}, framed as ${framingGuidance(input.framing)}.`,
         ...(input.attempt
@@ -440,10 +459,7 @@ export function coverPrompt(input: {
     settings: StorySettings;
 }): string {
     return [
-        ILLUSTRATOR_SYSTEM.replace(
-            `Leave the bottom ${Math.round(TEXT_WELL_FRACTION * 100)}%`,
-            `This is the cover, so leave the TOP ${Math.round(TEXT_WELL_FRACTION * 100)}%`,
-        ),
+        illustratorSystem("top").replace("Leave the TOP", "This is the cover, so leave the TOP"),
         ...influenceLines(input.settings, "illustrator"),
         "This is the cover of the book: a warm, inviting portrait moment of the hero, looking toward the reader or just past them, in the setting of the story.",
         `The scene: ${input.sceneNote}`,

@@ -180,6 +180,7 @@ export async function illustratePage(
                 settings,
                 framing,
                 attempt: args.attempt,
+                textPlacement: pageRow.textPlacement,
             }),
             destination: {
                 entityType: "story",

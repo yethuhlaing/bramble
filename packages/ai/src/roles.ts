@@ -32,6 +32,10 @@ export type Registry = {
 /**
  * Default role bindings.
  *
+ * Image models are chosen from `catalog.ts`, which lists every candidate
+ * with its price and how well it keeps text out of the picture. To switch,
+ * change the id here to any id listed there; nothing else needs to move.
+ *
  * Google's Imagen family is retired (shutdown August 2026) and is referenced
  * nowhere here.
  */
@@ -42,14 +46,18 @@ export const DEFAULT_REGISTRY: Registry = {
         "text.guard": { provider: "google", model: "gemini-3.5-flash-lite" },
     },
     image: {
+        // One per Profile: the likeness every page is drawn from, so the
+        // best model is worth its price here.
         "image.reference": { provider: "fal", model: "fal-ai/nano-banana-pro" },
+        // One per page. See the catalogue before changing: the cheapest
+        // model is also the one most likely to paint lettering.
         "image.bulk": { provider: "fal", model: "fal-ai/flux-2/edit" },
     },
 };
 
 /**
- * Per-role model overrides, so a model changes without a deploy. The owning
- * application reads these from the environment and passes them in.
+ * Per-role model overrides, for tests and fakes that need a different
+ * binding without touching `DEFAULT_REGISTRY`. Production runs the defaults.
  *
  * Only the model identifier is overridable; the provider is not, because a
  * provider change needs a client and is not a configuration-sized decision.
@@ -74,20 +82,4 @@ export function resolveRegistry(overrides: RegistryOverrides = {}): Registry {
     }
 
     return resolved;
-}
-
-/**
- * Parses role overrides out of a flat environment-shaped record. Keys look
- * like `AI_MODEL_TEXT_QUALITY`; unrecognised keys are ignored.
- */
-export function overridesFromEnv(
-    env: Record<string, string | undefined>,
-): RegistryOverrides {
-    const overrides: RegistryOverrides = {};
-    for (const role of [...TEXT_ROLES, ...IMAGE_ROLES]) {
-        const name = `AI_MODEL_${role.toUpperCase().replace(/\./g, "_")}`;
-        const value = env[name];
-        if (value && value.length > 0) overrides[role] = value;
-    }
-    return overrides;
 }

@@ -155,20 +155,16 @@ describe("platform wiring", () => {
         }
     });
 
-    it("resolves model roles, respecting environment overrides", async () => {
+    it("resolves model roles, respecting explicit overrides", async () => {
         const { createFakeAi } = await import("@bramble/ai");
         const { createFakeStorage } = await import("@bramble/storage");
-        const { overridesFromEnv } = await import("@bramble/ai");
 
         const defaults = createFakeAi({ storage: createFakeStorage() });
         expect(defaults.resolve("text.quality")).toBe("gemini-2.5-pro");
 
-        // A model changes without a deploy.
         const overridden = createFakeAi({
             storage: createFakeStorage(),
-            modelOverrides: overridesFromEnv({
-                AI_MODEL_TEXT_QUALITY: "gemini-next",
-            }),
+            modelOverrides: { "text.quality": "gemini-next" },
         });
         expect(overridden.resolve("text.quality")).toBe("gemini-next");
         // An unset override leaves the registry default alone.

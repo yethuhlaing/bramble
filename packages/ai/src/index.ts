@@ -1,4 +1,9 @@
 export type { AiConfig, CreateAiOptions } from "./config";
+export {
+    IMAGE_MODELS,
+    imageModel,
+    type ImageModelEntry,
+} from "./catalog";
 export { createAi } from "./create";
 export { createFakeAi, type FakeAi, type FakeAiOptions } from "./fake";
 export {
@@ -24,7 +29,6 @@ export {
     DEFAULT_REGISTRY,
     IMAGE_ROLES,
     TEXT_ROLES,
-    overridesFromEnv,
     resolveRegistry,
     type ImageBinding,
     type ImageRole,

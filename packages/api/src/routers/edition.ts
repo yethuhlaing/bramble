@@ -242,6 +242,7 @@ export const editionRouter = router({
                         pageNumber: p.pageNumber,
                         text: p.text,
                         artUrl: await signArt(ctx.storage, p.artKey),
+                        textPlacement: p.textPlacement ?? "bottom",
                     })),
                 ),
             };

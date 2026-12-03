@@ -16,8 +16,8 @@ export type AiConfig = {
 
 export type CreateAiOptions = {
     /**
-     * Per-role model overrides, so a model changes without a deploy. The
-     * application reads these from the environment; see `overridesFromEnv`.
+     * Per-role model overrides, for tests. Production binds the defaults in
+     * `roles.ts`; the image candidates are listed in `catalog.ts`.
      */
     modelOverrides?: RegistryOverrides;
     /** Where per-call records go. Defaults to discarding them. */

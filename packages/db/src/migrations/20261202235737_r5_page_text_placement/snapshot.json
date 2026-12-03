@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "be9a0462-4af4-40ec-bdac-eb4ac199d8f6",
+  "prevIds": [
+    "647e65dc-f802-469f-aecc-f142d7eb3dfc"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "page",
+        "text_placement"
+      ],
+      "writes": [
+        "s|col|public.page.text_placement",
+        "n|col|public.page.text_placement",
+        "e|col|public.page.text_placement"
+      ],
+      "reads": [
+        "n|tbl|public.page",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "page",
+        "name": "text_placement",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'bottom'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

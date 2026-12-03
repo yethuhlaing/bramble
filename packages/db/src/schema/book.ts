@@ -1,7 +1,7 @@
 import { jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { child } from "./child";
-import { story, type StoryParentLetter } from "./story";
+import { story, type StoryParentLetter, type TextPlacement } from "./story";
 
 /**
  * A Book is a finalised, immutable Story (ADR 0002). Finalise copies
@@ -14,8 +14,17 @@ export type BookContent = {
     title: string | null;
     dedication: string | null;
     parentLetter: StoryParentLetter | null;
-    /** Pages in reading order, with the frozen art keys (private bucket). */
-    pages: Array<{ pageNumber: number; text: string; artKey: string | null }>;
+    /**
+     * Pages in reading order, with the frozen art keys (private bucket).
+     * `textPlacement` is absent on a Book made before it was a choice,
+     * which was always the bottom.
+     */
+    pages: Array<{
+        pageNumber: number;
+        text: string;
+        artKey: string | null;
+        textPlacement?: TextPlacement;
+    }>;
     coverKey: string | null;
     /**
      * The Format the Book was drawn in (ADR 0012), so every Edition lays

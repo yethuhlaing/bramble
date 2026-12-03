@@ -11,6 +11,7 @@ import {
     type StoryStatus,
 } from "@bramble/db/schema/story";
 import {
+    textPlacementSchema,
     acceptArc,
     acceptEditActions,
     ARC_BEAT_COUNTS,
@@ -369,6 +370,13 @@ export const storyRouter = router({
      * is identical: the same gate, the same thread, the same committed
      * outcome on the `done` event — a stream is a way of showing a turn,
      * never a second kind of turn.
+     *
+     * It is a *subscription*, carried over server-sent events, although it
+     * writes: a streamed mutation over the batch link arrived in one piece
+     * behind a buffer and left an unhandled abort behind it when it
+     * closed. The subscription link is tRPC's own streaming path and ends
+     * cleanly when the generator returns. Opening it is sending the turn;
+     * nothing re-sends it.
      */
     converseStream: childProcedure
         .input(
@@ -377,7 +385,7 @@ export const storyRouter = router({
                 text: situationSchema,
             }),
         )
-        .mutation(async function* ({ ctx, input }) {
+        .subscription(async function* ({ ctx, input }) {
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
             yield* converseTurn(
                 {
@@ -1202,6 +1210,47 @@ export const storyRouter = router({
         }),
 
     /**
+     * Where the words sit on one Page: over the quiet band at the bottom of
+     * the picture (the default every illustration is drawn for) or at the
+     * top. A Guardian's choice per page, read by the reader and by every
+     * Edition. Changing it redraws nothing by itself; the next "draw it
+     * again" asks the illustrator to leave the chosen band quiet.
+     */
+    updatePageTextPlacement: childProcedure
+        .input(
+            z.object({
+                storyId: z.string().min(1),
+                pageNumber: z.number().int().min(1),
+                placement: textPlacementSchema,
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const existing = await getStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            assertEditable(existing.status);
+            const [row] = await ctx.db
+                .update(page)
+                .set({ textPlacement: input.placement })
+                .where(
+                    and(
+                        eq(page.storyId, existing.id),
+                        eq(page.pageNumber, input.pageNumber),
+                    ),
+                )
+                .returning();
+            if (!row) {
+                throw new TRPCError({
+                    code: "NOT_FOUND",
+                    message: "Page not found",
+                });
+            }
+            return row;
+        }),
+
+    /**
      * Regenerates one Page's TEXT (S10): the same single model call the job
      * made for this Page — same plan from the pinned Skeleton and Profile
      * Version, same Reading Level check (S5), same post-generation gate
@@ -1407,6 +1456,7 @@ export const storyRouter = router({
                     pageNumber: row.pageNumber,
                     text: row.text,
                     artKey: row.artKey,
+                    textPlacement: row.textPlacement,
                 })),
                 coverKey: existing.coverKey,
                 skeletonVersionId: existing.skeletonVersionId,

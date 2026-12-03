@@ -1,6 +1,7 @@
 "use client";
 
 import { Mascot } from "@bramble/ui/components/brand/mascot";
+import { PencilMark } from "@bramble/ui/components/sketch/doodles";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -81,6 +82,22 @@ export default function GeneratingScene({
                     aria-label={undefined}
                     className="size-20 motion-safe:animate-bounce motion-safe:[animation-duration:3.2s]"
                 />
+                {/* A pencil in motion, always. Every other thing on the
+                    screen is honest about real progress and so only moves
+                    when a page lands; this one is the sign that the
+                    screen is alive while the next one is being made. */}
+                <span
+                    aria-hidden
+                    className="flex items-center gap-1.5"
+                >
+                    {[0, 1, 2].map((dot) => (
+                        <span
+                            key={dot}
+                            className="ink-dot size-2 rounded-full bg-coral/70"
+                            style={{ animationDelay: `${dot * 160}ms` }}
+                        />
+                    ))}
+                </span>
                 <h1 className="text-balance text-3xl sm:text-4xl">
                     {title ? `Making ${title}` : "Making the story"}
                 </h1>
@@ -170,6 +187,8 @@ function Spread({
     const unknown = pageCount < 1;
     const inked = unknown ? 0 : Math.round((written / pageCount) * RULES);
     const colour = unknown ? 0 : painted / (pageCount + 1);
+    const writing = !unknown && written < pageCount;
+    const painting = !unknown && !writing && !cover;
 
     return (
         <div className="w-full max-w-lg">
@@ -186,12 +205,12 @@ function Spread({
                 <div className="flex flex-col justify-center gap-[7%] px-[12%]">
                     {Array.from({ length: RULES }, (_, index) => {
                         const done = index < inked;
-                        const next = index === inked && !unknown;
+                        const next = index === inked && !unknown && writing;
                         return (
                             <span
                                 key={index}
                                 className={[
-                                    "h-[3px] rounded-full transition-all duration-slow ease-gentle",
+                                    "relative h-[3px] rounded-full transition-all duration-slow ease-gentle",
                                     done ? "bg-ink/45" : "bg-ink/10",
                                     next ? "ink-shimmer bg-ink/25" : "",
                                     // A written line stops short the way a
@@ -199,7 +218,18 @@ function Spread({
                                     // writing rather than as a bar chart.
                                     index % 3 === 2 ? "w-[72%]" : "w-full",
                                 ].join(" ")}
-                            />
+                            >
+                                {/* The pencil, on the line being written:
+                                    the one thing that moves between pages
+                                    landing, so a quiet minute still looks
+                                    like work rather than a stall. */}
+                                {next ? (
+                                    <PencilMark
+                                        aria-hidden
+                                        className="ink-scribble absolute -top-3.5 right-0 size-6 text-sun"
+                                    />
+                                ) : null}
+                            </span>
                         );
                     })}
                 </div>
@@ -207,7 +237,11 @@ function Spread({
                 {/* The painting side: a frame that takes colour from the
                     bottom up, and the cover's own mark once it is painted. */}
                 <div className="flex items-center justify-center px-[10%]">
-                    <div className="relative aspect-square w-full overflow-hidden rounded-2xl border-2 border-dashed border-ink/12">
+                    <div
+                        className={`relative aspect-square w-full overflow-hidden rounded-2xl border-2 border-dashed border-ink/12 ${
+                            painting ? "ink-shimmer" : ""
+                        }`}
+                    >
                         <div
                             className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-coral-soft via-sun-soft to-sage-soft transition-[height] duration-slow ease-gentle"
                             style={{ height: `${Math.round(colour * 100)}%` }}
@@ -219,7 +253,7 @@ function Spread({
                         ) : null}
                         {!unknown && colour === 0 ? (
                             <span className="ink-breathe absolute inset-0 flex items-center justify-center text-xs text-muted-foreground/70">
-                                still blank
+                                {painting ? "mixing the paint…" : "still blank"}
                             </span>
                         ) : null}
                     </div>

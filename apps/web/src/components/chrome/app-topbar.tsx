@@ -36,7 +36,11 @@ export function AppTopbar({
 
     // A leaf under a section (a shelf, a child, a story in progress) gets a
     // crumb back to the section; a section's own page does not need one.
-    const deep = Boolean(section) && pathname !== section?.href;
+    const deep =
+        Boolean(section) &&
+        pathname !== section?.href &&
+        // A leaf that has no name of its own is shown as its section, once.
+        title !== section?.label;
 
     return (
         <header className="border-rule bg-background/85 sticky top-0 z-30 border-b border-dashed backdrop-blur-[3px]">

@@ -108,6 +108,7 @@ export default async function StoryPage({
                 pageNumber: page.pageNumber,
                 text: page.text,
                 artUrl: page.artUrl,
+                textPlacement: page.textPlacement,
             }))}
         />
     );

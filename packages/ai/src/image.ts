@@ -230,7 +230,11 @@ export function createImageAi(deps: CreateImageAiDependencies): ImageAi {
                     imageCount: 1,
                     estimatedCostUsd: estimateImageCost(
                         input.role,
-                        { imageCount: 1, megapixelsEach: megapixels },
+                        {
+                            imageCount: 1,
+                            megapixelsEach: megapixels,
+                            model: binding.model,
+                        },
                         deps.rates,
                     ),
                 });

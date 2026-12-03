@@ -14,6 +14,7 @@ import {
     CONVERSATION_SYSTEM,
     castFromProfile,
     decideConversation,
+    detectCrisis,
     guardianTurns,
     situationFrom,
     type EngineProfile,
@@ -254,8 +255,27 @@ export async function* converseTurn(
         });
 
     // Crisis Routing and moderation, on this turn's words, before the turn
-    // reaches an agent or is stored anywhere.
-    const gate = await preGenerationGate(
+    // is stored anywhere. The gate and the model call start together — the
+    // moderation call and the reply's first words used to run one after
+    // the other, and that was most of the wait — but nothing is shown and
+    // nothing is saved until the gate has answered. A refused turn aborts
+    // the generation and throws away whatever it had written.
+    // Crisis Routing first and alone: it is a pure check on the words, it
+    // costs nothing, and a turn it catches must never reach a model.
+    const crisis = detectCrisis(text);
+    if (crisis.crisis) {
+        await audit("refused", { reason: "crisis" });
+        await saveThread(db, thread.id, { status: "routed" });
+        const result: ConverseOutcome = {
+            outcome: "routed",
+            conversationId: thread.id,
+            resources: crisis.resources,
+        };
+        yield { type: "done", result };
+        return;
+    }
+
+    const gate = preGenerationGate(
         ai,
         {
             intakeText: text,
@@ -264,27 +284,26 @@ export async function* converseTurn(
         },
         { requestId },
     );
-    if (!gate.ok) {
-        await audit("refused", { reason: gate.reason });
-        if (gate.reason === "crisis") {
+    // Lost gate verdicts must not become unhandled rejections while the
+    // generation below is being awaited; they are re-awaited right after.
+    gate.catch(() => {});
+
+    const refuse = async (
+        verdict: Awaited<typeof gate> & { ok: false },
+    ): Promise<ConverseOutcome> => {
+        await audit("refused", { reason: verdict.reason });
+        if (verdict.reason === "crisis") {
             // A routed thread is closed: nothing may be made from it, and
             // the row says so rather than the browser remembering it did.
             await saveThread(db, thread.id, { status: "routed" });
-            const result: ConverseOutcome = {
+            return {
                 outcome: "routed",
                 conversationId: thread.id,
-                resources: gate.resources,
+                resources: verdict.resources,
             };
-            yield { type: "done", result };
-            return;
         }
-        const result: ConverseOutcome = {
-            outcome: "rejected",
-            conversationId: thread.id,
-        };
-        yield { type: "done", result };
-        return;
-    }
+        return { outcome: "rejected", conversationId: thread.id };
+    };
 
     const prompt = conversationPrompt({
         child: {
@@ -297,42 +316,82 @@ export async function* converseTurn(
         transcript: pending,
     });
 
+    const abort = new AbortController();
     let raw: unknown;
     if (input.stream) {
         let shown = "";
-        for await (const event of ai.text.stream(
-            {
-                role: "text.bulk",
-                schema: conversationSchema(),
-                system: CONVERSATION_SYSTEM,
-                prompt,
-            },
-            { requestId },
-        )) {
-            if (event.type === "final") {
-                raw = event.value;
-                break;
-            }
-            // Only the reply is shown as it arrives. The summary, the notes
-            // and `enough` are decisions, and a half-built decision is not
-            // one — they are read once, from the validated final value.
-            const partial = event.value as { reply?: unknown };
-            if (typeof partial.reply === "string" && partial.reply !== shown) {
+        let cleared = false;
+        try {
+            for await (const event of ai.text.stream(
+                {
+                    role: "text.bulk",
+                    schema: conversationSchema(),
+                    system: CONVERSATION_SYSTEM,
+                    prompt,
+                },
+                { requestId, signal: abort.signal },
+            )) {
+                if (event.type === "final") {
+                    raw = event.value;
+                    break;
+                }
+                // Only the reply is shown as it arrives. The summary, the
+                // notes and `enough` are decisions, and a half-built
+                // decision is not one — they are read once, from the
+                // validated final value.
+                const partial = event.value as { reply?: unknown };
+                if (
+                    typeof partial.reply !== "string" ||
+                    partial.reply === shown
+                ) {
+                    continue;
+                }
+                // The first phrase waits for the gate; after that it has
+                // answered and the wait is free.
+                if (!cleared) {
+                    const verdict = await gate;
+                    if (!verdict.ok) {
+                        abort.abort();
+                        yield { type: "done", result: await refuse(verdict) };
+                        return;
+                    }
+                    cleared = true;
+                }
                 shown = partial.reply;
                 yield { type: "delta", reply: shown };
             }
+        } catch (error) {
+            // A generation this turn aborted itself is not a failure.
+            if (!abort.signal.aborted) throw error;
         }
     } else {
-        const generated = await ai.text.generate(
+        const generated = ai.text.generate(
             {
                 role: "text.bulk",
                 schema: conversationSchema(),
                 system: CONVERSATION_SYSTEM,
                 prompt,
             },
-            { requestId },
+            { requestId, signal: abort.signal },
         );
-        raw = generated.value;
+        generated.catch(() => {});
+        const verdict = await gate;
+        if (!verdict.ok) {
+            abort.abort();
+            yield { type: "done", result: await refuse(verdict) };
+            return;
+        }
+        raw = (await generated).value;
+    }
+
+    // A reply short enough to arrive in one piece never passed the check
+    // above; a refused one that did is still refused.
+    {
+        const verdict = await gate;
+        if (!verdict.ok) {
+            yield { type: "done", result: await refuse(verdict) };
+            return;
+        }
     }
 
     const verdict = conversationVerdictSchema.parse(raw);

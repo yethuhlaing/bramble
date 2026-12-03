@@ -1,4 +1,4 @@
-import { createAi, overridesFromEnv } from "@bramble/ai";
+import { createAi } from "@bramble/ai";
 import { runEditStory } from "@bramble/api/jobs/editStory";
 import { runGenerateStory } from "@bramble/api/jobs/generateStory";
 import { runRenderEditions } from "@bramble/api/jobs/renderEditions";
@@ -55,15 +55,6 @@ export const storage = createStorage(ENV);
 export const email = createEmail(ENV);
 
 export const ai = createAi(ENV, storage, {
-    // Role bindings are overridable by environment, so a model changes without
-    // a deploy.
-    modelOverrides: overridesFromEnv({
-        AI_MODEL_TEXT_BULK: ENV.AI_MODEL_TEXT_BULK,
-        AI_MODEL_TEXT_QUALITY: ENV.AI_MODEL_TEXT_QUALITY,
-        AI_MODEL_TEXT_GUARD: ENV.AI_MODEL_TEXT_GUARD,
-        AI_MODEL_IMAGE_REFERENCE: ENV.AI_MODEL_IMAGE_REFERENCE,
-        AI_MODEL_IMAGE_BULK: ENV.AI_MODEL_IMAGE_BULK,
-    }),
     onCall: recordModelCall,
 });
 
