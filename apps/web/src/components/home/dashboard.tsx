@@ -63,20 +63,13 @@ export default function Dashboard({ children, books, unfinished }: HomeData) {
 
     return (
         <PageShell>
-            <PageHeading
-                kicker="Back at the desk —"
-                title={
-                    <>
-                        What will you <SquiggleWord>make today</SquiggleWord>?
-                    </>
-                }
-                note={`${countLabel(children.length)}, ${bookTally(books.length)}.`}
-            />
-
-            {/* The Composer (E17.1) is the only call to action on this page.
-                There used to be a "New story" button in the heading as well,
-                pointing at the same route — two front doors to one room, and
-                the quieter one won. The textarea is the door now. */}
+            {/* The Composer (E17.1) is the only call to action on this page,
+                and now also its only heading. There used to be a PageHeading
+                above it asking "What will you make today?" directly over the
+                Composer's own "What's going on with X tonight?" — two
+                squiggled questions, two type sizes, one after the other. A
+                page that asks the same thing twice reads as noise, so the
+                question that takes an answer is the one that stayed. */}
             <Composer
                 childName={
                     children.length === 1 ? children[0]?.name : undefined
@@ -166,10 +159,13 @@ function Composer({ childName }: { childName?: string }) {
             method="get"
             className="sketch-panel flex flex-col gap-4 px-5 py-5 md:px-7"
         >
-            <label htmlFor="home-situation" className="text-2xl md:text-3xl">
-                What&rsquo;s going on with{" "}
-                <SquiggleWord>{childName ?? "your kid"}</SquiggleWord> tonight?
-            </label>
+            <h1 className="text-3xl leading-[1.15] md:text-4xl">
+                <label htmlFor="home-situation">
+                    What&rsquo;s going on with{" "}
+                    <SquiggleWord>{childName ?? "your kid"}</SquiggleWord>{" "}
+                    tonight?
+                </label>
+            </h1>
             <textarea
                 id="home-situation"
                 name="situation"
@@ -205,16 +201,6 @@ function LibraryLink() {
             <ArrowMark className="size-5" />
         </Link>
     );
-}
-
-function countLabel(n: number): string {
-    return `${n} ${n === 1 ? "kid" : "kids"}`;
-}
-
-/** The book half of the Home's subtitle, lowercase mid-sentence. */
-function bookTally(n: number): string {
-    if (n === 0) return "nothing made yet";
-    return `${n} ${n === 1 ? "story" : "stories"} made`;
 }
 
 /**

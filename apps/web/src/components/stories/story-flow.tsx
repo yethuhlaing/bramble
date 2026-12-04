@@ -530,7 +530,6 @@ function threadsFor(threads: ThreadSummary[], childId: string) {
 function NoChildYet() {
     return (
         <main className={SHELL}>
-            <BackLink />
             <header>
                 <p className="eyebrow text-coral">First things first</p>
                 <h1 className="mt-2 text-3xl">
@@ -558,7 +557,6 @@ function ChildStep({
 }) {
     return (
         <main className={SHELL}>
-            <BackLink />
             <h1 className="text-3xl">
                 Who is this <SquiggleWord>story</SquiggleWord> for?
             </h1>

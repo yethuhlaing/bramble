@@ -1,29 +1,25 @@
 "use client";
 
-import {
-    CrossMark,
-    PanelMark,
-    PlusMark,
-} from "@bramble/ui/components/sketch/doodles";
+import { CrossMark, PanelMark } from "@bramble/ui/components/sketch/doodles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import {
-    FOOT_NAV,
-    isActive,
-    NAV,
-    type NavItem,
-} from "@/components/chrome/nav";
+import { isActive, NAV, type NavItem } from "@/components/chrome/nav";
 import { Wordmark } from "@/components/chrome/wordmark";
 
 /**
  * The left-hand strip of the workbench.
  *
- * It is drawn as the tabbed edge of a sketchbook: the wordmark at the top,
- * the sections as tabs — the selected one pressed onto the page with the
- * marker showing beneath it — the one stamped action under them, and Pip at
- * the foot, which is the only thing in the signed-in app that moves on its
- * own.
+ * It is drawn as the tabbed edge of a sketchbook: the wordmark at the top
+ * and the four sections as tabs under it, the selected one pressed onto the
+ * page with the marker showing beneath it. That is the whole rail.
+ *
+ * It used to hold seven things. Under the four tabs sat a stamped "New
+ * story" button pointing at the same route as the "Make" tab a few pixels
+ * above it, and under that a second list for Settings and Account — both of
+ * which the topbar already carried. Four doors, seven handles. A rail is a
+ * map of the product, and Settings is not a part of the product; it is a
+ * drawer in the account, and that is where it lives now.
  *
  * Collapsed, it keeps the marks and drops the words. The state lives in the
  * shell above so the topbar's fold button and this can agree, and so a page
@@ -113,42 +109,6 @@ export function AppSidebar({
                 ))}
             </ul>
 
-            <div className="border-rule mt-6 border-t border-dashed" />
-
-            <div className="mt-6">
-                <Link
-                    href="/stories/new"
-                    onClick={onNavigate}
-                    title={lean ? "New story" : undefined}
-                    className={`sketch-btn sketch-btn-solid w-full ${
-                        lean ? "px-0" : ""
-                    }`}
-                >
-                    <PlusMark className="size-4 shrink-0" />
-                    {lean ? (
-                        <span className="sr-only">New story</span>
-                    ) : (
-                        "New story"
-                    )}
-                </Link>
-            </div>
-
-            {/* The rooms that are about the Guardian rather than the work.
-                They used to be one link written twice — once for the lean
-                rail and once for the open one — which is how the two drifted
-                apart. One list, one row component, both widths. */}
-            <ul className={`mt-auto space-y-1.5 pt-10 ${lean ? "" : "px-0.5"}`}>
-                {FOOT_NAV.map((item) => (
-                    <li key={item.href}>
-                        <NavLink
-                            item={item}
-                            pathname={pathname}
-                            lean={lean}
-                            onNavigate={onNavigate}
-                        />
-                    </li>
-                ))}
-            </ul>
         </nav>
     );
 }
@@ -159,6 +119,11 @@ export function AppSidebar({
  * Collapsed it keeps the mark and drops the words — but the label still has
  * to reach a screen reader, so it goes to `sr-only` rather than disappearing,
  * and to `title` so a mouse can find out what it is.
+ *
+ * The label is the whole row. Each item used to carry its `note` underneath
+ * ("where you left off", "about four minutes"), which made a four-door rail
+ * eight lines of prose — a paragraph where a map should be. The notes are
+ * still on the items; they are a tooltip now, not furniture.
  */
 function NavLink({
     item,
@@ -179,7 +144,7 @@ function NavLink({
             onClick={onNavigate}
             data-active={active}
             aria-current={active ? "page" : undefined}
-            title={lean ? item.label : undefined}
+            title={lean ? `${item.label} — ${item.note}` : item.note}
             className={`sketch-nav group ${lean ? "justify-center px-0 py-3" : ""}`}
         >
             <item.Mark
@@ -192,11 +157,8 @@ function NavLink({
             {lean ? (
                 <span className="sr-only">{item.label}</span>
             ) : (
-                <span className="min-w-0 flex-1">
-                    <span className="block leading-tight">{item.label}</span>
-                    <span className="text-muted-foreground block text-xs leading-tight">
-                        {item.note}
-                    </span>
+                <span className="min-w-0 flex-1 truncate leading-tight">
+                    {item.label}
                 </span>
             )}
         </Link>

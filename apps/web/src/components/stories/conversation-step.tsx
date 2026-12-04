@@ -96,7 +96,7 @@ export function ConversationStep({
     return (
         <main className={SHELL_CHAT}>
             <div className="flex flex-col gap-5 pt-6">
-                <BackLink onBack={onBack} />
+                {onBack ? <BackLink onBack={onBack} /> : null}
                 <header>
                     <p className="eyebrow text-coral">Tonight</p>
                     <h1 className="mt-2 text-3xl">
