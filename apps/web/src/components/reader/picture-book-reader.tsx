@@ -23,6 +23,14 @@ import { READER_TEXT_SIZES, useReaderTextSize } from "./text-size";
  * reader text-size setting scales that by a factor rather than replacing
  * it, and is a reading aid, not a layout.
  *
+ * **Two ways to hold it.** On a phone it is one page at a time, slid in from
+ * the side it came from. With `spread` and the room for it, it is an open
+ * book: two pages on a table, the cover alone on the right the way a closed
+ * book sits, and a turn is a real turn — the leaf lifts from the right,
+ * swings over the spine and lands on the left, with the next page already
+ * waiting underneath. Keys, swipes, the wheel and the edge buttons all turn
+ * it; nothing turns while a leaf is in the air.
+ *
  * It is a reader, not an editor. The one editing affordance it knows about
  * is `editing`: when given, tapping the words on a page turns them into a
  * box to write in, in the same place, so a Guardian edits what they see
@@ -47,6 +55,13 @@ const ASPECT: Record<Format, string> = {
     square: "1 / 1",
 };
 
+/** Two of those side by side: the open book. */
+const SPREAD_ASPECT: Record<Format, string> = {
+    portrait: "3 / 2",
+    landscape: "8 / 3",
+    square: "2 / 1",
+};
+
 /**
  * The PDF's type, as fractions of the page width (render.ts, screen_pdf
  * portrait: 540pt wide, 36pt inset, 16pt body, 30pt title, 1.4 leading).
@@ -60,6 +75,9 @@ const PDF = {
     dedication: "2.22cqw",
     leading: 1.4,
 } as const;
+
+/** How long a leaf is in the air. Mirrors `--reader-turn` in globals.css. */
+const TURN_MS = 820;
 
 export type PictureBookReaderProps = {
     title: string | null;
@@ -75,6 +93,11 @@ export type PictureBookReaderProps = {
     pages: ReaderPage[];
     /** Free tier Editions are stamped (ADR 0004). */
     watermark?: boolean;
+    /**
+     * Open it as a book — two pages at once with a turning leaf — wherever
+     * the screen is wide enough. A phone still gets one page at a time.
+     */
+    spread?: boolean;
     /**
      * Tap-to-edit on the words of a page. W5 passes this; W6 passes
      * nothing and the words are just words.
@@ -99,11 +122,65 @@ export type PictureBookReaderProps = {
     className?: string;
 };
 
-/** What `leaf` points at: the cover, one Page, or the closing leaf. */
+/** What a leaf is: the cover, one Page, or the closing leaf. */
 type Leaf =
     | { kind: "cover" }
     | { kind: "page"; page: ReaderPage }
     | { kind: "closing" };
+
+/** One opening of the book: what lies left and right of the spine. */
+type Spread = {
+    left: number | null;
+    right: number | null;
+    /** The leaf this opening stands for, for `onLeafChange`. */
+    first: number;
+};
+
+/**
+ * The cover sits alone on the right, as a closed book does; the pages pair
+ * up after it; the closing leaf takes the first empty side it finds.
+ */
+function openings(leaves: Leaf[]): Spread[] {
+    const out: Spread[] = [];
+    let index = 0;
+    if (leaves[0]?.kind === "cover") {
+        out.push({ left: null, right: 0, first: 0 });
+        index = 1;
+    }
+    while (index < leaves.length) {
+        const right = index + 1 < leaves.length ? index + 1 : null;
+        out.push({ left: index, right, first: index });
+        index += 2;
+    }
+    return out;
+}
+
+/** Does the screen have room for an open book? */
+function useWide(): boolean {
+    const [wide, setWide] = useState(false);
+    useEffect(() => {
+        const query = window.matchMedia("(min-width: 48rem)");
+        const sync = () => setWide(query.matches);
+        sync();
+        query.addEventListener("change", sync);
+        return () => query.removeEventListener("change", sync);
+    }, []);
+    return wide;
+}
+
+function useReducedMotion(): boolean {
+    const [reduced, setReduced] = useState(false);
+    useEffect(() => {
+        const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const sync = () => setReduced(query.matches);
+        sync();
+        query.addEventListener("change", sync);
+        return () => query.removeEventListener("change", sync);
+    }, []);
+    return reduced;
+}
+
+type Flip = { dir: "forward" | "back"; from: number; to: number };
 
 export function PictureBookReader({
     title,
@@ -112,6 +189,7 @@ export function PictureBookReader({
     dedication,
     pages,
     watermark = false,
+    spread = false,
     editing,
     pageAction,
     closing,
@@ -126,25 +204,67 @@ export function PictureBookReader({
     ];
     const last = leaves.length - 1;
 
+    const wide = useWide();
+    const reduced = useReducedMotion();
+    const asBook = spread && wide;
+
+    const spreads = openings(leaves);
+    const spreadOf = (index: number) =>
+        Math.max(
+            0,
+            spreads.findIndex((s) => s.left === index || s.right === index),
+        );
+
     const [leaf, setLeaf] = useState(() =>
         Math.min(Math.max(initialLeaf, 0), last),
     );
     /** Which way the last turn went, so the incoming page slides in from it. */
     const [turn, setTurn] = useState<"forward" | "back">("forward");
+    /** The leaf in the air, in book mode. */
+    const [flip, setFlip] = useState<Flip | null>(null);
     const labelId = useId();
+
+    // Where we are, in the units of the current mode.
+    const position = asBook ? spreadOf(leaf) : leaf;
+    const end = asBook ? spreads.length - 1 : last;
 
     const go = useCallback(
         (next: number) => {
-            const clamped = Math.min(Math.max(next, 0), last);
-            setLeaf((current) => {
-                if (clamped === current) return current;
-                setTurn(clamped > current ? "forward" : "back");
-                onLeafChange?.(clamped);
-                return clamped;
-            });
+            if (flip) return;
+            const clamped = Math.min(Math.max(next, 0), end);
+            if (clamped === position) return;
+            const dir = clamped > position ? "forward" : "back";
+            const target = asBook ? (spreads[clamped]?.first ?? 0) : clamped;
+            setTurn(dir);
+            if (asBook && !reduced) {
+                setFlip({ dir, from: position, to: clamped });
+            } else {
+                setLeaf(target);
+            }
+            onLeafChange?.(target);
         },
-        [last, onLeafChange],
+        // `spreads` is rebuilt every render from `leaves`; its shape is
+        // fixed by the pages and the closing leaf.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [flip, end, position, asBook, reduced, onLeafChange, pages.length],
     );
+
+    // The leaf lands: commit the turn and take the moving sheet away.
+    const land = useCallback(() => {
+        setFlip((current) => {
+            if (current) setLeaf(spreads[current.to]?.first ?? 0);
+            return null;
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pages.length]);
+
+    // `animationend` can be missed (a tab in the background, a leaf
+    // unmounted mid-air); the turn lands on the clock regardless.
+    useEffect(() => {
+        if (!flip) return;
+        const timer = window.setTimeout(land, TURN_MS + 80);
+        return () => window.clearTimeout(timer);
+    }, [flip, land]);
 
     // A Page can disappear under the reader (a Story regenerating, say).
     useEffect(() => {
@@ -156,7 +276,7 @@ export function PictureBookReader({
     // while the signed URL resolves. The browser keeps them; the leaf that
     // mounts next finds its art already there.
     useEffect(() => {
-        const urls = [leaf - 1, leaf + 1, leaf + 2]
+        const urls = [leaf - 2, leaf - 1, leaf + 1, leaf + 2, leaf + 3]
             .map((index) => leaves[index])
             .map((it) =>
                 it?.kind === "page"
@@ -183,12 +303,12 @@ export function PictureBookReader({
     // page.
     const onKeyDown = (event: React.KeyboardEvent) => {
         if (event.target !== event.currentTarget) return;
-        if (event.key === "ArrowRight") {
+        if (event.key === "ArrowRight" || event.key === "PageDown") {
             event.preventDefault();
-            go(leaf + 1);
-        } else if (event.key === "ArrowLeft") {
+            go(position + 1);
+        } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
             event.preventDefault();
-            go(leaf - 1);
+            go(position - 1);
         }
     };
 
@@ -210,14 +330,59 @@ export function PictureBookReader({
         const dx = event.clientX - from.x;
         const dy = event.clientY - from.y;
         if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy)) return;
-        go(dx < 0 ? leaf + 1 : leaf - 1);
+        go(dx < 0 ? position + 1 : position - 1);
     };
 
-    const current = leaves[leaf] ?? leaves[0];
+    // The wheel turns pages too: scrolling down (or right, on a trackpad) is
+    // reading on. One notch is one turn, then a short hold so a trackpad
+    // flick does not race through the book. Scrolling inside the words
+    // (a long page, the edit box) stays scrolling.
+    const wheelHeld = useRef(0);
+    const onWheel = (event: React.WheelEvent) => {
+        const target = event.target as HTMLElement;
+        if (target.closest("textarea, [data-reader-scroll]")) return;
+        const delta =
+            Math.abs(event.deltaX) > Math.abs(event.deltaY)
+                ? event.deltaX
+                : event.deltaY;
+        if (Math.abs(delta) < 24) return;
+        const now = Date.now();
+        if (now - wheelHeld.current < TURN_MS + 200) return;
+        wheelHeld.current = now;
+        go(delta > 0 ? position + 1 : position - 1);
+    };
 
     // The reader's text-size setting, as a factor on the PDF's size: 1 is
     // the printed page, exactly.
     const [textSize] = useReaderTextSize();
+
+    const face = (index: number | null, key: string) => {
+        const it = index === null ? undefined : leaves[index];
+        if (!it) return <BlankFace key={key} />;
+        if (it.kind === "cover") {
+            return (
+                <CoverFace
+                    key={key}
+                    title={title}
+                    coverUrl={coverUrl}
+                    dedication={dedication}
+                />
+            );
+        }
+        if (it.kind === "closing")
+            return <ClosingFace key={key}>{closing}</ClosingFace>;
+        return (
+            <PageFace
+                key={key}
+                page={it.page}
+                editing={editing}
+                action={pageAction?.(it.page)}
+            />
+        );
+    };
+
+    const here = spreads[position];
+    const current = leaves[leaf] ?? leaves[0];
 
     return (
         <div
@@ -234,44 +399,126 @@ export function PictureBookReader({
             onKeyDown={onKeyDown}
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
+            onWheel={onWheel}
             className={`relative flex h-full min-h-0 w-full flex-1 touch-pan-y flex-col overflow-hidden bg-cream outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${className ?? ""}`}
         >
             <span id={labelId} className="sr-only">
                 {title ?? "Untitled story"}
             </span>
 
-            {/*
-                Keyed on the leaf so React remounts it: the turn animation is
-                an enter animation, and a reused node would never replay it.
-            */}
-            <div
-                key={leaf}
-                className={`flex min-h-0 flex-1 flex-col motion-safe:animate-in motion-safe:duration-base motion-safe:ease-gentle ${
-                    turn === "forward"
-                        ? "motion-safe:slide-in-from-right-8"
-                        : "motion-safe:slide-in-from-left-8"
-                } motion-safe:fade-in`}
-            >
-                {current?.kind === "cover" ? (
-                    <CoverLeaf
-                        title={title}
-                        coverUrl={coverUrl}
-                        dedication={dedication}
-                        format={format}
-                    />
-                ) : current?.kind === "closing" ? (
-                    <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-5 py-10">
-                        {closing}
+            {asBook && here ? (
+                <Table>
+                    <div
+                        className="reader-book relative h-full max-h-full w-auto max-w-full"
+                        style={{ aspectRatio: SPREAD_ASPECT[format] }}
+                    >
+                        {/* The two pages lying flat. While a leaf is in the
+                            air these are the pages *under* it: the one it
+                            will cover and the one it is uncovering. */}
+                        <Half side="left">
+                            {face(
+                                flip
+                                    ? flip.dir === "forward"
+                                        ? (spreads[flip.from]?.left ?? null)
+                                        : (spreads[flip.to]?.left ?? null)
+                                    : here.left,
+                                "left",
+                            )}
+                        </Half>
+                        <Half side="right">
+                            {face(
+                                flip
+                                    ? flip.dir === "forward"
+                                        ? (spreads[flip.to]?.right ?? null)
+                                        : (spreads[flip.from]?.right ?? null)
+                                    : here.right,
+                                "right",
+                            )}
+                        </Half>
+
+                        {/* The leaf in the air: the page being turned on its
+                            front, the page it reveals on its back. */}
+                        {flip ? (
+                            <div
+                                key={`${flip.from}-${flip.to}`}
+                                onAnimationEnd={land}
+                                className={`reader-leaf absolute inset-y-0 w-1/2 ${
+                                    flip.dir === "forward"
+                                        ? "reader-leaf-forward left-1/2 origin-left"
+                                        : "reader-leaf-back left-0 origin-right"
+                                }`}
+                            >
+                                <div className="reader-face absolute inset-0 overflow-hidden">
+                                    {face(
+                                        flip.dir === "forward"
+                                            ? (spreads[flip.from]?.right ??
+                                                  null)
+                                            : (spreads[flip.from]?.left ??
+                                                  null),
+                                        "front",
+                                    )}
+                                    <div
+                                        aria-hidden
+                                        className={`reader-shade pointer-events-none absolute inset-0 ${
+                                            flip.dir === "forward"
+                                                ? "bg-gradient-to-r from-ink/25 to-transparent"
+                                                : "bg-gradient-to-l from-ink/25 to-transparent"
+                                        }`}
+                                    />
+                                </div>
+                                <div className="reader-face reader-face-back absolute inset-0 overflow-hidden">
+                                    {face(
+                                        flip.dir === "forward"
+                                            ? (spreads[flip.to]?.left ?? null)
+                                            : (spreads[flip.to]?.right ?? null),
+                                        "back",
+                                    )}
+                                    <div
+                                        aria-hidden
+                                        className={`reader-shade pointer-events-none absolute inset-0 ${
+                                            flip.dir === "forward"
+                                                ? "bg-gradient-to-l from-ink/25 to-transparent"
+                                                : "bg-gradient-to-r from-ink/25 to-transparent"
+                                        }`}
+                                    />
+                                </div>
+                            </div>
+                        ) : null}
+
+                        {/* The gutter: paper curving into the spine. */}
+                        <div
+                            aria-hidden
+                            className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-[6%] -translate-x-1/2 bg-gradient-to-r from-transparent via-ink/18 to-transparent"
+                        />
                     </div>
-                ) : current ? (
-                    <PageLeaf
-                        page={current.page}
-                        format={format}
-                        editing={editing}
-                        action={pageAction?.(current.page)}
-                    />
-                ) : null}
-            </div>
+                </Table>
+            ) : (
+                /*
+                    Keyed on the leaf so React remounts it: the turn animation
+                    is an enter animation, and a reused node would never
+                    replay it.
+                */
+                <div
+                    key={leaf}
+                    className={`flex min-h-0 flex-1 flex-col motion-safe:animate-in motion-safe:duration-base motion-safe:ease-gentle ${
+                        turn === "forward"
+                            ? "motion-safe:slide-in-from-right-8"
+                            : "motion-safe:slide-in-from-left-8"
+                    } motion-safe:fade-in`}
+                >
+                    <Table>
+                        <div
+                            className="relative h-full max-h-full w-auto max-w-full overflow-hidden bg-secondary shadow-[0_24px_60px_-24px_rgba(0,0,0,0.6)] sm:rounded-2xl"
+                            style={{
+                                aspectRatio: ASPECT[format],
+                                containerType: "inline-size",
+                            }}
+                        >
+                            {face(leaf, "single")}
+                        </div>
+                    </Table>
+                </div>
+            )}
 
             {watermark ? (
                 <span
@@ -283,45 +530,91 @@ export function PictureBookReader({
             ) : null}
 
             <Turner
-                leaf={leaf}
-                last={last}
-                leaves={leaves}
+                position={position}
+                end={end}
                 total={pages.length}
+                busy={flip !== null}
+                nameOf={(index) =>
+                    asBook
+                        ? nameOfSpread(spreads[index], leaves, pages.length)
+                        : nameOfLeaf(leaves[index], pages.length)
+                }
+                label={
+                    asBook
+                        ? nameOfSpread(here, leaves, pages.length, true)
+                        : nameOfLeaf(current, pages.length, true)
+                }
                 onGo={go}
             />
         </div>
     );
 }
 
-/* ------------------------------------------------------------------- leaves */
+/* ------------------------------------------------------------------ naming */
 
-/**
- * One leaf's frame: the page at its Format's ratio, as large as the reader
- * allows, centred on a dark table. The sheet is a size container, so the
- * type inside it is measured against its own width exactly as the PDF's
- * type is measured against the page.
- */
-function Sheet({
-    format,
-    children,
-}: {
-    format: Format;
-    children: React.ReactNode;
-}) {
+function nameOfLeaf(it: Leaf | undefined, total: number, short = false) {
+    if (!it) return "";
+    if (it.kind === "cover") return short ? "Cover" : "the cover";
+    if (it.kind === "closing") return short ? "The end" : "the end";
+    return short
+        ? `${it.page.pageNumber} of ${total}`
+        : `page ${it.page.pageNumber} of ${total}`;
+}
+
+function nameOfSpread(
+    s: Spread | undefined,
+    leaves: Leaf[],
+    total: number,
+    short = false,
+) {
+    if (!s) return "";
+    const l = s.left === null ? undefined : leaves[s.left];
+    const r = s.right === null ? undefined : leaves[s.right];
+    if (l?.kind === "page" && r?.kind === "page") {
+        return short
+            ? `${l.page.pageNumber}–${r.page.pageNumber} of ${total}`
+            : `pages ${l.page.pageNumber} and ${r.page.pageNumber} of ${total}`;
+    }
+    return nameOfLeaf(l?.kind === "page" ? l : (r ?? l), total, short);
+}
+
+/* ------------------------------------------------------------------- frames */
+
+/** The dark table every page lies on. */
+function Table({ children }: { children: React.ReactNode }) {
     return (
         <div className="flex min-h-0 flex-1 items-center justify-center bg-ink/92 pb-12 sm:p-4 sm:pb-12">
-            <div
-                className="relative h-full max-h-full w-auto max-w-full overflow-hidden bg-secondary shadow-[0_24px_60px_-24px_rgba(0,0,0,0.6)] sm:rounded-2xl"
-                style={{
-                    aspectRatio: ASPECT[format],
-                    containerType: "inline-size",
-                }}
-            >
-                {children}
-            </div>
+            {children}
         </div>
     );
 }
+
+/**
+ * One side of the open book. A size container of its own, so the type on
+ * it is measured against *this* page, not the whole spread.
+ */
+function Half({
+    side,
+    children,
+}: {
+    side: "left" | "right";
+    children: React.ReactNode;
+}) {
+    return (
+        <div
+            className={`absolute inset-y-0 w-1/2 overflow-hidden bg-secondary ${
+                side === "left"
+                    ? "left-0 rounded-l-2xl"
+                    : "left-1/2 rounded-r-2xl"
+            }`}
+            style={{ containerType: "inline-size" }}
+        >
+            {children}
+        </div>
+    );
+}
+
+/* ------------------------------------------------------------------- faces */
 
 /** The Text Well's scrim: paper fading into the picture. */
 const WELL_SCRIM: Record<TextPlacement, string> = {
@@ -337,19 +630,33 @@ function storyType(size: string): React.CSSProperties {
     };
 }
 
-function CoverLeaf({
+/** The blank side of a sheet: the inside of the cover, the page after last. */
+function BlankFace() {
+    return <div className="absolute inset-0 bg-paper" />;
+}
+
+function ClosingFace({ children }: { children: React.ReactNode }) {
+    return (
+        <div
+            data-reader-scroll
+            className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-paper px-5 py-10"
+        >
+            {children}
+        </div>
+    );
+}
+
+function CoverFace({
     title,
     coverUrl,
     dedication,
-    format,
 }: {
     title: string | null;
     coverUrl: string | null;
     dedication?: string | null;
-    format: Format;
 }) {
     return (
-        <Sheet format={format}>
+        <>
             <Art
                 url={coverUrl}
                 alt=""
@@ -371,24 +678,25 @@ function CoverLeaf({
                 {dedication ? (
                     <p
                         className="text-balance font-story text-ink/75"
-                        style={{ ...storyType(PDF.dedication), lineHeight: 1.33 }}
+                        style={{
+                            ...storyType(PDF.dedication),
+                            lineHeight: 1.33,
+                        }}
                     >
                         {dedication}
                     </p>
                 ) : null}
             </div>
-        </Sheet>
+        </>
     );
 }
 
-function PageLeaf({
+function PageFace({
     page,
-    format,
     editing,
     action,
 }: {
     page: ReaderPage;
-    format: Format;
     editing?: PictureBookReaderProps["editing"];
     action?: React.ReactNode;
 }) {
@@ -413,7 +721,7 @@ function PageLeaf({
     };
 
     return (
-        <Sheet format={format}>
+        <>
             <Art
                 url={page.artUrl}
                 alt=""
@@ -433,7 +741,10 @@ function PageLeaf({
                 }`}
                 style={{ paddingInline: PDF.inset }}
             >
-                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                <div
+                    data-reader-scroll
+                    className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+                >
                     <div className="m-auto flex w-full flex-col items-center gap-[1.5cqw]">
                         {editing && draft !== null ? (
                             <form
@@ -471,9 +782,7 @@ function PageLeaf({
                                 <div className="flex gap-2">
                                     <button
                                         type="submit"
-                                        disabled={
-                                            editing.busy || !draft.trim()
-                                        }
+                                        disabled={editing.busy || !draft.trim()}
                                         className={PILL_SOLID}
                                     >
                                         Keep these words
@@ -511,7 +820,7 @@ function PageLeaf({
                     </div>
                 </div>
             </div>
-        </Sheet>
+        </>
     );
 }
 
@@ -561,6 +870,7 @@ function Art({
             src={url}
             alt={alt}
             decoding="async"
+            draggable={false}
             className={`${className ?? ""} h-full w-full object-cover`}
         />
     );
@@ -574,46 +884,47 @@ function Art({
  * beside it rather than under it.
  */
 function Turner({
-    leaf,
-    last,
-    leaves,
+    position,
+    end,
     total,
+    busy,
+    nameOf,
+    label,
     onGo,
 }: {
-    leaf: number;
-    last: number;
-    leaves: Leaf[];
+    position: number;
+    end: number;
     total: number;
+    busy: boolean;
+    nameOf: (index: number) => string;
+    label: string;
     onGo: (next: number) => void;
 }) {
-    const nameOf = (index: number): string => {
-        const it = leaves[index];
-        if (!it) return "";
-        if (it.kind === "cover") return "the cover";
-        if (it.kind === "closing") return "the end";
-        return `page ${it.page.pageNumber} of ${total}`;
-    };
-    const here = leaves[leaf];
+    const dots = Array.from({ length: end + 1 }, (_, index) => index);
 
     return (
         <>
             <button
                 type="button"
-                onClick={() => onGo(leaf - 1)}
-                disabled={leaf === 0}
-                aria-label={leaf === 0 ? "Back" : `Back to ${nameOf(leaf - 1)}`}
-                className={`${EDGE} left-0 disabled:pointer-events-none disabled:opacity-0`}
+                onClick={() => onGo(position - 1)}
+                disabled={position === 0 || busy}
+                aria-label={
+                    position === 0 ? "Back" : `Back to ${nameOf(position - 1)}`
+                }
+                className={`${EDGE} left-0 ${position === 0 ? "disabled:pointer-events-none disabled:opacity-0" : ""}`}
             >
                 <Chevron direction="left" />
             </button>
             <button
                 type="button"
-                onClick={() => onGo(leaf + 1)}
-                disabled={leaf === last}
+                onClick={() => onGo(position + 1)}
+                disabled={position === end || busy}
                 aria-label={
-                    leaf === last ? "Forward" : `On to ${nameOf(leaf + 1)}`
+                    position === end
+                        ? "Forward"
+                        : `On to ${nameOf(position + 1)}`
                 }
-                className={`${EDGE} right-0 disabled:pointer-events-none disabled:opacity-0`}
+                className={`${EDGE} right-0 ${position === end ? "disabled:pointer-events-none disabled:opacity-0" : ""}`}
             >
                 <Chevron direction="right" />
             </button>
@@ -622,26 +933,22 @@ function Turner({
                 aria-label="Pages"
                 className="pointer-events-auto absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 px-4 pb-4"
             >
-                {leaves.map((_, index) => (
+                {dots.map((index) => (
                     <button
                         key={index}
                         type="button"
                         onClick={() => onGo(index)}
                         aria-label={`Open ${nameOf(index)}`}
-                        aria-current={index === leaf ? "true" : undefined}
+                        aria-current={index === position ? "true" : undefined}
                         className={`size-4 rounded-full border-2 border-paper/80 transition duration-fast ease-gentle sm:size-5 ${
-                            index === leaf
+                            index === position
                                 ? "scale-110 bg-primary"
                                 : "bg-ink/40 hover:bg-paper/60"
                         }`}
                     />
                 ))}
                 <span className="ml-2 font-semibold text-xs text-paper/70 tabular-nums">
-                    {here?.kind === "page"
-                        ? `${here.page.pageNumber} of ${total}`
-                        : here?.kind === "cover"
-                          ? "Cover"
-                          : "The end"}
+                    {total > 0 ? label : ""}
                 </span>
             </nav>
         </>
@@ -654,7 +961,7 @@ function Turner({
  * within a thumb's reach, and off the words. From `sm` up it centres.
  */
 const EDGE =
-    "group absolute inset-y-0 z-10 flex w-16 items-end justify-center pb-20 " +
+    "group absolute inset-y-0 z-20 flex w-16 items-end justify-center pb-20 " +
     "outline-hidden transition duration-base ease-gentle focus-visible:ring-2 " +
     "focus-visible:ring-ring focus-visible:ring-inset sm:w-20 sm:items-center sm:pb-0";
 

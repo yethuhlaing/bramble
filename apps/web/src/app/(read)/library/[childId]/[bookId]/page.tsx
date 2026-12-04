@@ -68,6 +68,7 @@ export default async function ReadBookPage({
                 dedication={edition.dedication}
                 pages={edition.pages}
                 watermark={edition.watermark}
+                spread
             />
         </main>
     );

@@ -1,15 +1,11 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import * as React from "react";
 
 import { AppSidebar } from "@/components/chrome/app-sidebar";
 import { AppTopbar } from "@/components/chrome/app-topbar";
 
 const FOLD_KEY = "bramble:sidebar-folded";
-
-/** Routes that are a task rather than a place: no rail, one way out. */
-const FOCUS = "/stories";
 
 /**
  * The signed-in workbench: a sidebar down the left, a thin line across the
@@ -31,12 +27,10 @@ const FOCUS = "/stories";
  * the strip folded — and nothing else. The fold is remembered per browser;
  * a read that throws (private mode, blocked storage) simply means unfolded.
  *
- * One exception to all of it: making a story. `/stories/*` is a single task
- * with its own steps and its own way back through them, and run inside the
- * full chrome it had three navigation systems arguing at once — the rail
- * saying "Make", the crumb saying "Make › New story", and the flow's own
- * back pill saying "Home". The rail goes away for the duration; the topbar
- * keeps the one door out.
+ * The rail is there on every signed-in route, the story flow included. It
+ * used to step out for `/stories/*` on the theory that a task wants no
+ * map; in practice a parent mid-flow still wants the Library one click
+ * away, and the same four doors in the same place is the whole point.
  */
 export function AppShell({
     email,
@@ -45,9 +39,6 @@ export function AppShell({
     email: string;
     children: React.ReactNode;
 }) {
-    const pathname = usePathname();
-    const focus = pathname === FOCUS || pathname.startsWith(`${FOCUS}/`);
-
     const [drawer, setDrawer] = React.useState(false);
     const [folded, setFolded] = React.useState(false);
 
@@ -76,10 +67,6 @@ export function AppShell({
     // Escape closes the drawer, and while it is open the page behind it does
     // not scroll — it is a sheet over the work, not another column.
     React.useEffect(() => {
-        if (focus) setDrawer(false);
-    }, [focus]);
-
-    React.useEffect(() => {
         if (!drawer) return;
         const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") setDrawer(false);
@@ -97,14 +84,12 @@ export function AppShell({
         <div className="bg-background flex h-svh overflow-hidden">
             {/* The strip. Sticky rather than fixed: it keeps its own scroll
                 for a long nav without taking the page's. */}
-            {focus ? null : (
-                <div className="hidden h-full md:block">
-                    <AppSidebar collapsed={folded} onToggle={toggleFold} />
-                </div>
-            )}
+            <div className="hidden h-full md:block">
+                <AppSidebar collapsed={folded} onToggle={toggleFold} />
+            </div>
 
             {/* The same strip as a sheet, on a phone. */}
-            {drawer && !focus ? (
+            {drawer ? (
                 <div className="fixed inset-0 z-50 md:hidden">
                     <button
                         type="button"
@@ -125,11 +110,7 @@ export function AppShell({
             ) : null}
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <AppTopbar
-                    onOpenMenu={() => setDrawer(true)}
-                    email={email}
-                    focus={focus}
-                />
+                <AppTopbar onOpenMenu={() => setDrawer(true)} email={email} />
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
                     {children}
                 </div>

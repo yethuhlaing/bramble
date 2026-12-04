@@ -693,4 +693,81 @@
             scale: 1;
         }
     }
+
+    /* ------------------------------------------------------- the reader */
+
+    /*
+     * A page turning in the open book. The leaf is half the spread, hinged
+     * on the spine; its two faces are the page going and the page coming.
+     * Forward swings it over to the left, back swings it over to the right.
+     * The spread itself carries the perspective so the leaf has somewhere
+     * to lift into.
+     */
+    .reader-book {
+        perspective: 2400px;
+        perspective-origin: 50% 50%;
+        --reader-turn: 820ms;
+    }
+    .reader-leaf {
+        transform-style: preserve-3d;
+        z-index: 5;
+        will-change: transform;
+        animation-duration: var(--reader-turn);
+        animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+        animation-fill-mode: forwards;
+        filter: drop-shadow(0 18px 24px rgb(0 0 0 / 0.35));
+    }
+    .reader-leaf-forward {
+        animation-name: reader-turn-forward;
+    }
+    .reader-leaf-back {
+        animation-name: reader-turn-back;
+    }
+    .reader-face {
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        container-type: inline-size;
+        background: var(--paper);
+    }
+    .reader-face-back {
+        transform: rotateY(180deg);
+    }
+    @keyframes reader-turn-forward {
+        from {
+            transform: rotateY(0deg);
+        }
+        to {
+            transform: rotateY(-180deg);
+        }
+    }
+    @keyframes reader-turn-back {
+        from {
+            transform: rotateY(0deg);
+        }
+        to {
+            transform: rotateY(180deg);
+        }
+    }
+    /* The shade across a leaf in the air: strongest at the hinge as it
+       lifts, gone as it lands. */
+    .reader-shade {
+        animation: reader-shade var(--reader-turn) ease-in-out forwards;
+    }
+    @keyframes reader-shade {
+        0% {
+            opacity: 0;
+        }
+        50% {
+            opacity: 1;
+        }
+        100% {
+            opacity: 0;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .reader-leaf,
+        .reader-shade {
+            animation: none !important;
+        }
+    }
 }
