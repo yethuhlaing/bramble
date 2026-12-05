@@ -14,14 +14,18 @@ export const metadata = {
 const UNFINISHED = new Set(["generating", "ready_for_review", "failed"]);
 
 /**
- * Reads the real routers (`child.list`, `library.listForChild`). A Guardian
+ * Reads the real routers (`child.list`, `library.listForChild`,
+ * `scenario.list`). A Guardian
  * with no Children is a real state with its own scene; a failed read is a
  * failure, and is raised as one.
  */
 async function loadHome(): Promise<HomeData> {
     const session = await requireSession();
     const caller = await createCaller(session);
-    const children = await caller.child.list();
+    const [children, scenarios] = await Promise.all([
+        caller.child.list(),
+        caller.scenario.list({}),
+    ]);
 
     const books: HomeBook[] = (
         await Promise.all(
@@ -53,7 +57,7 @@ async function loadHome(): Promise<HomeData> {
         .filter((story) => UNFINISHED.has(story.status))
         .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 
-    return { children, books, unfinished };
+    return { children, books, unfinished, scenarios };
 }
 
 export default async function HomePage() {

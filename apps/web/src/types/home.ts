@@ -1,6 +1,8 @@
 import type { AppRouter } from "@bramble/api/routers/index";
 import type { inferProcedureOutput } from "@trpc/server";
 
+import type { GalleryScenario } from "@/types/stories";
+
 /**
  * The shapes the signed-in surface renders: the Home (W3), the Library (W6)
  * and the profile builder (W4).
@@ -43,4 +45,6 @@ export type HomeData = {
     books: HomeBook[];
     /** Stories still in flight: generating, in review, or stopped. */
     unfinished: HomeStory[];
+    /** The live Template catalogue, for the quick starts under the Composer. */
+    scenarios: GalleryScenario[];
 };

@@ -70,7 +70,8 @@ async function loadFlow(): Promise<FlowData> {
 /**
  * `?situation=` carries what a Guardian typed into the Composer on the Home
  * (E17.1): the two front doors are one door, and the flow picks up the words
- * rather than asking for them twice.
+ * rather than asking for them twice. `?scenario=` is the Home's other door,
+ * a quick-start Template; `?child=` names who it is for.
  *
  * This route is the *start* of a telling and holds no conversation of its
  * own. The moment one begins, the server opens a thread and the flow swaps
@@ -80,9 +81,13 @@ async function loadFlow(): Promise<FlowData> {
 export default async function NewStoryPage({
     searchParams,
 }: {
-    searchParams: Promise<{ situation?: string; child?: string }>;
+    searchParams: Promise<{
+        situation?: string;
+        child?: string;
+        scenario?: string;
+    }>;
 }) {
-    const { situation, child } = await searchParams;
+    const { situation, child, scenario } = await searchParams;
     const data = await loadFlow();
 
     return (
@@ -90,6 +95,7 @@ export default async function NewStoryPage({
             {...data}
             initialSituation={situation ?? ""}
             initialChildId={child ?? null}
+            initialScenarioId={scenario ?? null}
         />
     );
 }

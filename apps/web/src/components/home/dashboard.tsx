@@ -1,12 +1,15 @@
+"use client";
+
 import { EmptyChildrenScene } from "@bramble/ui/components/brand/empty-states";
+import { ScenarioCover } from "@bramble/ui/components/brand/scenario-cover";
 import {
     ArrowMark,
-    BookMark,
     PlusMark,
     SparkMark,
 } from "@bramble/ui/components/sketch/doodles";
 import type { Route } from "next";
 import Link from "next/link";
+import { useState } from "react";
 
 import {
     PageHeading,
@@ -15,26 +18,35 @@ import {
     SquiggleWord,
 } from "@/components/chrome/page";
 import type { HomeBook, HomeData, HomeStory } from "@/types/home";
+import type { GalleryScenario } from "@/types/stories";
 
 /**
  * Tonight — the first screen of the workbench.
  *
- * This page has one job: start a story, or pick up the one already going.
- * It used to have seven blocks, two of which ("Your latest", "Your kids")
- * were the Library and the Cast rendered a second time, and a cocoa band of
- * tallies above them that was really the landing page's stats strip wearing
- * this family's numbers. A home screen that restates two other screens is
- * not an overview, it is a duplicate — and the duplicate is the copy that
- * goes stale.
+ * It is a desk, laid out for one job: start a story for one kid, or pick up
+ * the one already going. The row of chips at the top says which kid; every
+ * block under it is theirs. The big panel is the two front doors side by
+ * side — say what is going on, or tap a ready-made Template. The column
+ * beside it is what is unfinished and what they keep asking for again. The
+ * strip at the foot is the shelf, as covers, so a glance says what this
+ * family has.
  *
- * What is left is the desk: the Composer, what is unfinished, and the books
- * this family keeps coming back to. The Library and the Cast are one click
- * away in the sidebar and are the real register of both.
+ * It used to be one tall Composer, a list, and three crayon tiles with no
+ * pictures on them. A home screen with no way to say "for Theo", nothing to
+ * tap on a tired night, and the real covers hidden behind flat colour was
+ * a form, not a dashboard.
  */
-export default function Dashboard({ children, books, unfinished }: HomeData) {
-    const hasChildren = children.length > 0;
+export default function Dashboard({
+    children,
+    books,
+    unfinished,
+    scenarios,
+}: HomeData) {
+    const [picked, setPicked] = useState<string | null>(
+        children[0]?.id ?? null,
+    );
 
-    if (!hasChildren) {
+    if (children.length === 0) {
         return (
             <PageShell>
                 <PageHeading
@@ -51,157 +63,453 @@ export default function Dashboard({ children, books, unfinished }: HomeData) {
         );
     }
 
-    const byChild = new Map(children.map((c) => [c.id, c]));
+    const child = children.find((c) => c.id === picked) ?? children[0]!;
+    const theirBooks = books.filter((b) => b.childId === child.id);
+    const theirUnfinished = unfinished.filter((s) => s.childId === child.id);
 
-    // "Read again" is the shelf's own answer to what tonight should be: the
-    // books this family already comes back to, most-read first. A new family
-    // has none, and the section simply does not appear.
-    const favourites = [...books]
+    // "Read again": the books they already come back to, most-read first.
+    const favourites = [...theirBooks]
         .filter((b) => (b.rereadCount ?? 0) > 0)
         .sort((a, b) => (b.rereadCount ?? 0) - (a.rereadCount ?? 0))
         .slice(0, 3);
 
+    // Three quick starts suited to this kid's age; the whole catalogue is
+    // one tap further, inside the flow.
+    const suited = scenarios.filter((s) => s.ageBands.includes(child.ageBand));
+    const quick = (suited.length > 0 ? suited : scenarios).slice(0, 3);
+
+    const hasContinue = theirUnfinished.length > 0 || favourites.length > 0;
+
     return (
         <PageShell>
-            {/* The Composer (E17.1) is the only call to action on this page,
-                and now also its only heading. There used to be a PageHeading
-                above it asking "What will you make today?" directly over the
-                Composer's own "What's going on with X tonight?" — two
-                squiggled questions, two type sizes, one after the other. A
-                page that asks the same thing twice reads as noise, so the
-                question that takes an answer is the one that stayed. */}
-            <Composer
-                childName={
-                    children.length === 1 ? children[0]?.name : undefined
-                }
+            <ChildChips
+                children={children}
+                pickedId={child.id}
+                onPick={setPicked}
             />
 
-            {unfinished.length > 0 ? (
-                <Section
-                    title="On the desk"
-                    note="Started, not finished. Pick one up where you left it."
-                >
-                    <ul className="sketch-panel divide-rule divide-y divide-dashed p-2">
-                        {unfinished.map((story) => (
-                            <li key={story.id}>
-                                <Link
-                                    href={
-                                        `/stories/${story.id}?child=${story.childId}` as Route
-                                    }
-                                    className="sketch-row"
-                                >
-                                    <Spine title={story.title} />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate font-semibold">
-                                            {story.title ?? "Untitled story"}
-                                        </span>
-                                        <span className="text-muted-foreground block text-sm leading-tight">
-                                            for{" "}
-                                            {byChild.get(story.childId)?.name ??
-                                                "someone"}{" "}
-                                            · {sinceLabel(story.updatedAt)}
-                                        </span>
-                                    </span>
-                                    <StatusBadge status={story.status} />
-                                    <ArrowMark className="text-muted-foreground size-5 shrink-0" />
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                </Section>
-            ) : null}
+            <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+                <Tonight
+                    childId={child.id}
+                    childName={child.name}
+                    quick={quick}
+                />
 
-            {favourites.length > 0 ? (
-                <Section
-                    title="Read again"
-                    note="The ones they keep asking for."
-                    action={<LibraryLink />}
-                >
-                    <ul className="grid gap-5 sm:grid-cols-3">
-                        {favourites.map((book, index) => (
-                            <li key={book.id}>
-                                <BookCard
-                                    book={book}
-                                    index={index}
-                                    childName={
-                                        byChild.get(book.childId)?.name ?? ""
-                                    }
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                </Section>
-            ) : null}
+                {hasContinue ? (
+                    <aside className="sketch-panel flex flex-col divide-y divide-dashed divide-rule">
+                        {theirUnfinished.length > 0 ? (
+                            <ColumnBlock
+                                title="On the desk"
+                                note="Started, not finished."
+                            >
+                                <ul className="flex flex-col">
+                                    {theirUnfinished
+                                        .slice(0, 4)
+                                        .map((story) => (
+                                            <li key={story.id}>
+                                                <DeskRow story={story} />
+                                            </li>
+                                        ))}
+                                </ul>
+                            </ColumnBlock>
+                        ) : null}
+                        {favourites.length > 0 ? (
+                            <ColumnBlock
+                                title="Read again"
+                                note="The ones they keep asking for."
+                            >
+                                <ul className="flex flex-col">
+                                    {favourites.map((book) => (
+                                        <li key={book.id}>
+                                            <FavouriteRow book={book} />
+                                        </li>
+                                    ))}
+                                </ul>
+                            </ColumnBlock>
+                        ) : null}
+                    </aside>
+                ) : (
+                    <aside className="border-rule text-muted-foreground rounded-lg border-2 border-dashed p-5 text-sm">
+                        Nothing waiting for you. Whatever you start here shows
+                        up in this corner until it is done.
+                    </aside>
+                )}
+            </div>
 
-            {/* With no favourites yet there is nothing under the Composer but
-                the desk, so the shelf needs its own way in from here. Once a
-                book has been re-read, "Read again" carries the same link in
-                its heading and this disappears. */}
-            {favourites.length === 0 ? (
-                <div className="mt-10">
-                    {books.length === 0 ? <EmptyShelf /> : <LibraryLink />}
-                </div>
-            ) : null}
+            <Shelf
+                childId={child.id}
+                childName={child.name}
+                books={theirBooks}
+            />
         </PageShell>
     );
 }
 
+/* ----------------------------------------------------------------- the kids */
+
 /**
- * One free-text entry, above everything else on the Home: what is going on
- * tonight, in the Guardian's own words. It opens a conversation rather than
- * a search — the flow picks these words up as the first thing said and asks
- * back from there (E17.1 revised).
+ * Who tonight is for. One chip per kid, the picked one pressed onto the
+ * page in the sketch system's solid crayon, and a quiet way to add another.
  */
-function Composer({ childName }: { childName?: string }) {
+function ChildChips({
+    children,
+    pickedId,
+    onPick,
+}: {
+    children: HomeData["children"];
+    pickedId: string;
+    onPick: (id: string) => void;
+}) {
     return (
-        <form
-            action="/stories/new"
-            method="get"
-            className="sketch-panel flex flex-col gap-4 px-5 py-5 md:px-7"
+        <nav
+            aria-label="Which kid"
+            className="flex flex-wrap items-center gap-2"
         >
-            <h1 className="text-3xl leading-[1.15] md:text-4xl">
-                <label htmlFor="home-situation">
-                    What&rsquo;s going on with{" "}
-                    <SquiggleWord>{childName ?? "your kid"}</SquiggleWord>{" "}
-                    tonight?
-                </label>
-            </h1>
-            <textarea
-                id="home-situation"
-                name="situation"
-                rows={2}
-                maxLength={600}
-                placeholder="She's frightened of the hand dryer in public toilets…"
-                className="sketch-line bg-card font-display focus-visible:ring-ring w-full rounded-2xl px-5 py-4 text-lg outline-hidden focus-visible:ring-2"
-            />
-            <div className="flex flex-wrap items-center gap-4">
-                <button
-                    type="submit"
-                    className="sketch-btn sketch-btn-solid h-12 gap-2 px-5 text-base"
-                >
-                    <SparkMark className="size-5" />
-                    Start here
-                </button>
+            {children.map((child) => {
+                const on = child.id === pickedId;
+                return (
+                    <button
+                        key={child.id}
+                        type="button"
+                        onClick={() => onPick(child.id)}
+                        aria-pressed={on}
+                        className={`sketch-btn h-11 gap-2 rounded-full px-4 text-base ${
+                            on ? "sketch-btn-solid" : "bg-card"
+                        }`}
+                    >
+                        <Initial name={child.name} on={on} />
+                        {child.name}
+                        <span
+                            className={`text-xs font-medium ${
+                                on
+                                    ? "text-primary-foreground/80"
+                                    : "text-muted-foreground"
+                            }`}
+                        >
+                            {child.ageBand}
+                        </span>
+                    </button>
+                );
+            })}
+            <Link
+                href="/children/new"
+                className="text-muted-foreground hover:text-foreground inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold"
+            >
+                <PlusMark className="size-4" />
+                Add a kid
+            </Link>
+        </nav>
+    );
+}
+
+/** The crayon dot with the kid's first letter: the nearest thing to a face. */
+const INITIAL_TONES = ["bg-coral", "bg-sage", "bg-sky", "bg-sun"] as const;
+
+function Initial({ name, on }: { name: string; on: boolean }) {
+    const letter = name.trim().charAt(0).toUpperCase() || "?";
+    const tone = INITIAL_TONES[name.length % INITIAL_TONES.length];
+    return (
+        <span
+            aria-hidden
+            className={`flex size-7 items-center justify-center rounded-full text-sm font-bold ${
+                on
+                    ? "bg-paper/25 text-primary-foreground"
+                    : `${tone} text-white`
+            }`}
+        >
+            {letter}
+        </span>
+    );
+}
+
+/* --------------------------------------------------------------- tonight */
+
+/**
+ * The two front doors in one panel: the Composer (E17.1), one line now
+ * rather than a page, and three Templates to tap instead of type. Both land
+ * in the same flow, with the kid already named.
+ */
+function Tonight({
+    childId,
+    childName,
+    quick,
+}: {
+    childId: string;
+    childName: string;
+    quick: GalleryScenario[];
+}) {
+    return (
+        <section className="sketch-panel flex flex-col gap-5 px-5 py-5 md:px-7 md:py-6">
+            <form
+                action="/stories/new"
+                method="get"
+                className="flex flex-col gap-3"
+            >
+                <input type="hidden" name="child" value={childId} />
+                <h1 className="text-2xl leading-tight md:text-3xl">
+                    <label htmlFor="home-situation">
+                        What&rsquo;s going on with{" "}
+                        <SquiggleWord>{childName}</SquiggleWord> tonight?
+                    </label>
+                </h1>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                    <input
+                        id="home-situation"
+                        name="situation"
+                        type="text"
+                        maxLength={600}
+                        autoComplete="off"
+                        placeholder="She's frightened of the hand dryer in public toilets…"
+                        className="sketch-line bg-card font-display focus-visible:ring-ring h-13 min-w-0 flex-1 rounded-2xl px-5 text-lg outline-hidden focus-visible:ring-2"
+                    />
+                    <button
+                        type="submit"
+                        className="sketch-btn sketch-btn-solid h-13 shrink-0 gap-2 px-5 text-base"
+                    >
+                        <SparkMark className="size-5" />
+                        Start here
+                    </button>
+                </div>
                 <p className="text-muted-foreground text-sm">
                     In your words. We&rsquo;ll ask a couple of things back, then
                     show you the plan before anything is made.
                 </p>
-            </div>
-        </form>
+            </form>
+
+            {quick.length > 0 ? (
+                <div className="flex flex-col gap-3">
+                    <p className="text-muted-foreground text-sm">
+                        <span className="hand text-coral">or</span> start from
+                        one of these —
+                    </p>
+                    <ul className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-1 md:-mx-7 md:px-7 sm:grid sm:grid-cols-3 sm:overflow-visible">
+                        {quick.map((item) => (
+                            <li
+                                key={item.id}
+                                className="w-44 shrink-0 sm:w-auto"
+                            >
+                                <QuickStart item={item} childId={childId} />
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
+        </section>
     );
 }
 
-function LibraryLink() {
+function QuickStart({
+    item,
+    childId,
+}: {
+    item: GalleryScenario;
+    childId: string;
+}) {
     return (
         <Link
-            href="/library"
-            className="text-foreground inline-flex items-center gap-2 text-sm font-semibold"
+            href={`/stories/new?child=${childId}&scenario=${item.id}` as Route}
+            className="sketch-line bg-card focus-visible:ring-ring group block h-full overflow-hidden rounded-2xl outline-hidden transition duration-base ease-gentle hover:-translate-y-1 hover:shadow-[0_12px_32px_-16px_color-mix(in_oklab,var(--ink)_28%,transparent)] focus-visible:ring-2 focus-visible:ring-offset-2"
         >
-            <span className="scratch-underline">Your library</span>
-            <ArrowMark className="size-5" />
+            <ScenarioCover
+                category={item.category}
+                aria-hidden
+                role={undefined}
+                aria-label={undefined}
+                className="border-rule h-auto w-full border-b"
+            />
+            <span className="flex flex-col gap-0.5 px-4 py-3">
+                <span className="font-display text-base leading-tight">
+                    {item.title}
+                </span>
+                <span className="text-muted-foreground line-clamp-2 text-xs">
+                    {item.blurb}
+                </span>
+            </span>
         </Link>
     );
 }
+
+/* -------------------------------------------------------------- continue */
+
+function ColumnBlock({
+    title,
+    note,
+    children,
+}: {
+    title: string;
+    note: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="flex flex-col gap-2 px-4 py-4">
+            <div>
+                <h2 className="text-lg leading-tight">{title}</h2>
+                <p className="text-muted-foreground text-xs">{note}</p>
+            </div>
+            {children}
+        </div>
+    );
+}
+
+function DeskRow({ story }: { story: HomeStory }) {
+    const badge = STATUS_BADGE[story.status];
+    return (
+        <Link
+            href={`/stories/${story.id}?child=${story.childId}` as Route}
+            className="sketch-row -mx-2 px-2"
+        >
+            <Spine title={story.title} />
+            <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">
+                    {story.title ?? "Untitled story"}
+                </span>
+                <span className="text-muted-foreground block text-xs leading-tight">
+                    {badge ? (
+                        <span
+                            className={`${badge.tone} text-ink mr-1.5 inline-block rounded-full px-2 py-px font-medium`}
+                        >
+                            {badge.label}
+                        </span>
+                    ) : null}
+                    {sinceLabel(story.updatedAt)}
+                </span>
+            </span>
+            <ArrowMark className="text-muted-foreground size-4 shrink-0" />
+        </Link>
+    );
+}
+
+function FavouriteRow({ book }: { book: HomeBook }) {
+    return (
+        <Link
+            href={`/library/${book.childId}/${book.id}` as Route}
+            className="sketch-row -mx-2 px-2"
+        >
+            <Thumb book={book} />
+            <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">
+                    {book.title ?? "Untitled"}
+                </span>
+                <span className="text-muted-foreground block text-xs leading-tight">
+                    read {book.rereadCount}×
+                </span>
+            </span>
+            <span className="sketch-line bg-paper text-ink flex size-8 shrink-0 items-center justify-center rounded-full">
+                <PlayMark />
+            </span>
+        </Link>
+    );
+}
+
+/* ----------------------------------------------------------------- shelf */
+
+/**
+ * The shelf as a strip: every Book this kid has, newest first, as the cover
+ * it was drawn with. The real register is the Library; this is the glance.
+ */
+function Shelf({
+    childId,
+    childName,
+    books,
+}: {
+    childId: string;
+    childName: string;
+    books: HomeBook[];
+}) {
+    return (
+        <section className="mt-12">
+            <SectionHeading
+                kicker={`${childName}'s books, newest first.`}
+                title="The shelf"
+                action={
+                    <Link
+                        href={`/library/${childId}` as Route}
+                        className="text-foreground inline-flex items-center gap-2 text-sm font-semibold"
+                    >
+                        <span className="scratch-underline">Your library</span>
+                        <ArrowMark className="size-5" />
+                    </Link>
+                }
+            />
+            {books.length === 0 ? (
+                <div className="border-rule text-muted-foreground rounded-lg border-2 border-dashed p-6">
+                    Nothing on the shelf yet. Your first one takes about four
+                    minutes — write a line above and we&rsquo;ll take it from
+                    there.
+                </div>
+            ) : (
+                <ul className="-mx-5 flex gap-4 overflow-x-auto px-5 pb-3 md:-mx-7 md:px-7">
+                    {books.map((book, index) => (
+                        <li key={book.id} className="w-32 shrink-0 md:w-36">
+                            <Cover book={book} index={index} />
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+const COVER_TONES = ["bg-coral-soft", "bg-sage-soft", "bg-sky-soft"] as const;
+
+function Cover({ book, index }: { book: HomeBook; index: number }) {
+    const title = book.title ?? "Untitled story";
+    return (
+        <Link
+            href={`/library/${book.childId}/${book.id}` as Route}
+            aria-label={`Open “${title}”`}
+            className="focus-visible:ring-ring block outline-hidden transition duration-base ease-gentle hover:-translate-y-2 focus-visible:ring-2 focus-visible:ring-offset-2 active:translate-y-0"
+        >
+            <span
+                className={`sketch-line relative block h-44 w-full overflow-hidden rounded-l-sm rounded-r-xl shadow-[0_14px_28px_-14px_color-mix(in_oklab,var(--ink)_35%,transparent)] md:h-48 ${COVER_TONES[index % COVER_TONES.length]}`}
+            >
+                {book.coverUrl ? (
+                    // Signed, short-lived R2 URLs: no loader, no proxy.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                        src={book.coverUrl}
+                        alt=""
+                        className="h-full w-full object-cover"
+                    />
+                ) : null}
+                <span
+                    aria-hidden
+                    className="bg-ink/10 absolute inset-y-0 left-0 w-2.5"
+                />
+                <span className="bg-paper/90 text-ink absolute inset-x-0 bottom-0 truncate px-2 py-1.5 pl-3.5 text-center text-xs leading-tight font-semibold backdrop-blur-[2px]">
+                    {title}
+                </span>
+            </span>
+            <span className="text-muted-foreground mt-1.5 block text-center text-xs">
+                {book.rereadCount === 0
+                    ? "not read yet"
+                    : `read ${book.rereadCount}×`}
+            </span>
+        </Link>
+    );
+}
+
+/** A small cover beside a row. */
+function Thumb({ book }: { book: HomeBook }) {
+    const tone = COVER_TONES[(book.title?.length ?? 0) % COVER_TONES.length];
+    return (
+        <span
+            aria-hidden
+            className={`sketch-line relative block h-12 w-9 shrink-0 overflow-hidden rounded-l-[2px] rounded-r-md ${tone}`}
+        >
+            {book.coverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                    src={book.coverUrl}
+                    alt=""
+                    className="h-full w-full object-cover"
+                />
+            ) : null}
+        </span>
+    );
+}
+
+/* ------------------------------------------------------------- the rest */
 
 /**
  * How long ago, in the words a tired parent reads fastest. Deliberately
@@ -215,68 +523,6 @@ export function sinceLabel(date: Date, now: Date = new Date()): string {
     if (days < 14) return "last week";
     if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
     return `${Math.floor(days / 30)} months ago`;
-}
-
-/* ------------------------------------------------------------- the furniture */
-
-/**
- * A section of the page, headed in the landing page's voice: the hand-written
- * coral aside above, the line in heading type on a quiet rule, the page
- * action riding the same line.
- */
-function Section({
-    title,
-    note,
-    action,
-    children,
-}: {
-    title: string;
-    note: string;
-    action?: React.ReactNode;
-    children: React.ReactNode;
-}) {
-    return (
-        <section className="mt-12">
-            <SectionHeading kicker={note} title={title} action={action} />
-            {children}
-        </section>
-    );
-}
-
-/** The crayon fields the favourites cycle through — one tile per crayon,
- *  exactly as the landing page's feature tiles do. */
-const BOOK_TONES = ["bg-coral", "bg-sage", "bg-sky"] as const;
-
-/**
- * A favourite as a loud crayon tile: the landing page's feature tile, owned
- * by a real book. White words on the crayon field, the mark sitting behind
- * them like chalk.
- */
-function BookCard({
-    book,
-    childName,
-    index,
-}: {
-    book: HomeBook;
-    childName: string;
-    index: number;
-}) {
-    return (
-        <Link
-            href={`/library/${book.childId}/${book.id}` as Route}
-            className={`${BOOK_TONES[index % BOOK_TONES.length]} focus-visible:ring-ring relative flex h-full min-h-36 flex-col justify-end overflow-hidden rounded-[2rem] p-5 text-white outline-hidden transition-transform duration-200 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-offset-2`}
-        >
-            <BookMark className="absolute -top-3 -right-3 size-24 rotate-12 text-white/20" />
-            <span className="relative min-w-0">
-                <span className="block truncate text-xl font-bold">
-                    {book.title ?? "Untitled"}
-                </span>
-                <span className="block text-sm leading-tight text-white/85">
-                    for {childName} · read {book.rereadCount}×
-                </span>
-            </span>
-        </Link>
-    );
 }
 
 /** The spine stub beside a row, so a list of stories still looks like books.
@@ -305,26 +551,16 @@ const STATUS_BADGE: Record<string, { label: string; tone: string }> = {
     failed: { label: "Stopped", tone: "bg-coral-soft" },
 };
 
-function StatusBadge({ status }: { status: HomeStory["status"] }) {
-    const badge = STATUS_BADGE[status];
-    if (!badge) return null;
+function PlayMark() {
     return (
-        <span
-            className={`text-ink sketch-line hidden shrink-0 rounded-full px-3 py-0.5 text-sm font-medium sm:inline-flex ${badge.tone}`}
+        <svg
+            viewBox="0 0 24 24"
+            aria-hidden
+            className="size-4"
+            fill="var(--ink)"
         >
-            {badge.label}
-        </span>
-    );
-}
-
-function EmptyShelf() {
-    return (
-        <div className="border-rule flex flex-col items-start gap-4 rounded-lg border-2 border-dashed p-6">
-            <p className="text-muted-foreground">
-                Nothing on the shelf yet. Your first one takes about four
-                minutes — write a line above and we&rsquo;ll take it from there.
-            </p>
-        </div>
+            <path d="M8 5.5v13l10-6.5z" />
+        </svg>
     );
 }
 

@@ -75,6 +75,12 @@ export type StoryFlowProps = {
     initialSituation?: string;
     /** The Child this page already knows about: a thread's, or a link's. */
     initialChildId?: string | null;
+    /**
+     * A Template picked before arriving (the Home's quick starts). With a
+     * Child known the flow opens on that Template's form; without one it
+     * waits at the Child picker and remembers the Template for after.
+     */
+    initialScenarioId?: string | null;
     /** A telling already under way, rebuilt by its own route. */
     conversation?: LoadedConversation | null;
 };
@@ -92,6 +98,7 @@ export default function StoryFlow({
     threads = [],
     initialSituation = "",
     initialChildId = null,
+    initialScenarioId = null,
     conversation = null,
 }: StoryFlowProps) {
     const router = useRouter();
@@ -113,11 +120,17 @@ export default function StoryFlow({
             named ?? (children.length === 1 ? (children[0]?.id ?? null) : null)
         );
     });
-    const [stage, setStage] = useState<Stage>(() =>
-        conversation && (conversation.arc || conversation.status === "ready")
-            ? { kind: "blueprint" }
-            : { kind: "talk" },
-    );
+    const [stage, setStage] = useState<Stage>(() => {
+        if (
+            conversation &&
+            (conversation.arc || conversation.status === "ready")
+        ) {
+            return { kind: "blueprint" };
+        }
+        const picked = scenarios.find((item) => item.id === initialScenarioId);
+        if (picked) return { kind: "filling", scenario: picked };
+        return { kind: "talk" };
+    });
 
     /**
      * The thread this telling belongs to. Null until the first thing is
