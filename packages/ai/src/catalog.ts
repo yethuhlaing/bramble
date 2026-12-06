@@ -1,4 +1,4 @@
-import type { ImageRate } from "./cost";
+import type { ImageRate, SpeechRate } from "./cost";
 
 /**
  * The image models this product may draw with, in one place.
@@ -83,4 +83,53 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
 /** The catalogue entry for a model id, or null for one not listed here. */
 export function imageModel(id: string): ImageModelEntry | null {
     return IMAGE_MODELS.find((entry) => entry.id === id) ?? null;
+}
+
+/**
+ * The speech models a Film may be narrated with, in one place.
+ *
+ * Every entry is an ElevenLabs model id. ElevenLabs sells credits, one per
+ * character of input text for its flagship models and half for the fast
+ * ones; the price here is per character at the Creator plan's $22 per
+ * 100k credits, hand-copied. An observability signal, not billing truth.
+ * Verified December 2026; re-check at https://elevenlabs.io/pricing and
+ * https://elevenlabs.io/docs/models before trusting a number for a budget.
+ */
+export type SpeechModelEntry = {
+    /** ElevenLabs model id, e.g. "eleven_multilingual_v2". */
+    id: string;
+    label: string;
+    price: SpeechRate;
+    /** Rough cost of one Page's Narration (~250 characters), USD. */
+    approxPerPageUsd: number;
+    note: string;
+};
+
+export const SPEECH_MODELS: readonly SpeechModelEntry[] = [
+    {
+        id: "eleven_multilingual_v2",
+        label: "Eleven Multilingual v2",
+        price: { unit: "character", usd: 0.00022 },
+        approxPerPageUsd: 0.055,
+        note: "The stable, most natural model. One credit per character. Slowest of the three, which a batch job does not mind.",
+    },
+    {
+        id: "eleven_flash_v2_5",
+        label: "Eleven Flash v2.5",
+        price: { unit: "character", usd: 0.00011 },
+        approxPerPageUsd: 0.028,
+        note: "Half price, ~75 ms latency, built for conversational agents. Flatter delivery than Multilingual v2 on long read-aloud passages.",
+    },
+    {
+        id: "eleven_v3",
+        label: "Eleven v3",
+        price: { unit: "character", usd: 0.00022 },
+        approxPerPageUsd: 0.055,
+        note: "Most expressive, understands inline audio tags. Output varies more between runs than Multilingual v2, which matters for a Narration generated once and kept.",
+    },
+];
+
+/** The catalogue entry for a speech model id, or null for one not listed here. */
+export function speechModel(id: string): SpeechModelEntry | null {
+    return SPEECH_MODELS.find((entry) => entry.id === id) ?? null;
 }
