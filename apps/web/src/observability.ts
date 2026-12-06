@@ -54,6 +54,7 @@ export function recordModelCall(record: ModelCallRecord): void {
             input_tokens: record.inputTokens,
             output_tokens: record.outputTokens,
             image_count: record.imageCount,
+            character_count: record.characterCount,
             estimated_cost_usd: record.estimatedCostUsd,
             attempts: record.attempts,
             outcome: record.outcome,

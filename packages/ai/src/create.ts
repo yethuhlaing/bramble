@@ -5,6 +5,7 @@ import { DEFAULT_RATES } from "./cost";
 import { createImageAi } from "./image";
 import { DEFAULT_RETRY_POLICY } from "./retry";
 import { resolveRegistry, type ModelRole } from "./roles";
+import { createSpeechAi } from "./speech";
 import { createTextAi } from "./text";
 import type { Ai } from "./types";
 
@@ -16,7 +17,8 @@ const DEFAULT_TIMEOUT_MS = 120_000;
  *
  * Takes an already-constructed `Storage`: image generation writes its output
  * there before returning, so the dependency is structural rather than
- * incidental.
+ * incidental. Speech returns bytes instead; its caller owns where a
+ * Narration is kept.
  */
 export function createAi(
     config: AiConfig,
@@ -34,10 +36,14 @@ export function createAi(
     return {
         text: createTextAi(shared),
         image: createImageAi({ ...shared, storage }),
+        ...createSpeechAi(shared),
         resolve(role: ModelRole): string {
-            return role.startsWith("text.")
-                ? registry.text[role as keyof typeof registry.text].model
-                : registry.image[role as keyof typeof registry.image].model;
+            if (role.startsWith("text."))
+                return registry.text[role as keyof typeof registry.text].model;
+            if (role.startsWith("image."))
+                return registry.image[role as keyof typeof registry.image]
+                    .model;
+            return registry.speech[role as keyof typeof registry.speech].model;
         },
     };
 }

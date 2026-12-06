@@ -44,6 +44,7 @@
         }
     },
     "globalEnv": [
+        "AI_MODEL_AUDIO_NARRATION",
         "AI_MODEL_IMAGE_BULK",
         "AI_MODEL_IMAGE_REFERENCE",
         "AI_MODEL_TEXT_BULK",
@@ -53,6 +54,7 @@
         "BETTER_AUTH_URL",
         "CI",
         "DATABASE_URL",
+        "ELEVENLABS_API_KEY",
         "FAL_KEY",
         "GOOGLE_GENERATIVE_AI_API_KEY",
         "INNGEST_CONCURRENCY_LIMIT",

@@ -100,6 +100,7 @@ export function createImageAi(deps: CreateImageAiDependencies): ImageAi {
                     inputTokens: null,
                     outputTokens: null,
                     imageCount: null,
+                    characterCount: null,
                     estimatedCostUsd: 0,
                     attempts,
                     ...partial,
