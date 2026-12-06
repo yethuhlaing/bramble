@@ -1,20 +1,34 @@
 export type { AiConfig, CreateAiOptions } from "./config";
 export {
     IMAGE_MODELS,
+    SPEECH_MODELS,
     imageModel,
+    speechModel,
     type ImageModelEntry,
+    type SpeechModelEntry,
 } from "./catalog";
 export { createAi } from "./create";
-export { createFakeAi, type FakeAi, type FakeAiOptions } from "./fake";
+export {
+    createFakeAi,
+    type FakeAi,
+    type FakeAiOptions,
+    type FakeImageCall,
+    type FakeSpeechCall,
+    type FakeTextCall,
+} from "./fake";
 export {
     DEFAULT_RATES,
     estimateImageCost,
+    estimateSpeechCost,
     estimateTextCost,
     isTextRole,
+    speechRateFor,
     type ImageRate,
     type RateTable,
+    type SpeechRate,
     type TextRate,
 } from "./cost";
+export { mp3DurationSeconds } from "./mp3";
 export {
     AiError,
     AiParseError,
@@ -28,6 +42,7 @@ export {
 export {
     DEFAULT_REGISTRY,
     IMAGE_ROLES,
+    SPEECH_ROLES,
     TEXT_ROLES,
     resolveRegistry,
     type ImageBinding,
@@ -35,6 +50,8 @@ export {
     type ModelRole,
     type Registry,
     type RegistryOverrides,
+    type SpeechBinding,
+    type SpeechRole,
     type TextBinding,
     type TextRole,
 } from "./roles";
@@ -49,6 +66,14 @@ export type {
     ImageSize,
     ModelCallRecord,
     ModelCallSink,
+    SpeakInput,
+    SpeakResult,
+    SpeechAi,
     TextAi,
     TextStreamEvent,
 } from "./types";
+export {
+    NARRATION_VOICES,
+    narrationVoice,
+    type NarrationVoice,
+} from "./voices";

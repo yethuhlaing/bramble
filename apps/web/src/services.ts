@@ -54,6 +54,9 @@ export const storage = createStorage(ENV);
  */
 export const email = createEmail(ENV);
 
+// `ENV` carries every provider key the package's `AiConfig` names — Google
+// for text, fal for images, ElevenLabs for speech — and the type check is
+// what keeps the schema and the package in step.
 export const ai = createAi(ENV, storage, {
     onCall: recordModelCall,
 });

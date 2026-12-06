@@ -12,6 +12,7 @@ import type { ModelCallSink } from "./types";
 export type AiConfig = {
     GOOGLE_GENERATIVE_AI_API_KEY: string;
     FAL_KEY: string;
+    ELEVENLABS_API_KEY: string;
 };
 
 export type CreateAiOptions = {
