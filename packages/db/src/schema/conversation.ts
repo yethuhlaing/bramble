@@ -2,7 +2,7 @@ import { defineRelationsPart } from "drizzle-orm";
 import { index, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { child } from "./child";
-import { scenario, story, type StoryBrief } from "./story";
+import { scenario, story, type StoryBrief, type StoryForm } from "./story";
 
 /**
  * A Conversation: one thread between a Guardian and the product, kept.
@@ -61,6 +61,12 @@ export const storyConversation = pgTable(
             .$type<ConversationStatus>()
             .default("open")
             .notNull(),
+        /**
+         * Which flow this thread belongs to (ADR 0013): the Home lists Film
+         * threads under the Film door, and a thread is never handed to the
+         * other flow's router.
+         */
+        form: text("form").$type<StoryForm>().default("book").notNull(),
         /** Every turn, oldest first. Appended server-side, never replaced. */
         transcript: jsonb("transcript")
             .$type<ConversationTurn[]>()
