@@ -1,19 +1,21 @@
 # `@bramble/ai`
 
-Text and image generation behind a **model-role registry**. Callers select a
-role, never a model identifier.
+Text, image and speech generation behind a **model-role registry**. Callers
+select a role, never a model identifier.
 
-Text and image are two independent interfaces on one object. They share cost
-accounting, retry policy, timeout handling and the role registry, so splitting
-them into two packages would duplicate all four.
+Text, image and speech are independent interfaces on one object. They share
+cost accounting, retry policy, timeout handling and the role registry, so
+splitting them into separate packages would duplicate all four.
 
 The factory takes an explicit typed config object plus an already-constructed
 `Storage`. This package never reads `process.env`.
 
 ```ts
-const ai = createAi({ GOOGLE_GENERATIVE_AI_API_KEY, FAL_KEY }, storage, {
-    onCall: recordModelCall,
-});
+const ai = createAi(
+    { GOOGLE_GENERATIVE_AI_API_KEY, FAL_KEY, ELEVENLABS_API_KEY },
+    storage,
+    { onCall: recordModelCall },
+);
 ```
 
 ## Roles
@@ -25,10 +27,12 @@ const ai = createAi({ GOOGLE_GENERATIVE_AI_API_KEY, FAL_KEY }, storage, {
 | `text.guard`      | Cheapest available tier |
 | `image.reference` | Nano Banana Pro via fal |
 | `image.bulk`      | FLUX.2 edit via fal     |
+| `audio.narration` | Eleven Multilingual v2  |
 
 Bindings live in one registry (`roles.ts`). To change a model, edit the id
 there; the image candidates, with prices and how well each keeps lettering
-out of the picture, are listed in `catalog.ts`. Tests may pass
+out of the picture, and the speech candidates, with prices per character,
+are listed in `catalog.ts`. Tests may pass
 `modelOverrides` to `createAi` / `createFakeAi`. Only the model identifier
 is overridable; the provider is not, because a provider change needs a
 client and is not a configuration-sized decision.
@@ -104,17 +108,45 @@ every page is drawn from, which is where the likeness anchor already lived.
 Adding one back is a content and design workstream with a published adapter
 at the end of it, not a constant.
 
+## Speech: bytes and a measured duration
+
+`ai.speak` reads a text aloud in one of the stock Voices listed in
+`voices.ts` and returns the audio **as bytes**, not a storage key: a
+Narration is kept with its Page by the caller, which owns where it lives.
+The Voice list is data with no provider import, so a Blueprint can offer it
+through `@bramble/ai/voices` without loading the ElevenLabs client.
+
+```ts
+import { NARRATION_VOICES } from "@bramble/ai/voices";
+
+const { bytes, durationSeconds, mimeType } = await ai.speak(
+    { role: "audio.narration", voice: NARRATION_VOICES[0].id, text },
+    { requestId },
+);
+```
+
+`durationSeconds` is **measured, not estimated**: it sets the Page's length
+on screen in a Film. ElevenLabs returns a plain MP3 with no duration header,
+so `mp3.ts` walks the MPEG frames and sums them — exact for constant and
+variable bitrate alike, ~60 lines, no dependency. The `with-timestamps`
+endpoint would give the same number from a larger, base64-wrapped response.
+
+The provider is called over plain `fetch`: one POST, one URL, and no SDK
+retrying on its own outside the policy below.
+
 ## Cost accounting
 
-Every call records the role, the resolved model, latency, token or image
-count, and an estimated cost, against the `requestId`. Records go to the
+Every call records the role, the resolved model, latency, token, image or
+character count, and an estimated cost, against the `requestId`. Records go to the
 `onCall` sink; this package takes no observability dependency of its own.
 
 Costs come from a hand-updated rate table in `cost.ts` — an **observability
 signal, not billing truth**. It exists so a runaway prompt shows up as a cost
 spike beside its latency, not so anyone reconciles an invoice against it.
 Rates were verified against provider pricing pages in November 2026:
-Nano Banana Pro at $0.15/image via fal, FLUX.2 at $0.03/megapixel.
+Nano Banana Pro at $0.15/image via fal, FLUX.2 at $0.03/megapixel. Speech
+is priced per character of input text, as ElevenLabs bills it: one credit
+per character at the Creator plan's $22 per 100k credits (December 2026).
 
 ## Retries
 
@@ -139,6 +171,11 @@ value)` pins an exact value where a test cares, and `failNext(match, kind)`
   supplied `Storage` exactly as the real implementation does — so a test sees
   a real content-addressed key, and the "never return a provider URL" rule is
   exercised rather than assumed.
+- **Speech** is deterministic bytes keyed by the text, with a duration that
+  grows with the text's length, so a Film's timing is reproducible without a
+  stub per Page. `stubSpeech(match, { bytes, durationSeconds })` pins a
+  result where a test cares, and `failNext(match, kind)` matches the spoken
+  text just as it matches a prompt.
 
-It records `textCalls`, `imageCalls` and `records`, so cost accounting is
-assertable. Tests get the fake through the harness in `@bramble/api/testing`.
+It records `textCalls`, `imageCalls`, `speechCalls` and `records`, so cost
+accounting is assertable. Tests get the fake through the harness in `@bramble/api/testing`.

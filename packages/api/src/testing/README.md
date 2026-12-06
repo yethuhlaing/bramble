@@ -31,12 +31,12 @@ run is a suite whose failures depend on what ran yesterday.
 
 ## What the fakes give you
 
-|                   |                                                                             |
-| ----------------- | --------------------------------------------------------------------------- |
-| `harness.cache`   | `setUnreachable()` to simulate an outage, `warnings` to assert on fail-open |
-| `harness.storage` | `keys(bucket)` for layout, `signed` for signed-URL lifetimes                |
-| `harness.ai`      | `textCalls`, `imageCalls`, `records`; `stubText()` and `failNext()`         |
-| `harness.jobs`    | `published`, `suppressed`, and `steps` for step granularity                 |
+|                   |                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `harness.cache`   | `setUnreachable()` to simulate an outage, `warnings` to assert on fail-open                        |
+| `harness.storage` | `keys(bucket)` for layout, `signed` for signed-URL lifetimes                                       |
+| `harness.ai`      | `textCalls`, `imageCalls`, `speechCalls`, `records`; `stubText()`, `stubSpeech()` and `failNext()` |
+| `harness.jobs`    | `published`, `suppressed`, and `steps` for step granularity                                        |
 
 `harness.reset()` clears all of it between tests. The database is not touched.
 

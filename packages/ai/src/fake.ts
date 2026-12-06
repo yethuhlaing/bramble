@@ -1,7 +1,12 @@
 import type { Storage } from "@bramble/storage";
 import type { z } from "zod";
 
-import { estimateImageCost, estimateTextCost, DEFAULT_RATES } from "./cost";
+import {
+    estimateImageCost,
+    estimateSpeechCost,
+    estimateTextCost,
+    DEFAULT_RATES,
+} from "./cost";
 import { AiError, type FailureKind } from "./retry";
 import {
     resolveRegistry,
@@ -18,6 +23,8 @@ import type {
     GenerateTextResult,
     ModelCallRecord,
     ModelCallSink,
+    SpeakInput,
+    SpeakResult,
     TextStreamEvent,
 } from "./types";
 
@@ -35,6 +42,13 @@ export type FakeImageCall = {
     referenceImageUrls?: string[];
 };
 
+export type FakeSpeechCall = {
+    role: string;
+    voice: string;
+    text: string;
+    requestId: string;
+};
+
 export type FakeAiOptions = {
     modelOverrides?: RegistryOverrides;
     onCall?: ModelCallSink;
@@ -44,6 +58,7 @@ export type FakeAiOptions = {
 export type FakeAi = Ai & {
     readonly textCalls: readonly FakeTextCall[];
     readonly imageCalls: readonly FakeImageCall[];
+    readonly speechCalls: readonly FakeSpeechCall[];
     /** Every record the fake emitted, mirroring the real cost accounting. */
     readonly records: readonly ModelCallRecord[];
     /**
@@ -53,7 +68,21 @@ export type FakeAi = Ai & {
      * silently hand the retry a synthesised value instead.
      */
     stubText(match: string, value: unknown, options?: { times?: number }): void;
-    /** Makes the next matching call fail with a given failure kind. */
+    /**
+     * Pins the next speech result whose text contains `match`, for a test
+     * that cares about a Page's exact duration or bytes. Unstubbed calls get
+     * deterministic bytes and a duration that grows with the text.
+     */
+    stubSpeech(
+        match: string,
+        result: { bytes: Uint8Array; durationSeconds: number },
+        options?: { times?: number },
+    ): void;
+    /**
+     * Makes the next matching call fail with a given failure kind. One
+     * registry serves text, image and speech: the match is against the
+     * prompt or the spoken text, whichever the call carries.
+     */
     failNext(match: string, kind: FailureKind, message?: string): void;
     reset(): void;
 };
@@ -67,6 +96,11 @@ export type FakeAi = Ai & {
  * supplied `Storage` exactly as the real implementation does — so a test sees
  * a real storage key, and the "never return a provider URL" rule is exercised
  * rather than assumed.
+ *
+ * Speech output is deterministic bytes keyed by the text, returned to the
+ * caller as the real implementation does, with a duration that is a stable
+ * function of the text's length — so a Film's timing is reproducible without
+ * a stub per Page.
  */
 export function createFakeAi(options: FakeAiOptions): FakeAi {
     const registry = resolveRegistry(options.modelOverrides);
@@ -74,8 +108,14 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
 
     const textCalls: FakeTextCall[] = [];
     const imageCalls: FakeImageCall[] = [];
+    const speechCalls: FakeSpeechCall[] = [];
     const records: ModelCallRecord[] = [];
     const stubs = new Map<string, { value: unknown; remaining: number }>();
+    // Kept apart from text stubs so a match key never serves both.
+    const speechStubs = new Map<
+        string,
+        { bytes: Uint8Array; durationSeconds: number; remaining: number }
+    >();
     const failures = new Map<string, { kind: FailureKind; message?: string }>();
 
     function takeFailure(prompt: string): void {
@@ -101,6 +141,22 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
         return { found: false, value: undefined };
     }
 
+    function takeSpeechStub(
+        text: string,
+    ): { bytes: Uint8Array; durationSeconds: number } | null {
+        for (const [match, stub] of speechStubs) {
+            if (text.includes(match)) {
+                stub.remaining -= 1;
+                if (stub.remaining <= 0) speechStubs.delete(match);
+                return {
+                    bytes: stub.bytes,
+                    durationSeconds: stub.durationSeconds,
+                };
+            }
+        }
+        return null;
+    }
+
     function record(entry: ModelCallRecord): ModelCallRecord {
         records.push(entry);
         onCall(entry);
@@ -118,12 +174,33 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
         return new Uint8Array([...header, ...body]);
     }
 
+    /**
+     * Deterministic MP3-ish bytes: a sync word, then seeded noise. Not a
+     * playable file; a test asserts on length and identity, not on sound.
+     */
+    function speechBytes(text: string): Uint8Array {
+        const seed = seedOf(text);
+        const body = Array.from(
+            { length: 16 + text.length },
+            (_, index) => Math.imul(seed + index, 0x01000193) & 0xff,
+        );
+        return new Uint8Array([0xff, 0xfb, 0x90, 0x00, ...body]);
+    }
+
+    /** About fifteen characters a second: an unhurried read-aloud pace. */
+    function speechDuration(text: string): number {
+        return Math.max(0.5, text.length / 15);
+    }
+
     return {
         get textCalls() {
             return textCalls;
         },
         get imageCalls() {
             return imageCalls;
+        },
+        get speechCalls() {
+            return speechCalls;
         },
         get records() {
             return records;
@@ -133,6 +210,17 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
             stubs.set(match, { value, remaining: options?.times ?? 1 });
         },
 
+        stubSpeech(
+            match: string,
+            result: { bytes: Uint8Array; durationSeconds: number },
+            options?: { times?: number },
+        ) {
+            speechStubs.set(match, {
+                ...result,
+                remaining: options?.times ?? 1,
+            });
+        },
+
         failNext(match: string, kind: FailureKind, message?: string) {
             failures.set(match, { kind, message });
         },
@@ -140,15 +228,82 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
         reset() {
             textCalls.length = 0;
             imageCalls.length = 0;
+            speechCalls.length = 0;
             records.length = 0;
             stubs.clear();
+            speechStubs.clear();
             failures.clear();
         },
 
         resolve(role: ModelRole): string {
-            return role.startsWith("text.")
-                ? registry.text[role as keyof typeof registry.text].model
-                : registry.image[role as keyof typeof registry.image].model;
+            if (role.startsWith("text."))
+                return registry.text[role as keyof typeof registry.text].model;
+            if (role.startsWith("image."))
+                return registry.image[role as keyof typeof registry.image]
+                    .model;
+            return registry.speech[role as keyof typeof registry.speech].model;
+        },
+
+        async speak(
+            input: SpeakInput,
+            context: CallContext,
+        ): Promise<SpeakResult> {
+            speechCalls.push({
+                role: input.role,
+                voice: input.voice,
+                text: input.text,
+                requestId: context.requestId,
+            });
+
+            const resolvedModel = registry.speech[input.role].model;
+
+            try {
+                takeFailure(input.text);
+            } catch (error) {
+                record({
+                    requestId: context.requestId,
+                    role: input.role,
+                    resolvedModel,
+                    latencyMs: 0,
+                    inputTokens: null,
+                    outputTokens: null,
+                    imageCount: null,
+                    characterCount: input.text.length,
+                    estimatedCostUsd: 0,
+                    attempts: 1,
+                    outcome: "error",
+                    failureKind: (error as AiError).kind,
+                });
+                throw error;
+            }
+
+            const stub = takeSpeechStub(input.text);
+            const bytes = stub?.bytes ?? speechBytes(input.text);
+            const durationSeconds =
+                stub?.durationSeconds ?? speechDuration(input.text);
+
+            return {
+                bytes,
+                durationSeconds,
+                mimeType: "audio/mpeg",
+                record: record({
+                    requestId: context.requestId,
+                    role: input.role,
+                    resolvedModel,
+                    latencyMs: 1,
+                    inputTokens: null,
+                    outputTokens: null,
+                    imageCount: null,
+                    characterCount: input.text.length,
+                    estimatedCostUsd: estimateSpeechCost(
+                        input.role,
+                        { characters: input.text.length },
+                        DEFAULT_RATES,
+                    ),
+                    attempts: 1,
+                    outcome: "ok",
+                }),
+            };
         },
 
         text: {
@@ -176,6 +331,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                         inputTokens: null,
                         outputTokens: null,
                         imageCount: null,
+                        characterCount: null,
                         estimatedCostUsd: 0,
                         attempts: 1,
                         outcome: "error",
@@ -216,6 +372,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                         inputTokens,
                         outputTokens,
                         imageCount: null,
+                        characterCount: null,
                         estimatedCostUsd: estimateTextCost(
                             input.role,
                             { inputTokens, outputTokens },
@@ -276,6 +433,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                         inputTokens: null,
                         outputTokens: null,
                         imageCount: null,
+                        characterCount: null,
                         estimatedCostUsd: 0,
                         attempts: 1,
                         outcome: "error",
@@ -308,6 +466,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                         inputTokens: null,
                         outputTokens: null,
                         imageCount: 1,
+                        characterCount: null,
                         estimatedCostUsd: estimateImageCost(
                             input.role,
                             {
