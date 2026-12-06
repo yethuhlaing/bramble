@@ -5,7 +5,7 @@ import {
     type ConversationStatus,
     type ConversationTurn,
 } from "@bramble/db/schema/conversation";
-import type { StoryBrief } from "@bramble/db/schema/story";
+import type { StoryBrief, StoryForm } from "@bramble/db/schema/story";
 import {
     briefFromVerdict,
     conversationPrompt,
@@ -81,15 +81,24 @@ export async function threadOrThrow(
     return row;
 }
 
-/** Every thread of this Child's, most recently touched first. */
+/**
+ * Every thread of this Child's, most recently touched first; or only those
+ * of one Form, so each door of the Home lists its own (ADR 0013).
+ */
 export async function listThreads(
     db: Database,
     childId: string,
+    form?: StoryForm,
 ): Promise<ConversationRow[]> {
     return db
         .select()
         .from(storyConversation)
-        .where(eq(storyConversation.childId, childId))
+        .where(
+            and(
+                eq(storyConversation.childId, childId),
+                form ? eq(storyConversation.form, form) : undefined,
+            ),
+        )
         .orderBy(desc(storyConversation.updatedAt));
 }
 
@@ -102,6 +111,8 @@ export async function openThread(
         scenarioId?: string | null;
         status?: ConversationStatus;
         transcript?: ConversationTurn[];
+        /** Which flow opened it (ADR 0013). The Book's, unless said. */
+        form?: StoryForm;
     } = {},
 ): Promise<ConversationRow> {
     const [row] = await db
@@ -113,6 +124,7 @@ export async function openThread(
             scenarioId: values.scenarioId ?? null,
             status: values.status ?? "open",
             transcript: values.transcript ?? [],
+            form: values.form ?? "book",
         })
         .returning();
     if (!row) {
