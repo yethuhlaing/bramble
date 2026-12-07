@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { SquiggleWord } from "@/components/chrome/page";
@@ -16,7 +16,17 @@ import type {
 } from "@/types/stories";
 import { useTRPC } from "@/utils/trpc";
 
-import { BackLink, NOTE_LINK, PRIMARY, QUIET, SHELL } from "./furniture";
+import { FilmChoiceRows } from "./film-choices";
+import {
+    canMakeFilm,
+    choose,
+    confirmedAs,
+    planRewritten,
+    shownChoices,
+    UNTOUCHED,
+    type FilmConfirmation,
+} from "./film-confirmation";
+import { BackLink, NOTE_LINK, PRIMARY, QUIET, Row, SHELL } from "./furniture";
 import { PipAtWork, PlanSketch } from "./plan-sketch";
 import { SettingsStrip } from "./settings-strip";
 
@@ -39,11 +49,25 @@ import { SettingsStrip } from "./settings-strip";
  * The Lexicon (E18.1) is captured here, inline, and nowhere on first run
  * (ADR 0008): a Guardian reading "Using: your words" is the moment they
  * think of one.
+ *
+ * **A Film's Blueprint** (ADR 0013) is this same screen with `form="film"`:
+ * rendered by `film.blueprint` from the thread rather than from the browser,
+ * so what a Guardian confirms is the plan that is made. It adds the Voice
+ * picker and the Ambience switch, shows every Story Setting open as an
+ * explicit choice, says plainly that nothing can be changed after, and will
+ * not make anything until `film.confirmSettings` has recorded the lot. The
+ * Arc is corrected exactly as a Book's is ("Tell us what to change" goes to
+ * `story.plan`, which saves it to the thread). The summary and the notes are
+ * read back rather than edited: a Film's Blueprint is rendered from the
+ * thread, and nothing saves a Brief line there without rewriting the plan,
+ * so the way to correct one is the conversation.
  */
 
 const LEXICON_MAX_TERMS = 6;
 
 export function BlueprintStep({
+    form = "book",
+    conversationId = null,
     childId,
     child,
     brief,
@@ -58,6 +82,10 @@ export function BlueprintStep({
     onRevise,
     onMake,
 }: {
+    /** Which door this is (ADR 0013). */
+    form?: "book" | "film";
+    /** The thread a Film's Blueprint is rendered from. */
+    conversationId?: string | null;
     childId: string;
     child: HomeChild;
     /** What we understood. Correctable here, line by line. */
@@ -80,6 +108,7 @@ export function BlueprintStep({
 }) {
     const trpc = useTRPC();
     const queryClient = useQueryClient();
+    const film = form === "film";
 
     /**
      * Re-rendering costs nothing, so it happens on every correction. It needs
@@ -87,7 +116,7 @@ export function BlueprintStep({
      * changing a note redraws the same plan against the new Brief without
      * asking the agent anything.
      */
-    const query = useQuery(
+    const bookQuery = useQuery(
         trpc.story.blueprint.queryOptions(
             {
                 childId,
@@ -96,10 +125,77 @@ export function BlueprintStep({
                 arc: arc ?? { title: "", beats: [] },
                 templateId,
             },
-            { enabled: arc !== null },
+            { enabled: !film && arc !== null },
         ),
     );
+    /**
+     * A Film's is rendered from the thread, where `story.plan` wrote the
+     * plan and `film.confirmSettings` writes the choices (ADR 0013).
+     */
+    const filmQuery = useQuery(
+        trpc.film.blueprint.queryOptions(
+            { childId, conversationId: conversationId ?? "" },
+            { enabled: film && arc !== null && conversationId !== null },
+        ),
+    );
+    const query = film ? filmQuery : bookQuery;
     const blueprint: BlueprintView | null = query.data?.blueprint ?? null;
+    const blueprintKey = film
+        ? trpc.film.blueprint.queryKey()
+        : trpc.story.blueprint.queryKey();
+
+    /**
+     * The Film's choices and whether they are confirmed (`film-confirmation`).
+     * Nothing is shown before the Blueprint arrives with the preselection —
+     * the thread's settings, the first Voice, Ambience on — so a tap always
+     * edits what is on screen. Any tap unconfirms, and so does a plan
+     * rewritten under it: `story.plan` writes the Brief back to the thread,
+     * so the choices must be confirmed onto it again.
+     */
+    const [confirmation, setConfirmation] =
+        useState<FilmConfirmation>(UNTOUCHED);
+    const [planShown, setPlanShown] = useState(arc);
+    if (planShown !== arc) {
+        setPlanShown(arc);
+        if (film) setConfirmation(planRewritten);
+    }
+    const filmBlueprint = filmQuery.data?.blueprint ?? null;
+    const choices = shownChoices(
+        confirmation,
+        filmBlueprint
+            ? {
+                  settings: filmBlueprint.settings,
+                  voice: filmBlueprint.voice,
+                  ambience: filmBlueprint.ambience,
+              }
+            : null,
+    );
+    const settingsConfirmed = canMakeFilm(confirmation, {
+        serverConfirmed: filmQuery.data?.settingsConfirmed ?? false,
+    });
+
+    const confirm = useMutation(
+        trpc.film.confirmSettings.mutationOptions({
+            onSuccess: (_result, { settings, voice, ambience }) => {
+                setConfirmation((state) =>
+                    confirmedAs(state, { settings, voice, ambience }),
+                );
+                queryClient.invalidateQueries({ queryKey: blueprintKey });
+            },
+            onError: (error) => toast.error(error.message),
+        }),
+    );
+
+    /**
+     * The Film's Blueprint is keyed on the thread, not on the plan, so a
+     * plan rewritten by the conversation is read again here.
+     */
+    useEffect(() => {
+        if (!film || arc === null) return;
+        queryClient.invalidateQueries({
+            queryKey: trpc.film.blueprint.queryKey(),
+        });
+    }, [film, arc, queryClient, trpc]);
 
     /**
      * A new family word is a new Profile Version (ADR 0002, 0007), and the
@@ -109,9 +205,7 @@ export function BlueprintStep({
     const saveLexicon = useMutation(
         trpc.child.update.mutationOptions({
             onSuccess: () =>
-                queryClient.invalidateQueries({
-                    queryKey: trpc.story.blueprint.queryKey(),
-                }),
+                queryClient.invalidateQueries({ queryKey: blueprintKey }),
             onError: (error) => toast.error(error.message),
         }),
     );
@@ -134,7 +228,7 @@ export function BlueprintStep({
                         <p className="mt-2 max-w-prose text-muted-foreground">
                             {query.error
                                 ? query.error.message
-                                : `Working out the shape of ${child.name}'s story. Nothing is made yet, and you will read all of it before anything is.`}
+                                : `Working out the shape of ${child.name}'s ${film ? "film" : "story"}. Nothing is made yet, and you will read all of it before anything is.`}
                         </p>
                     </div>
                 </header>
@@ -164,8 +258,9 @@ export function BlueprintStep({
                     {child.name}
                 </h1>
                 <p className="mt-2 text-muted-foreground">
-                    Change anything that is not right; nothing is made until you
-                    say so.
+                    {film
+                        ? "Read it through; nothing is made until you say so."
+                        : "Change anything that is not right; nothing is made until you say so."}
                 </p>
             </header>
 
@@ -173,7 +268,7 @@ export function BlueprintStep({
 
             <dl className="sketch-panel divide-rule flex flex-col divide-y divide-dashed">
                 <Row
-                    term="The story"
+                    term={film ? "The film" : "The story"}
                     action={
                         <button
                             type="button"
@@ -195,12 +290,16 @@ export function BlueprintStep({
                 </Row>
 
                 <Row term="What it's about">
-                    <BriefSummary
-                        summary={brief.summary}
-                        onChange={(summary) =>
-                            onBriefChange({ ...brief, summary })
-                        }
-                    />
+                    {film ? (
+                        <span className="block">{blueprint.summary}</span>
+                    ) : (
+                        <BriefSummary
+                            summary={brief.summary}
+                            onChange={(summary) =>
+                                onBriefChange({ ...brief, summary })
+                            }
+                        />
+                    )}
                 </Row>
 
                 <Row
@@ -227,7 +326,12 @@ export function BlueprintStep({
                     />
                 </Row>
 
-                {brief.notes && brief.notes.length > 0 ? (
+                {film && blueprint.notes.length > 0 ? (
+                    <Row term="What you told us">
+                        <ReadNotes notes={blueprint.notes} />
+                    </Row>
+                ) : null}
+                {!film && brief.notes && brief.notes.length > 0 ? (
                     <Row term="What you told us">
                         <NoteList
                             notes={brief.notes}
@@ -238,14 +342,36 @@ export function BlueprintStep({
                     </Row>
                 ) : null}
 
-                <Row term="How it looks">
-                    <SettingsStrip
-                        settings={brief.settings}
-                        onChange={(settings) =>
-                            onBriefChange({ ...brief, settings })
-                        }
-                    />
-                </Row>
+                {film ? (
+                    choices ? (
+                        <FilmChoiceRows
+                            choices={choices}
+                            voices={filmQuery.data?.voices ?? []}
+                            confirmed={settingsConfirmed}
+                            confirming={confirm.isPending}
+                            onChange={(next) =>
+                                setConfirmation((state) => choose(state, next))
+                            }
+                            onConfirm={() => {
+                                if (!conversationId) return;
+                                confirm.mutate({
+                                    childId,
+                                    conversationId,
+                                    ...choices,
+                                });
+                            }}
+                        />
+                    ) : null
+                ) : (
+                    <Row term="How it looks">
+                        <SettingsStrip
+                            settings={brief.settings}
+                            onChange={(settings) =>
+                                onBriefChange({ ...brief, settings })
+                            }
+                        />
+                    </Row>
+                )}
 
                 <Row term="Your words">
                     <LexiconEditor
@@ -259,15 +385,36 @@ export function BlueprintStep({
                 </Row>
             </dl>
 
+            {film ? (
+                <p className="text-muted-foreground max-w-prose text-sm">
+                    A film cannot be changed after this point. It is made from
+                    this plan exactly as it stands, so this is the moment to
+                    read it through.
+                </p>
+            ) : null}
+
             <div className="mt-auto flex flex-wrap items-center gap-5">
                 <button
                     type="button"
                     onClick={onMake}
-                    disabled={working || composing}
+                    disabled={
+                        working || composing || (film && !settingsConfirmed)
+                    }
                     className={PRIMARY}
                 >
-                    {working ? "Off to the drawing desk…" : "Make the story"}
+                    {film
+                        ? working
+                            ? "Off to the film desk…"
+                            : "Make the film"
+                        : working
+                          ? "Off to the drawing desk…"
+                          : "Make the story"}
                 </button>
+                {film && !settingsConfirmed ? (
+                    <span className="text-muted-foreground text-sm">
+                        Confirm the choices above first.
+                    </span>
+                ) : null}
             </div>
         </main>
     );
@@ -379,6 +526,25 @@ function NoteList({
                     >
                         Remove
                     </button>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/** The Conversation's facts as a Film reads them back: no editing here. */
+function ReadNotes({ notes }: { notes: BriefNote[] }) {
+    return (
+        <ul className="flex flex-col gap-1.5">
+            {notes.map((note, index) => (
+                <li
+                    key={`${note.label}-${index}`}
+                    className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5"
+                >
+                    <span className="text-muted-foreground text-sm font-semibold">
+                        {note.label}
+                    </span>
+                    <span>{note.value}</span>
                 </li>
             ))}
         </ul>
@@ -500,28 +666,6 @@ function Arc({
                     Something not right? Tell us what to change
                 </button>
             )}
-        </div>
-    );
-}
-
-function Row({
-    term,
-    action,
-    children,
-}: {
-    term: string;
-    action?: React.ReactNode;
-    children: React.ReactNode;
-}) {
-    return (
-        <div className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:gap-6">
-            <dt className="text-muted-foreground w-32 shrink-0 text-sm font-semibold uppercase tracking-wide">
-                {term}
-            </dt>
-            <dd className="min-w-0 flex-1">{children}</dd>
-            {action ? (
-                <div className="shrink-0 self-start">{action}</div>
-            ) : null}
         </div>
     );
 }

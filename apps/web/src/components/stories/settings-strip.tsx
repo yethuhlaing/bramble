@@ -23,13 +23,22 @@ import { useState } from "react";
 export function SettingsStrip({
     settings,
     onChange,
+    alwaysOpen = false,
+    note,
 }: {
     /** As the Brief holds them; defaults fill in whatever is unset. */
     settings: Partial<StorySettings> | undefined;
     onChange: (settings: StorySettings) => void;
+    /**
+     * Every axis shown as a choice from the start, never collapsed: a Film
+     * is made blind (ADR 0013), so its settings are an explicit pass.
+     */
+    alwaysOpen?: boolean;
+    /** The line under the pills, when the Book's is not the right one. */
+    note?: string;
 }) {
     const resolved = resolveStorySettings(settings);
-    const [open, setOpen] = useState(settings !== undefined);
+    const [open, setOpen] = useState(alwaysOpen || settings !== undefined);
 
     const summary = STORY_SETTING_AXES.map((axis) => {
         const values = STORY_SETTING_LABELS[axis].values as Record<
@@ -98,8 +107,8 @@ export function SettingsStrip({
                 );
             })}
             <p className="text-muted-foreground text-sm">
-                The drawing style is ours and stays the same in every book;
-                these change the light, the mood and the shape of the pages.
+                {note ??
+                    "The drawing style is ours and stays the same in every book; these change the light, the mood and the shape of the pages."}
             </p>
         </div>
     );

@@ -2,10 +2,12 @@
 
 import { Mascot } from "@bramble/ui/components/brand/mascot";
 import { PencilMark } from "@bramble/ui/components/sketch/doodles";
+import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { filmMoment, filmStages, type FilmProgressData } from "./film-stages";
 import { useStoryProgress } from "./use-story-progress";
 
 /**
@@ -30,6 +32,11 @@ import { useStoryProgress } from "./use-story-progress";
  *
  * When the stream turns terminal the page refreshes: the server component
  * re-reads `story.get` and hands over to the Preview or to the failure.
+ *
+ * A Film (`form="film"`, ADR 0013) is the same wait with one more stage
+ * after the drawing — the Pages are read aloud and then filmed — so the
+ * stages are four and the terminal refresh lands on the Film's own page,
+ * where the player or the failure with its reason and "Try again" is.
  */
 
 /** What the server already knows, so the spread is right on first paint. */
@@ -44,14 +51,19 @@ export default function GeneratingScene({
     childId,
     title,
     initial,
+    form = "book",
 }: {
     storyId: string;
     childId: string;
     title: string | null;
     initial: GeneratingInitialState;
+    /** Which door this came through (ADR 0013). */
+    form?: "book" | "film";
 }) {
     const router = useRouter();
+    const film = form === "film";
     const { latest, finished } = useStoryProgress(storyId);
+    const own = `${film ? "/films" : "/stories"}/${storyId}?child=${childId}` as Route;
 
     useEffect(() => {
         if (finished) router.refresh();
@@ -70,7 +82,7 @@ export default function GeneratingScene({
         Math.max(initial.written.length, written.length);
 
     if (failed) {
-        return <Stopped />;
+        return <Stopped form={form} />;
     }
 
     return (
@@ -86,10 +98,7 @@ export default function GeneratingScene({
                     screen is honest about real progress and so only moves
                     when a page lands; this one is the sign that the
                     screen is alive while the next one is being made. */}
-                <span
-                    aria-hidden
-                    className="flex items-center gap-1.5"
-                >
+                <span aria-hidden className="flex items-center gap-1.5">
                     {[0, 1, 2].map((dot) => (
                         <span
                             key={dot}
@@ -99,13 +108,19 @@ export default function GeneratingScene({
                     ))}
                 </span>
                 <h1 className="text-balance text-3xl sm:text-4xl">
-                    {title ? `Making ${title}` : "Making the story"}
+                    {title
+                        ? `Making ${title}`
+                        : film
+                          ? "Making the film"
+                          : "Making the story"}
                 </h1>
                 <p
                     className="max-w-sm text-muted-foreground"
                     aria-live="polite"
                 >
-                    {moment(latest?.state, latest?.message)}
+                    {film
+                        ? filmMoment(latest?.state, latest?.message)
+                        : moment(latest?.state, latest?.message)}
                 </p>
             </header>
 
@@ -116,15 +131,23 @@ export default function GeneratingScene({
                 cover={cover}
             />
 
-            <Stages
-                pageCount={pageCount}
-                written={written.length}
-                painted={illustrated.length}
-                cover={cover}
-            />
+            {film ? (
+                <StageList
+                    stages={filmStages(
+                        latest?.data as FilmProgressData | undefined,
+                    )}
+                />
+            ) : (
+                <Stages
+                    pageCount={pageCount}
+                    written={written.length}
+                    painted={illustrated.length}
+                    cover={cover}
+                />
+            )}
 
             <Link
-                href={`/stories/${storyId}?child=${childId}`}
+                href={own}
                 className="text-sm text-muted-foreground underline underline-offset-4 decoration-ink/20 hover:text-ink"
             >
                 Leave this open — or come back later
@@ -315,6 +338,15 @@ function Stages({
         { label: "Cover", done: cover, now: paintingDone && !cover },
     ];
 
+    return <StageList stages={stages} />;
+}
+
+/** The pills themselves: the Book's three or the Film's four, drawn alike. */
+function StageList({
+    stages,
+}: {
+    stages: Array<{ label: string; done: boolean; now: boolean }>;
+}) {
     return (
         <ol className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
             {stages.map((stage, index) => (
@@ -349,7 +381,7 @@ function Stages({
  * this page becomes the moment the stream closes — here there is only the
  * one thing worth saying while the refresh lands.
  */
-function Stopped() {
+function Stopped({ form }: { form: "book" | "film" }) {
     return (
         <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-5 px-6 py-16 text-center">
             <h1 className="text-3xl">Pip put the pencil down</h1>
@@ -358,7 +390,7 @@ function Stopped() {
                 like.
             </p>
             <Link
-                href="/stories/new"
+                href={form === "film" ? "/films/new" : "/stories/new"}
                 className="sketch-btn sketch-btn-solid px-7 py-3.5 text-base"
             >
                 Try again

@@ -110,3 +110,26 @@ export function BackLink({
         </button>
     );
 }
+
+/** One line of the Blueprint's `<dl>`: the term, the thing, and an action. */
+export function Row({
+    term,
+    action,
+    children,
+}: {
+    term: string;
+    action?: React.ReactNode;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:gap-6">
+            <dt className="text-muted-foreground w-32 shrink-0 text-sm font-semibold uppercase tracking-wide">
+                {term}
+            </dt>
+            <dd className="min-w-0 flex-1">{children}</dd>
+            {action ? (
+                <div className="shrink-0 self-start">{action}</div>
+            ) : null}
+        </div>
+    );
+}

@@ -47,7 +47,8 @@ export const NAV: readonly NavItem[] = [
         note: "about four minutes",
         Mark: PencilMark,
         tone: "text-sun",
-        match: ["/stories"],
+        // Both doors (ADR 0013): a Film is made under "Make" too.
+        match: ["/stories", "/films"],
     },
     {
         href: "/library" as Route,
@@ -125,6 +126,9 @@ const LEAF_TITLES: ReadonlyArray<[RegExp, string]> = [
     [/^\/stories\/new\/[^/]+$/, "Conversation"],
     [/^\/stories\/new$/, "New story"],
     [/^\/stories\/[^/]+$/, "Your story"],
+    [/^\/films\/new\/[^/]+$/, "Conversation"],
+    [/^\/films\/new$/, "New film"],
+    [/^\/films\/[^/]+$/, "Your film"],
     [/^\/library\/[^/]+$/, "Shelf"],
     [/^\/children\/new$/, "New profile"],
     [/^\/children\/[^/]+$/, "Profile"],

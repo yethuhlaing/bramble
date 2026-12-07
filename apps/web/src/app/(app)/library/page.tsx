@@ -29,6 +29,7 @@ export default async function LibraryPage() {
                 children,
                 child: null,
                 books: [],
+                items: [],
                 bookCounts: {},
             }}
         />
