@@ -114,7 +114,11 @@ function assertBookForm(row: { form: StoryForm }): void {
     }
 }
 
-async function getStoryOrThrow(db: Database, storyId: string, childId: string) {
+export async function getStoryOrThrow(
+    db: Database,
+    storyId: string,
+    childId: string,
+) {
     const [row] = await db
         .select()
         .from(story)
@@ -137,7 +141,7 @@ async function getStoryOrThrow(db: Database, storyId: string, childId: string) {
  * for. So the check is made here, at the surface, where it is still a
  * Guardian-fixable precondition rather than a dead Story.
  */
-async function assertCharacterSheetExists(
+export async function assertCharacterSheetExists(
     db: Database,
     profileVersionId: string,
 ): Promise<void> {
@@ -159,7 +163,7 @@ type ScenarioRow = typeof scenario.$inferSelect;
 type ProfileVersionRow = typeof profileVersion.$inferSelect;
 
 /** The slice of a Profile Version the engine and the Blueprint read. */
-function engineProfileFrom(profile: ProfileVersionRow): EngineProfile {
+export function engineProfileFrom(profile: ProfileVersionRow): EngineProfile {
     return {
         name: profile.name,
         pronouns: profile.pronouns,
@@ -181,7 +185,7 @@ function engineProfileFrom(profile: ProfileVersionRow): EngineProfile {
  * different safety policies. The rest of the row is the stored Version,
  * untouched.
  */
-async function currentProfileOrThrow(
+export async function currentProfileOrThrow(
     db: Database,
     childRow: { id: string; currentProfileVersionId: string | null },
 ): Promise<ProfileVersionRow> {
@@ -215,7 +219,7 @@ async function currentProfileOrThrow(
  * simply no Arc: the Blueprint writes a fresh one, which costs a model call
  * and never shows a Guardian something unchecked.
  */
-function acceptStoredArc(stored: unknown) {
+export function acceptStoredArc(stored: unknown) {
     if (!stored) return null;
     const parsed = composedArcSchema.safeParse(stored);
     return parsed.success ? parsed.data : null;
@@ -266,7 +270,7 @@ function templatePrompts(scenarioRow: ScenarioRow): string[] {
  * no Template rather than an error: the Brief it produced is still the
  * Guardian's.
  */
-async function templateOf(
+export async function templateOf(
     db: Database,
     templateId: string | null | undefined,
 ): Promise<BlueprintTemplate | null> {
@@ -315,7 +319,7 @@ async function editThreadFor(
  * check. A FULL Book is the one-off unlock, answered by Polar — never by a
  * column of ours.
  */
-async function assertKindAllowed(
+export async function assertKindAllowed(
     ctx: Context,
     kind: "full" | "short",
 ): Promise<void> {
@@ -747,7 +751,8 @@ export const storyRouter = router({
             const { arc, composed } = acceptArc({
                 kind: input.kind,
                 proposed: proposed as
-                    { title?: unknown; beats?: readonly unknown[] } | undefined,
+                    | { title?: unknown; beats?: readonly unknown[] }
+                    | undefined,
                 childName: profile.name,
             });
 

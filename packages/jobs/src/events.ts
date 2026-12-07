@@ -58,6 +58,18 @@ export const EVENTS = {
             actions: z.array(z.unknown()).min(1).max(12),
         }),
     }),
+    /**
+     * Make a Film from a Film Story's frozen Blueprint (ADR 0013): the same
+     * generation as a Book's, then a baked frame and a Narration per Page,
+     * then `film/render`. Published by `film.generate` (FM4); handled by the
+     * Film generation job (FM5). Progress is published under the Story id.
+     */
+    "film/generate": eventType("film/generate", {
+        schema: z.object({
+            requestId,
+            storyId: z.string().min(1),
+        }),
+    }),
     "book/render-editions": eventType("book/render-editions", {
         schema: z.object({
             requestId,
@@ -96,6 +108,7 @@ const assertEveryEventCarriesRequestId: {
     "platform/progress.demo": true,
     "story/generate": true,
     "story/edit": true,
+    "film/generate": true,
     "book/render-editions": true,
 };
 void assertEveryEventCarriesRequestId;

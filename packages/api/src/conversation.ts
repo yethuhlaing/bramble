@@ -144,6 +144,10 @@ export async function saveThread(
         arc: unknown;
         scenarioId: string | null;
         storyId: string | null;
+        /** A Film's choices (ADR 0013): see the columns. */
+        voice: string | null;
+        ambience: boolean | null;
+        settingsConfirmed: boolean;
     }>,
 ): Promise<void> {
     await db
@@ -236,7 +240,11 @@ export async function* converseTurn(
             message: "This conversation was closed. Start a new one.",
         });
     }
-    if (thread.storyId) {
+    // Closed by the Story it made: a Book thread at `story.start`, a Film
+    // thread at `film.generate`. A Film thread carries its Story from
+    // `film.start` on (ADR 0013), so the Story's existence alone does not
+    // close it; the status does.
+    if (thread.status === "started") {
         throw new TRPCError({
             code: "PRECONDITION_FAILED",
             message:
