@@ -230,6 +230,40 @@ export type StoryBlueprint = {
 };
 
 /**
+ * What the Film generation job (FM5, ADR 0013) made of a Story beyond its
+ * Pages: the Cover's baked frame, whether the frames carry the free-tier
+ * watermark, and what a Book has that the Film leaves out. Null on a Book,
+ * and on a Film Story until its frames are baked. The render job reads it
+ * and freezes it into the `film` row.
+ */
+export type StoryFilmContent = {
+    /** Private-bucket key of the Cover's frame: title over the art. */
+    coverFrameKey: string;
+    /** Whether every frame was stamped (ADR 0004); the render records it. */
+    watermark: boolean;
+    /**
+     * The Book's back matter the Film does not carry. The Parent Letter is
+     * written and stored exactly as a Book's — a Guardian may still read
+     * it — but it is for the Guardian, never on the Child's screen.
+     */
+    excluded: Array<"parent_letter">;
+};
+
+/**
+ * A Page's Film assets (FM5): its baked frame and its spoken Narration,
+ * both in the private bucket under the Child's prefix, and the Narration's
+ * measured length, which sets how long the Page stays on screen. Null on a
+ * Book's Page; filled step by step on a Film's, so a resumed run keeps what
+ * an earlier one spoke.
+ */
+export type PageFilmContent = {
+    frameKey?: string;
+    narrationKey?: string;
+    /** Measured from the audio, never estimated. */
+    narrationSeconds?: number;
+};
+
+/**
  * A Story is mutable (ADR 0002) and pins its Skeleton version and Profile
  * Version at creation: a later Profile edit never alters it. The Child is the
  * root (ADR 0001), so deletion cascades from `child`, never from an owner.
@@ -327,6 +361,8 @@ export const story = pgTable(
          * the reader and every Edition set it over the Cover's Text Well.
          */
         coverSceneNote: text("cover_scene_note"),
+        /** What the Film job made beyond the Pages (FM5). Null on a Book. */
+        filmContent: jsonb("film_content").$type<StoryFilmContent>(),
         /**
          * How many Page TEXT regenerations this Story has used (S10), checked
          * against the tier's retry budget so the under-15% regeneration
@@ -390,6 +426,8 @@ export const page = pgTable(
             .$type<TextPlacement>()
             .notNull()
             .default("bottom"),
+        /** This Page's frame and Narration on a Film (FM5). Null on a Book. */
+        filmContent: jsonb("film_content").$type<PageFilmContent>(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
             .defaultNow()

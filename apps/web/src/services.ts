@@ -1,5 +1,6 @@
 import { createAi } from "@bramble/ai";
 import { runEditStory } from "@bramble/api/jobs/editStory";
+import { runGenerateFilm } from "@bramble/api/jobs/generateFilm";
 import { runGenerateStory } from "@bramble/api/jobs/generateStory";
 import { runRenderEditions } from "@bramble/api/jobs/renderEditions";
 import { createAuth, createPayments, hasGoogleOAuth } from "@bramble/auth";
@@ -150,6 +151,33 @@ const renderEditions = inngest.createFunction(
     },
 );
 
+/**
+ * Film generation (FM5, ADR 0013): the same generation as a Book's, then
+ * a frame and a Narration per Page, then the render is published. Speech
+ * calls share the text ceiling; frame baking, which is this machine's own
+ * work, shares the image one.
+ */
+const generateFilm = inngest.createFunction(
+    {
+        id: "film-generate",
+        name: "Generate a Film's Pages, frames and Narration",
+        concurrency: { limit: jobsConfig.INNGEST_CONCURRENCY_LIMIT },
+        triggers: [EVENTS["film/generate"]],
+    },
+    ({ event, step }) => {
+        tagRequest(event.data.requestId);
+        return runGenerateFilm(
+            { db, ai, cache, storage, jobs },
+            event.data,
+            step,
+            {
+                text: jobsConfig.AI_TEXT_CONCURRENCY,
+                image: jobsConfig.AI_IMAGE_CONCURRENCY,
+            },
+        );
+    },
+);
+
 export const jobFunctions = [
     ...createJobFunctions(inngest, cache, jobsConfig, {
         // The request identifier arrives on the event payload, so a failure in
@@ -159,4 +187,5 @@ export const jobFunctions = [
     generateStory,
     editStory,
     renderEditions,
+    generateFilm,
 ];

@@ -84,6 +84,13 @@ export type FakeAi = Ai & {
      * prompt or the spoken text, whichever the call carries.
      */
     failNext(match: string, kind: FailureKind, message?: string): void;
+    /**
+     * Makes the next speech call whose text contains `match` fail, and no
+     * other call. A Page's words are in its moderation prompt long before
+     * they are spoken, so `failNext` on them would stop the writer; this
+     * reaches the reader alone.
+     */
+    failNextSpeech(match: string, kind: FailureKind, message?: string): void;
     reset(): void;
 };
 
@@ -117,11 +124,18 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
         { bytes: Uint8Array; durationSeconds: number; remaining: number }
     >();
     const failures = new Map<string, { kind: FailureKind; message?: string }>();
+    const speechFailures = new Map<
+        string,
+        { kind: FailureKind; message?: string }
+    >();
 
-    function takeFailure(prompt: string): void {
-        for (const [match, failure] of failures) {
+    function takeFailure(
+        prompt: string,
+        from: Map<string, { kind: FailureKind; message?: string }> = failures,
+    ): void {
+        for (const [match, failure] of from) {
             if (prompt.includes(match)) {
-                failures.delete(match);
+                from.delete(match);
                 throw new AiError(
                     failure.kind,
                     failure.message ?? `fake ai: ${failure.kind}`,
@@ -225,6 +239,10 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
             failures.set(match, { kind, message });
         },
 
+        failNextSpeech(match: string, kind: FailureKind, message?: string) {
+            speechFailures.set(match, { kind, message });
+        },
+
         reset() {
             textCalls.length = 0;
             imageCalls.length = 0;
@@ -233,6 +251,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
             stubs.clear();
             speechStubs.clear();
             failures.clear();
+            speechFailures.clear();
         },
 
         resolve(role: ModelRole): string {
@@ -259,6 +278,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
 
             try {
                 takeFailure(input.text);
+                takeFailure(input.text, speechFailures);
             } catch (error) {
                 record({
                     requestId: context.requestId,
