@@ -35,8 +35,11 @@ async function loadFlow(): Promise<FlowData> {
     const threads = (
         await Promise.all(
             children.map(async (child) => {
+                // The Book door's own tellings: a Film thread is listed
+                // under the Film door (ADR 0013).
                 const rows = await caller.story.conversations({
                     childId: child.id,
+                    form: "book",
                 });
                 return (
                     rows

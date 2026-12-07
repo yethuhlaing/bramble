@@ -1,7 +1,7 @@
 import type { AppRouter } from "@bramble/api/routers/index";
 import type { inferProcedureOutput } from "@trpc/server";
 
-import type { GalleryScenario } from "@/types/stories";
+import type { GalleryScenario, ThreadSummary } from "@/types/stories";
 
 /**
  * The shapes the signed-in surface renders: the Home (W3), the Library (W6)
@@ -47,4 +47,6 @@ export type HomeData = {
     unfinished: HomeStory[];
     /** The live Template catalogue, for the quick starts under the Composer. */
     scenarios: GalleryScenario[];
+    /** Film Conversations under way, listed under the Film door (ADR 0013). */
+    filmThreads: ThreadSummary[];
 };

@@ -59,6 +59,11 @@ export default async function ConversationPage({
         notFound();
     }
 
+    // A thread belongs to the door it was opened from (ADR 0013).
+    if (found.conversation.form === "film") {
+        redirect(`/films/new/${conversationId}`);
+    }
+
     // A thread that already made its book is finished talking: its Story's
     // own screen is where everything about it now happens.
     if (found.conversation.storyId) {

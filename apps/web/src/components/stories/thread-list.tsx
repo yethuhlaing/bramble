@@ -38,7 +38,7 @@ export function ThreadList({
                 {threads.slice(0, 6).map((thread) => (
                     <li key={thread.id}>
                         <Link
-                            href={`/stories/new/${thread.id}` as Route}
+                            href={threadHref(thread)}
                             className="sketch-line group flex items-baseline gap-3 rounded-2xl bg-card/60 px-4 py-3 outline-hidden transition duration-base ease-gentle hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             <span className="min-w-0 flex-1 truncate text-base text-ink">
@@ -60,6 +60,12 @@ export function ThreadList({
             </ul>
         </section>
     );
+}
+
+/** A thread's own address: the door it was opened from (ADR 0013). */
+function threadHref(thread: ThreadSummary): Route {
+    const door = thread.form === "film" ? "/films/new" : "/stories/new";
+    return `${door}/${thread.id}` as Route;
 }
 
 /**

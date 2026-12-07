@@ -1,5 +1,6 @@
 import Dashboard from "@/components/home/dashboard";
 import type { HomeBook, HomeData, HomeStory } from "@/types/home";
+import type { ThreadSummary } from "@/types/stories";
 import { createCaller, requireSession } from "@/server/session";
 
 export const metadata = {
@@ -57,7 +58,37 @@ async function loadHome(): Promise<HomeData> {
         .filter((story) => UNFINISHED.has(story.status))
         .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 
-    return { children, books, unfinished, scenarios };
+    // The Film door lists its own tellings (ADR 0013): a thread that made
+    // its Film, or that Crisis Routing closed, is not one to pick up.
+    const filmThreads: ThreadSummary[] = (
+        await Promise.all(
+            children.map(async (child) =>
+                (
+                    await caller.story.conversations({
+                        childId: child.id,
+                        form: "film",
+                    })
+                )
+                    .filter(
+                        (row) =>
+                            row.status !== "started" && row.status !== "routed",
+                    )
+                    .map((row) => ({
+                        ...row,
+                        childId: child.id,
+                        childName: child.name,
+                    })),
+            ),
+        )
+    )
+        .flat()
+        .sort(
+            (a, b) =>
+                new Date(b.updatedAt).getTime() -
+                new Date(a.updatedAt).getTime(),
+        );
+
+    return { children, books, unfinished, scenarios, filmThreads };
 }
 
 export default async function HomePage() {
