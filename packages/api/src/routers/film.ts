@@ -29,6 +29,7 @@ import {
 } from "../conversation";
 import { childProcedure } from "../procedures/child";
 import { router } from "../index";
+import { resolveTier } from "../tier";
 import {
     acceptStoredArc,
     assertCharacterSheetExists,
@@ -449,9 +450,13 @@ export const filmRouter = router({
             // further turns.
             await saveThread(ctx.db, thread.id, { status: "started", brief });
 
+            // The tier is read here, where there is a session, and frozen
+            // onto the event (ADR 0004): a free-tier Film is stamped on every
+            // frame, exactly as a free-tier Book is on every page.
+            const watermark = (await resolveTier(ctx)) === "free";
             const result = await ctx.jobs.publish(
                 "film/generate",
-                { storyId: existing.id },
+                { storyId: existing.id, watermark },
                 {
                     requestId: ctx.requestId,
                     idempotencyKey: `film-generate-${existing.id}-${

@@ -175,7 +175,9 @@ value)` pins an exact value where a test cares, and `failNext(match, kind)`
   grows with the text's length, so a Film's timing is reproducible without a
   stub per Page. `stubSpeech(match, { bytes, durationSeconds })` pins a
   result where a test cares, and `failNext(match, kind)` matches the spoken
-  text just as it matches a prompt.
+  text just as it matches a prompt. `failNextSpeech(match, kind)` fails the
+  speech call alone: a Page's words reach a moderation prompt long before
+  they are spoken, so `failNext` on them would stop the writer instead.
 
 It records `textCalls`, `imageCalls`, `speechCalls` and `records`, so cost
 accounting is assertable. Tests get the fake through the harness in `@bramble/api/testing`.
