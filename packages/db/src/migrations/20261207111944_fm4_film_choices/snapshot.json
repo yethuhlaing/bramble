@@ -1,0 +1,149 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "96526201-efe6-46d5-b151-10fb895bfebc",
+  "prevIds": [
+    "45168636-2dc5-4d7e-a688-d10436665870"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "kind"
+      ],
+      "writes": [
+        "s|col|public.story.kind",
+        "n|col|public.story.kind",
+        "e|col|public.story.kind"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story_conversation",
+        "voice"
+      ],
+      "writes": [
+        "s|col|public.story_conversation.voice",
+        "n|col|public.story_conversation.voice",
+        "e|col|public.story_conversation.voice"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story_conversation",
+        "ambience"
+      ],
+      "writes": [
+        "s|col|public.story_conversation.ambience",
+        "n|col|public.story_conversation.ambience",
+        "e|col|public.story_conversation.ambience"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story_conversation",
+        "settings_confirmed"
+      ],
+      "writes": [
+        "s|col|public.story_conversation.settings_confirmed",
+        "n|col|public.story_conversation.settings_confirmed",
+        "e|col|public.story_conversation.settings_confirmed"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "voice",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "ambience",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "settings_confirmed",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
