@@ -1,10 +1,17 @@
 import type { Database } from "@bramble/db";
+import { child } from "@bramble/db/schema/child";
 import {
     storyConversation,
     type ConversationStatus,
     type ConversationTurn,
 } from "@bramble/db/schema/conversation";
+import {
+    story,
+    type StoryForm,
+    type StoryStatus,
+} from "@bramble/db/schema/story";
 import type { ComposedArc, StoryBrief } from "@bramble/story";
+import { eq } from "drizzle-orm";
 
 import type { Harness } from "./harness";
 
@@ -272,6 +279,7 @@ export async function seedConversation(
         brief?: StoryBrief | null;
         scenarioId?: string | null;
         status?: ConversationStatus;
+        form?: StoryForm;
     } = {},
 ): Promise<string> {
     const transcript =
@@ -288,9 +296,46 @@ export async function seedConversation(
             brief: values.brief ?? STORY_BRIEF,
             scenarioId: values.scenarioId ?? null,
             status: values.status ?? "ready",
+            form: values.form ?? "book",
         })
         .returning();
     if (!row) throw new Error("could not seed a conversation");
+    return row.id;
+}
+
+/**
+ * A Story row of a given Form, seeded directly.
+ *
+ * `story.start` only ever makes a Book; a Film is started by the Film flow
+ * (FM4). A test that needs a Film Story to act on — to prove the Book flow
+ * refuses it, say — seeds the row the Film flow would have left, pinned to
+ * the Child's current Profile Version, with no Pages and no Blueprint.
+ */
+export async function seedStory(
+    db: Database,
+    childId: string,
+    values: { form?: StoryForm; status?: StoryStatus } = {},
+): Promise<string> {
+    const [owner] = await db
+        .select({ profileVersionId: child.currentProfileVersionId })
+        .from(child)
+        .where(eq(child.id, childId))
+        .limit(1);
+    if (!owner?.profileVersionId) {
+        throw new Error("could not seed a story: the Child has no Profile");
+    }
+    const [row] = await db
+        .insert(story)
+        .values({
+            childId,
+            profileVersionId: owner.profileVersionId,
+            form: values.form ?? "book",
+            status: values.status ?? "ready_for_review",
+            intakeAnswers: {},
+            brief: STORY_BRIEF,
+        })
+        .returning();
+    if (!row) throw new Error("could not seed a story");
     return row.id;
 }
 

@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "45168636-2dc5-4d7e-a688-d10436665870",
+  "prevIds": [
+    "be9a0462-4af4-40ec-bdac-eb4ac199d8f6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "form"
+      ],
+      "writes": [
+        "s|col|public.story.form",
+        "n|col|public.story.form",
+        "e|col|public.story.form"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story_conversation",
+        "form"
+      ],
+      "writes": [
+        "s|col|public.story_conversation.form",
+        "n|col|public.story_conversation.form",
+        "e|col|public.story_conversation.form"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story",
+        "name": "form",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'book'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "form",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'book'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
