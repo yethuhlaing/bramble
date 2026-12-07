@@ -3,6 +3,7 @@ packages:
     - packages/*
 allowBuilds:
     esbuild: true
+    ffmpeg-static: true
     inngest-cli: true
     sharp: true
 overrides:
