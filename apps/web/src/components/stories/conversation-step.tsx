@@ -56,6 +56,7 @@ export function ConversationStep({
     onDraftChange,
     onSay,
     onTemplates,
+    form = "book",
 }: {
     childName: string;
     ageBand?: string;
@@ -74,8 +75,13 @@ export function ConversationStep({
     onBack?: () => void;
     onDraftChange: (value: string) => void;
     onSay: (text: string) => void;
-    /** The other door: ready-made stories, no conversation needed. */
-    onTemplates: () => void;
+    /**
+     * The other door: ready-made stories, no conversation needed. Absent
+     * on a Film, which has no Templates and offers none.
+     */
+    onTemplates?: () => void;
+    /** Which door this is: the one line of copy that differs. */
+    form?: "book" | "film";
 }) {
     const ready = draft.trim().length >= 2 && !working;
     const opening = transcript.length === 0;
@@ -105,7 +111,9 @@ export function ConversationStep({
                     </h1>
                     <p className="mt-2 max-w-prose text-muted-foreground">
                         {note ??
-                            "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made."}
+                            (form === "film"
+                                ? "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan — and the film is made from that plan as it stands."
+                                : "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made.")}
                     </p>
                 </header>
             </div>
@@ -212,6 +220,10 @@ export function ConversationStep({
                                 </span>
                             ))}
                         </>
+                    ) : opening && !onTemplates ? (
+                        <span className="text-xs text-muted-foreground">
+                            Two or three lines is plenty.
+                        </span>
                     ) : opening ? (
                         <span className="text-xs text-muted-foreground">
                             Two or three lines is plenty. Or{" "}

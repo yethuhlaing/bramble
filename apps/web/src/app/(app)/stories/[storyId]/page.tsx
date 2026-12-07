@@ -43,6 +43,11 @@ export default async function StoryPage({
     const childName =
         children.find((item) => item.id === childId)?.name ?? "your child";
 
+    // A Film is never previewed or finalised (ADR 0013): it has its own page.
+    if (story.form === "film") {
+        redirect(`/films/${story.id}?child=${childId}`);
+    }
+
     if (story.status === "draft") {
         // Started but never sent to the drawing desk: the flow owns that.
         redirect("/stories/new");

@@ -1,0 +1,498 @@
+import { NARRATION_VOICES, narrationVoice } from "@bramble/ai/voices";
+import type { Database } from "@bramble/db";
+import { storyConversation } from "@bramble/db/schema/conversation";
+import { story, type StoryBlueprint } from "@bramble/db/schema/story";
+import {
+    buildBlueprint,
+    formatSchema,
+    lightSchema,
+    moodSchema,
+    resolveStorySettings,
+    seasonSchema,
+    settingSchema,
+    situationFrom,
+    situationSchema,
+    skeletonKindSchema,
+    type Blueprint,
+} from "@bramble/story";
+import { TRPCError } from "@trpc/server";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+    converseOnce,
+    converseTurn,
+    openThread,
+    saveThread,
+    threadOrThrow,
+    type ConversationRow,
+} from "../conversation";
+import { childProcedure } from "../procedures/child";
+import { router } from "../index";
+import { resolveTier } from "../tier";
+import {
+    acceptStoredArc,
+    assertCharacterSheetExists,
+    assertKindAllowed,
+    currentProfileOrThrow,
+    engineProfileFrom,
+    getStoryOrThrow,
+    templateOf,
+} from "./story";
+
+/**
+ * The Film surface (ADR 0013): a second door, not a second product line.
+ *
+ * A Film is made from the same Profile, Character Sheet, Brief and Arc as a
+ * Book, by the same Conversation (ADR 0010) and, from `story.plan`, the same
+ * composer. What this router owns is what differs: a Film is configured
+ * before and never edited after. So the Story and its thread exist from
+ * `start`; the Guardian talks; the Blueprint shows every Story Setting plus
+ * the Voice and the Ambience switch as explicit choices; `confirmSettings`
+ * records them; `generate` refuses until it has, then freezes the Blueprint
+ * and publishes. There is no Preview, no edit, no regenerate, no Revision
+ * and no Finalise here, by design, and `story.ts` refuses a Film at each of
+ * its own.
+ *
+ * Authority is the Guardianship lookup in `childProcedure` (ADR 0001). A
+ * Clinician with the Child on a Caseload has the same right in the spec;
+ * there is no Clinician or Caseload in the schema yet, so until there is
+ * the Guardianship is the one authority.
+ */
+
+/** The Blueprint a Film is made from: the Book's, plus the two Film choices. */
+export type FilmBlueprint = Blueprint & { voice: string; ambience: boolean };
+
+/** The reader when the Guardian has not chosen: the first committed Voice. */
+export const DEFAULT_VOICE = NARRATION_VOICES[0]!.id;
+
+/**
+ * The five Story Settings, every one required (ADR 0013): a Film's Blueprint
+ * is an explicit choice per axis, never a default taken silently. The
+ * Book's `storySettingsSchema` defaults each axis, which is right for a
+ * Brief and wrong for a confirmation.
+ */
+const confirmedSettingsSchema = z.object({
+    format: formatSchema,
+    mood: moodSchema,
+    setting: settingSchema,
+    light: lightSchema,
+    season: seasonSchema,
+});
+
+function filmThreadOrThrow(
+    db: Database,
+    childId: string,
+    conversationId: string,
+): Promise<ConversationRow> {
+    return threadOrThrow(db, childId, conversationId).then((thread) => {
+        if (thread.form !== "film") {
+            throw new TRPCError({
+                code: "PRECONDITION_FAILED",
+                message:
+                    "This conversation is making a Book: the Film flow cannot continue it",
+            });
+        }
+        return thread;
+    });
+}
+
+/** The Film Story a thread was started with. Every Film thread has one. */
+async function filmStoryOf(db: Database, thread: ConversationRow) {
+    if (!thread.storyId) {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    }
+    return getStoryOrThrow(db, thread.storyId, thread.childId);
+}
+
+/** The thread that is making a Film Story. */
+async function threadOfFilmStory(
+    db: Database,
+    storyId: string,
+): Promise<ConversationRow> {
+    const [thread] = await db
+        .select()
+        .from(storyConversation)
+        .where(
+            and(
+                eq(storyConversation.storyId, storyId),
+                eq(storyConversation.form, "film"),
+            ),
+        )
+        .limit(1);
+    if (!thread) {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    }
+    return thread;
+}
+
+/**
+ * The Film Story one of this router's reads or writes is about. A Book
+ * Story is not here: NOT_FOUND, as a Story under another Child would be.
+ */
+async function filmStoryOrThrow(
+    db: Database,
+    storyId: string,
+    childId: string,
+) {
+    const existing = await getStoryOrThrow(db, storyId, childId);
+    if (existing.form !== "film") {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Story not found" });
+    }
+    return existing;
+}
+
+/**
+ * The Film's Blueprint as the Guardian sees it and as it is frozen: one
+ * function, so what `blueprint` returns and what `generate` records cannot
+ * drift. Rendered from the thread rather than from the browser — the Brief
+ * the Conversation wrote, the Arc `story.plan` saved — so the plan a
+ * Guardian confirmed is the plan that is made.
+ */
+async function renderFilmBlueprint(
+    db: Database,
+    child: { id: string; currentProfileVersionId: string | null },
+    thread: ConversationRow,
+    existing: { kind: "short" | "full" | null },
+): Promise<{
+    blueprint: FilmBlueprint;
+    profileVersionId: string;
+}> {
+    if (!thread.brief) {
+        throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message:
+                "Tell the story first: there is nothing to plan a Film from yet",
+        });
+    }
+    const arc = acceptStoredArc(thread.arc);
+    if (!arc) {
+        throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "This Film has no plan yet",
+        });
+    }
+    const profile = await currentProfileOrThrow(db, child);
+    const template = await templateOf(db, thread.scenarioId);
+    const blueprint = buildBlueprint({
+        kind: existing.kind ?? "short",
+        brief: {
+            ...thread.brief,
+            settings: resolveStorySettings(thread.brief.settings),
+        },
+        profile: engineProfileFrom(profile),
+        arc,
+        sensitivities: profile.sensitivities,
+        template,
+    });
+    return {
+        blueprint: {
+            ...blueprint,
+            voice: thread.voice ?? DEFAULT_VOICE,
+            ambience: thread.ambience ?? true,
+        },
+        profileVersionId: profile.id,
+    };
+}
+
+export const filmRouter = router({
+    /**
+     * Opens a Film telling: a Conversation and the Story it will make, both
+     * of Form `film`, under this Child. The Story exists from here so the
+     * telling has an address and a status before anything is made; it
+     * stays `draft` until `generate`.
+     *
+     * Kind follows the Book's rule (ADR 0004): the free tier is the
+     * complete short Film, which the render stamps; a full Film is the
+     * one-off unlock.
+     */
+    start: childProcedure
+        .input(z.object({ kind: skeletonKindSchema }))
+        .mutation(async ({ ctx, input }) => {
+            await assertKindAllowed(ctx, input.kind);
+            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
+            // A Film cannot be drawn without the Hero's likeness any more
+            // than a Book can, and the Guardian can fix that now.
+            await assertCharacterSheetExists(ctx.db, profile.id);
+
+            const [row] = await ctx.db
+                .insert(story)
+                .values({
+                    childId: ctx.child.id,
+                    profileVersionId: profile.id,
+                    form: "film",
+                    kind: input.kind,
+                    intakeAnswers: {},
+                })
+                .returning();
+            if (!row) {
+                throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+            }
+            const thread = await openThread(ctx.db, ctx.child.id, {
+                form: "film",
+            });
+            await saveThread(ctx.db, thread.id, { storyId: row.id });
+            return { storyId: row.id, conversationId: thread.id };
+        }),
+
+    /**
+     * One turn of the Film's Conversation: the shared module, the same
+     * thread, the same gate on every turn. Crisis Routing and moderation
+     * happen inside the turn, exactly as for a Book (ADR 0013: the absence
+     * of a Preview loosens nothing).
+     */
+    converse: childProcedure
+        .input(
+            z.object({
+                conversationId: z.string().min(1),
+                text: situationSchema,
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const thread = await filmThreadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
+            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
+            return converseOnce(
+                { db: ctx.db, ai: ctx.ai, requestId: ctx.requestId },
+                {
+                    childId: ctx.child.id,
+                    conversationId: thread.id,
+                    text: input.text,
+                    profile: engineProfileFrom(profile),
+                },
+            );
+        }),
+
+    /** The same turn, read as it is written. See `story.converseStream`. */
+    converseStream: childProcedure
+        .input(
+            z.object({
+                conversationId: z.string().min(1),
+                text: situationSchema,
+            }),
+        )
+        .subscription(async function* ({ ctx, input }) {
+            const thread = await filmThreadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
+            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
+            yield* converseTurn(
+                { db: ctx.db, ai: ctx.ai, requestId: ctx.requestId },
+                {
+                    childId: ctx.child.id,
+                    conversationId: thread.id,
+                    text: input.text,
+                    profile: engineProfileFrom(profile),
+                    stream: true,
+                },
+            );
+        }),
+
+    /**
+     * The Film's Blueprint: the Book's, plus the Voice (the first committed
+     * one until chosen), the Ambience switch (on until turned off) and
+     * whether the Guardian has confirmed the lot. Free, like the Book's:
+     * no model is called. The plan comes from `story.plan`, which is shared.
+     */
+    blueprint: childProcedure
+        .input(z.object({ conversationId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            const thread = await filmThreadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
+            const existing = await filmStoryOf(ctx.db, thread);
+            const { blueprint } = await renderFilmBlueprint(
+                ctx.db,
+                ctx.child,
+                thread,
+                existing,
+            );
+            return {
+                blueprint,
+                settingsConfirmed: thread.settingsConfirmed,
+                /** The readers on offer, for the picker. */
+                voices: NARRATION_VOICES,
+            };
+        }),
+
+    /**
+     * Records the Guardian's explicit choices on the thread (ADR 0013):
+     * every Story Setting into the Brief, as a Book's are, plus the Voice
+     * and the Ambience switch, which only a Film has. Sets the confirmation
+     * `generate` requires. Voice is a choice of reader and has no Influence
+     * on the writer or the illustrator, so it does not enter the Brief.
+     */
+    confirmSettings: childProcedure
+        .input(
+            z.object({
+                conversationId: z.string().min(1),
+                settings: confirmedSettingsSchema,
+                voice: z.string().min(1),
+                ambience: z.boolean(),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const thread = await filmThreadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
+            if (!narrationVoice(input.voice)) {
+                throw new TRPCError({
+                    code: "BAD_REQUEST",
+                    message: "That Voice is not one a Film can be read in",
+                });
+            }
+            if (!thread.brief) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "Tell the story first: there are no settings to confirm yet",
+                });
+            }
+            if (thread.status === "started") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message: "This Film is already being made",
+                });
+            }
+            await saveThread(ctx.db, thread.id, {
+                brief: { ...thread.brief, settings: input.settings },
+                voice: input.voice,
+                ambience: input.ambience,
+                settingsConfirmed: true,
+            });
+            return { settingsConfirmed: true };
+        }),
+
+    /**
+     * Makes the Film. Refuses until the settings and the Voice have been
+     * confirmed, freezes the Blueprint — Voice and Ambience included — and
+     * the Brief on the Story, closes the thread, and publishes
+     * `film/generate`. The returned `jobId` is the Story id: progress is
+     * published under it.
+     *
+     * A failed Film Story may be generated again from the same Blueprint;
+     * a refused one may not, for the Book's reason: a safety gate gives the
+     * same answer to the same Story. A routed thread never arrives here —
+     * Crisis Routing closes it — and is refused if it somehow does.
+     */
+    generate: childProcedure
+        .input(z.object({ storyId: z.string().min(1) }))
+        .mutation(async ({ ctx, input }) => {
+            const existing = await filmStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            if (existing.status !== "draft" && existing.status !== "failed") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message: `A Film in "${existing.status}" cannot start generating`,
+                });
+            }
+            if (existing.failureCode === "refused") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This Film was stopped by a safety check, so it cannot be carried on",
+                });
+            }
+            const thread = await threadOfFilmStory(ctx.db, existing.id);
+            if (thread.status === "routed") {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "This conversation was closed and routed to resources: no Film can be made from it",
+                });
+            }
+            if (!thread.settingsConfirmed) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "A Film is made blind: confirm its settings and Voice on the Blueprint first",
+                });
+            }
+            const { blueprint } = await renderFilmBlueprint(
+                ctx.db,
+                ctx.child,
+                thread,
+                existing,
+            );
+            // Against the Story's PINNED version, as the Book's generate is.
+            await assertCharacterSheetExists(ctx.db, existing.profileVersionId);
+
+            const brief = {
+                ...thread.brief!,
+                settings: blueprint.settings,
+            };
+            const [updated] = await ctx.db
+                .update(story)
+                .set({
+                    status: "generating",
+                    failureReason: null,
+                    failureCode: null,
+                    brief,
+                    situationText: situationFrom(thread.transcript) || null,
+                    scenarioId: blueprint.template?.id ?? null,
+                    blueprint: blueprint as StoryBlueprint,
+                })
+                .where(eq(story.id, existing.id))
+                .returning();
+            // The thread now has a Film at the end of it, and is closed to
+            // further turns.
+            await saveThread(ctx.db, thread.id, { status: "started", brief });
+
+            // The tier is read here, where there is a session, and frozen
+            // onto the event (ADR 0004): a free-tier Film is stamped on every
+            // frame, exactly as a free-tier Book is on every page.
+            const watermark = (await resolveTier(ctx)) === "free";
+            const result = await ctx.jobs.publish(
+                "film/generate",
+                { storyId: existing.id, watermark },
+                {
+                    requestId: ctx.requestId,
+                    idempotencyKey: `film-generate-${existing.id}-${
+                        updated?.updatedAt.getTime() ?? 0
+                    }`,
+                },
+            );
+            return { jobId: existing.id, published: result.published };
+        }),
+
+    /**
+     * Where a Film is: its Story's status, the progress channel it reports
+     * on (the Story id), why it failed if it did, and the Film once made.
+     */
+    get: childProcedure
+        .input(z.object({ storyId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            const existing = await filmStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            return {
+                id: existing.id,
+                status: existing.status,
+                /** The progress channel's job id (F7). */
+                jobId: existing.id,
+                title: existing.title,
+                kind: existing.kind,
+                blueprint: existing.blueprint as FilmBlueprint | null,
+                failureReason: existing.failureReason,
+                failureCode: existing.failureCode,
+                // TODO(FM6): the `film` table does not exist yet. Once the
+                // render job's store step writes a `film` row, look it up by
+                // `storyId` here and return its id.
+                filmId: null as string | null,
+            };
+        }),
+});

@@ -93,12 +93,13 @@ bramble/
 │   ├── cache/       # Upstash Redis: KV, rate limit, job progress
 │   ├── storage/     # Cloudflare R2 behind an object storage interface
 │   ├── ai/          # Text and image behind a model-role registry
-│   └── jobs/        # Inngest, typed events, step granularity
+│   ├── jobs/        # Inngest, typed events, step granularity
+│   └── film/        # Frame baker, Camera Move rule, ffmpeg stitcher + fake
 ```
 
 ### The platform layer
 
-`cache`, `storage`, `ai` and `jobs` are deliberately thin. Every vendor behind
+`cache`, `storage`, `ai`, `jobs` and `film` are deliberately thin. Every vendor behind
 them is expected to change at least once, and each package exists so that when
 one does, the change stops at its boundary.
 

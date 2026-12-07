@@ -54,6 +54,18 @@ export const BookMark = mark(
     </>,
 );
 
+/**
+ * A Film: one frame with its two sprocket rails, and a play nib drawn in the
+ * middle of it — a picture that moves, not a camera.
+ */
+export const FilmMark = mark(
+    <>
+        <path d="M4.7 4.5h14.6c.8 0 1.3.5 1.3 1.3v12.5c0 .8-.5 1.2-1.3 1.2H4.7c-.8 0-1.3-.4-1.3-1.2V5.8c0-.8.5-1.3 1.3-1.3z" />
+        <path d="M6.9 4.7v14.7M17.1 4.6c-.1 4.9-.1 9.8 0 14.8" />
+        <path d="M10.4 9.3v5.4l4.1-2.8z" />
+    </>,
+);
+
 /** The Library: books stood up, one leaning the way one always does. */
 export const ShelfMark = mark(
     <>

@@ -1,5 +1,5 @@
-import { imageModel } from "./catalog";
-import type { ImageRole, ModelRole, TextRole } from "./roles";
+import { imageModel, speechModel } from "./catalog";
+import type { ImageRole, ModelRole, SpeechRole, TextRole } from "./roles";
 
 /**
  * Hand-updated rate table.
@@ -20,11 +20,16 @@ export type TextRate = {
 };
 
 export type ImageRate =
-    { unit: "image"; usd: number } | { unit: "megapixel"; usd: number };
+    | { unit: "image"; usd: number }
+    | { unit: "megapixel"; usd: number };
+
+/** ElevenLabs bills per character of input text, whatever the audio length. */
+export type SpeechRate = { unit: "character"; usd: number };
 
 export type RateTable = {
     text: Record<TextRole, TextRate>;
     image: Record<ImageRole, ImageRate>;
+    speech: Record<SpeechRole, SpeechRate>;
 };
 
 export const DEFAULT_RATES: RateTable = {
@@ -42,6 +47,11 @@ export const DEFAULT_RATES: RateTable = {
         // FLUX.2 [dev] LoRA edit via fal: $0.021/megapixel, charged on input
         // and output megapixels both; this counts output only.
         "image.bulk": { unit: "megapixel", usd: 0.021 },
+    },
+    speech: {
+        // Eleven Multilingual v2: one credit per character, at the Creator
+        // plan's $22 per 100k credits. See `catalog.ts`; December 2026.
+        "audio.narration": { unit: "character", usd: 0.00022 },
     },
 };
 
@@ -79,6 +89,27 @@ export function estimateImageCost(
     const rate = imageRateFor(role, usage.model, rates);
     if (rate.unit === "image") return usage.imageCount * rate.usd;
     return usage.imageCount * (usage.megapixelsEach ?? 1) * rate.usd;
+}
+
+/**
+ * The rate for a speech call, with the same catalogue-first rule as images:
+ * a bound model listed in `catalog.ts` is costed as itself.
+ */
+export function speechRateFor(
+    role: SpeechRole,
+    model: string | undefined,
+    rates: RateTable = DEFAULT_RATES,
+): SpeechRate {
+    const listed = model ? speechModel(model) : null;
+    return listed?.price ?? rates.speech[role];
+}
+
+export function estimateSpeechCost(
+    role: SpeechRole,
+    usage: { characters: number; model?: string },
+    rates: RateTable = DEFAULT_RATES,
+): number {
+    return usage.characters * speechRateFor(role, usage.model, rates).usd;
 }
 
 export function isTextRole(role: ModelRole): role is TextRole {

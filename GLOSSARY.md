@@ -326,7 +326,51 @@ regenerable without the other.
 One rendering of a Book for a particular medium — web reader, screen PDF,
 print-at-home, hardcover. Several Editions, one Book. Rendered by a job the
 moment a Story is finalised, so a Book is readable and downloadable without
-anyone asking for it.
+anyone asking for it. A Film is not an Edition: it is its own thing, made by
+its own flow.
+
+**Film**:
+A Story told as a short watched thing rather than a read one: every Page's
+art moved by a Camera Move, its words on screen, its Narration spoken over
+it and an Ambience under it. Made from the same Profile, Character Sheet,
+Brief and Arc as a Book, by the same writer and illustrator, so the Hero is
+the same Hero — but through a separate flow with no Preview and no editing:
+a Guardian talks, confirms the Blueprint, chooses every setting including
+the Voice, and receives a finished Film. Nothing in it is generated as
+motion; only the camera moves. The Parent Letter is not in it. Sits in the
+Library beside the Books. Short (at most six pages) or full (at most
+twelve), like a Book.
+_Avoid_: video, animation, clip, AI video, video edition
+
+**Camera Move**:
+How the still art of one Page is moved on screen in a Film: a slow push, a
+drift, a settle. Chosen by rule from the Page's position and the Mood, never
+by the agent and never told to the illustrator. Applied to the picture,
+never to the people in it.
+_Avoid_: animation, effect, Ken Burns
+
+**Narration**:
+The spoken reading of one Page of a Film, in the Voice chosen for it,
+generated once and kept with the Page like its art. Sets each Page's length
+on screen. A Guardian's own voice is a later thing (E8.2).
+_Avoid_: TTS, audio, voiceover
+
+**Form**:
+Whether a Story is being made into a Book or a Film. Fixed when the Story is
+started by which door was taken; never changed. Distinct from kind (short or
+full) and from Format (the page's shape).
+_Avoid_: type, mode, output, medium
+
+**Voice**:
+The stock voice a Film is narrated in. A Story Setting of a Film only,
+chosen on the Blueprint before generation, since there is no Preview to
+change it after.
+_Avoid_: narrator, speaker, TTS voice
+
+**Ambience**:
+One licensed background track chosen by a Film's Mood, played low under the
+Narration. Never generated, never in the reader.
+_Avoid_: soundtrack, music, score
 
 **Cover**:
 A Book's title and hero illustration.
@@ -354,9 +398,9 @@ before a Child sees anything.
 ### The product surface
 
 **Home**:
-The signed-in Guardian's main screen: a page of the sketchbook with one
-obvious thing to do — make a new story — plus the Children the stories are
-about and the shelf of Books made so far. It used to be an illustrated room
+The signed-in Guardian's main screen: a page of the sketchbook with two
+doors — make a Book, make a Film — plus the Children the stories are about
+and the shelf of Books and Films made so far. It used to be an illustrated room
 whose furniture was the navigation; that read as a product for the child,
 and the person signing in is the parent. The drawing stayed, the room went.
 _Avoid_: dashboard, app home, portal
@@ -377,7 +421,7 @@ _Avoid_: waiting list, leads, subscribers
 ### Continuity and commerce
 
 **Library**:
-Every Book belonging to one Child, in the order they were made.
+Every Book and Film belonging to one Child, in the order they were made.
 
 **Series**:
 A named, ordered run of Books sharing a Hero and Supporting Cast, carried on

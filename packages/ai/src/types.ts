@@ -1,7 +1,7 @@
 import type { ObjectLocation, StorageKey } from "@bramble/storage";
 import type { z } from "zod";
 
-import type { ImageRole, ModelRole, TextRole } from "./roles";
+import type { ImageRole, ModelRole, SpeechRole, TextRole } from "./roles";
 
 /**
  * One provider call, recorded against the request that caused it.
@@ -19,6 +19,8 @@ export type ModelCallRecord = {
     inputTokens: number | null;
     outputTokens: number | null;
     imageCount: number | null;
+    /** Characters of text sent to a speech model; what it is billed on. */
+    characterCount: number | null;
     /** USD, from the package's hand-updated rate table. Not billing truth. */
     estimatedCostUsd: number;
     attempts: number;
@@ -100,6 +102,26 @@ export type GenerateImageResult = {
     record: ModelCallRecord;
 };
 
+export type SpeakInput = {
+    role: SpeechRole;
+    /** A stock voice id from `voices.ts`. The Voice a Guardian chose. */
+    voice: string;
+    text: string;
+};
+
+/**
+ * Spoken audio, returned as bytes rather than written to storage: a
+ * Narration is kept with its Page by the caller (FM5), which owns where it
+ * lives and under which key.
+ */
+export type SpeakResult = {
+    bytes: Uint8Array;
+    /** Measured from the audio, not estimated: it sets the Page's length on screen. */
+    durationSeconds: number;
+    mimeType: string;
+    record: ModelCallRecord;
+};
+
 /** Text generation. Returns validated structured output or a typed error. */
 export interface TextAi {
     generate<Schema extends z.ZodType>(
@@ -129,12 +151,18 @@ export interface ImageAi {
     ): Promise<GenerateImageResult>;
 }
 
+/** Speech: one spoken reading of a text in a stock voice. */
+export interface SpeechAi {
+    speak(input: SpeakInput, context: CallContext): Promise<SpeakResult>;
+}
+
 /**
- * The dependency contract. Text and image are independent interfaces on one
- * object: they share cost accounting, retry policy, timeout handling and the
- * role registry, so splitting them would duplicate all four.
+ * The dependency contract. Text, image and speech are independent
+ * interfaces on one object: they share cost accounting, retry policy,
+ * timeout handling and the role registry, so splitting them would
+ * duplicate all four.
  */
-export interface Ai {
+export interface Ai extends SpeechAi {
     text: TextAi;
     image: ImageAi;
     /** The model a role currently resolves to, for the health endpoint and tests. */

@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "fc441dc3-9f87-4d04-a9a4-ce4e767c389a",
+  "prevIds": [
+    "96526201-efe6-46d5-b151-10fb895bfebc"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "page",
+        "film_content"
+      ],
+      "writes": [
+        "s|col|public.page.film_content",
+        "n|col|public.page.film_content",
+        "e|col|public.page.film_content"
+      ],
+      "reads": [
+        "n|tbl|public.page",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story",
+        "film_content"
+      ],
+      "writes": [
+        "s|col|public.story.film_content",
+        "n|col|public.story.film_content",
+        "e|col|public.story.film_content"
+      ],
+      "reads": [
+        "n|tbl|public.story",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "page",
+        "name": "film_content",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story",
+        "name": "film_content",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -58,6 +58,36 @@ export const EVENTS = {
             actions: z.array(z.unknown()).min(1).max(12),
         }),
     }),
+    /**
+     * Make a Film from a Film Story's frozen Blueprint (ADR 0013): the same
+     * generation as a Book's, then a baked frame and a Narration per Page,
+     * then `film/render`. Published by `film.generate` (FM4); handled by the
+     * Film generation job (FM5). Progress is published under the Story id.
+     */
+    "film/generate": eventType("film/generate", {
+        schema: z.object({
+            requestId,
+            storyId: z.string().min(1),
+            /**
+             * Resolved where there is a session, as a Book's render is: a
+             * free-tier Film's frames are stamped (ADR 0004). The job has
+             * no session to ask, so the answer rides on the event.
+             */
+            watermark: z.boolean(),
+        }),
+    }),
+    /**
+     * Stitch a Film from its baked frames and Narration (ADR 0013), after
+     * `film/generate` has made every one of them. Published by the Film
+     * generation job (FM5); handled by the render job (FM6). Progress is
+     * published under the Story id, the same channel generation used.
+     */
+    "film/render": eventType("film/render", {
+        schema: z.object({
+            requestId,
+            storyId: z.string().min(1),
+        }),
+    }),
     "book/render-editions": eventType("book/render-editions", {
         schema: z.object({
             requestId,
@@ -96,6 +126,8 @@ const assertEveryEventCarriesRequestId: {
     "platform/progress.demo": true,
     "story/generate": true,
     "story/edit": true,
+    "film/generate": true,
+    "film/render": true,
     "book/render-editions": true,
 };
 void assertEveryEventCarriesRequestId;

@@ -8,6 +8,8 @@ import {
     page,
     scenario,
     story,
+    STORY_FORMS,
+    type StoryForm,
     type StoryStatus,
 } from "@bramble/db/schema/story";
 import {
@@ -96,7 +98,27 @@ function assertEditable(status: StoryStatus): void {
     }
 }
 
-async function getStoryOrThrow(db: Database, storyId: string, childId: string) {
+/**
+ * The Book flow stops at a Film (ADR 0013): a Film is made blind, so there
+ * is no Preview, no edit, no regenerate, no Revision and no Finalise for it.
+ * `story.get` is the one read that still returns it. Checked before status,
+ * so the reason a Guardian sees is the Form, never the stage.
+ */
+function assertBookForm(row: { form: StoryForm }): void {
+    if (row.form === "film") {
+        throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message:
+                "This is a Film: it is made from its Blueprint and cannot be previewed, edited or finalised as a Book",
+        });
+    }
+}
+
+export async function getStoryOrThrow(
+    db: Database,
+    storyId: string,
+    childId: string,
+) {
     const [row] = await db
         .select()
         .from(story)
@@ -119,7 +141,7 @@ async function getStoryOrThrow(db: Database, storyId: string, childId: string) {
  * for. So the check is made here, at the surface, where it is still a
  * Guardian-fixable precondition rather than a dead Story.
  */
-async function assertCharacterSheetExists(
+export async function assertCharacterSheetExists(
     db: Database,
     profileVersionId: string,
 ): Promise<void> {
@@ -141,7 +163,7 @@ type ScenarioRow = typeof scenario.$inferSelect;
 type ProfileVersionRow = typeof profileVersion.$inferSelect;
 
 /** The slice of a Profile Version the engine and the Blueprint read. */
-function engineProfileFrom(profile: ProfileVersionRow): EngineProfile {
+export function engineProfileFrom(profile: ProfileVersionRow): EngineProfile {
     return {
         name: profile.name,
         pronouns: profile.pronouns,
@@ -163,7 +185,7 @@ function engineProfileFrom(profile: ProfileVersionRow): EngineProfile {
  * different safety policies. The rest of the row is the stored Version,
  * untouched.
  */
-async function currentProfileOrThrow(
+export async function currentProfileOrThrow(
     db: Database,
     childRow: { id: string; currentProfileVersionId: string | null },
 ): Promise<ProfileVersionRow> {
@@ -197,7 +219,7 @@ async function currentProfileOrThrow(
  * simply no Arc: the Blueprint writes a fresh one, which costs a model call
  * and never shows a Guardian something unchecked.
  */
-function acceptStoredArc(stored: unknown) {
+export function acceptStoredArc(stored: unknown) {
     if (!stored) return null;
     const parsed = composedArcSchema.safeParse(stored);
     return parsed.success ? parsed.data : null;
@@ -248,7 +270,7 @@ function templatePrompts(scenarioRow: ScenarioRow): string[] {
  * no Template rather than an error: the Brief it produced is still the
  * Guardian's.
  */
-async function templateOf(
+export async function templateOf(
     db: Database,
     templateId: string | null | undefined,
 ): Promise<BlueprintTemplate | null> {
@@ -297,7 +319,7 @@ async function editThreadFor(
  * check. A FULL Book is the one-off unlock, answered by Polar — never by a
  * column of ours.
  */
-async function assertKindAllowed(
+export async function assertKindAllowed(
     ctx: Context,
     kind: "full" | "short",
 ): Promise<void> {
@@ -410,18 +432,21 @@ export const storyRouter = router({
      * wants to pick up at ten, so it is listed by what they typed, not by a
      * label we invented for it.
      */
-    conversations: childProcedure.query(async ({ ctx }) => {
-        const rows = await listThreads(ctx.db, ctx.child.id);
-        return rows.map((row) => ({
-            id: row.id,
-            title: row.title,
-            status: row.status,
-            storyId: row.storyId,
-            summary: row.brief?.summary ?? null,
-            turns: row.transcript.length,
-            updatedAt: row.updatedAt,
-        }));
-    }),
+    conversations: childProcedure
+        .input(z.object({ form: z.enum(STORY_FORMS).optional() }))
+        .query(async ({ ctx, input }) => {
+            const rows = await listThreads(ctx.db, ctx.child.id, input.form);
+            return rows.map((row) => ({
+                id: row.id,
+                title: row.title,
+                status: row.status,
+                form: row.form,
+                storyId: row.storyId,
+                summary: row.brief?.summary ?? null,
+                turns: row.transcript.length,
+                updatedAt: row.updatedAt,
+            }));
+        }),
 
     /** One thread, whole: what the page is rebuilt from on a reload. */
     conversation: childProcedure
@@ -436,6 +461,7 @@ export const storyRouter = router({
                 id: row.id,
                 title: row.title,
                 status: row.status,
+                form: row.form,
                 transcript: row.transcript,
                 brief: row.brief,
                 arc: acceptStoredArc(row.arc),
@@ -725,7 +751,8 @@ export const storyRouter = router({
             const { arc, composed } = acceptArc({
                 kind: input.kind,
                 proposed: proposed as
-                    { title?: unknown; beats?: readonly unknown[] } | undefined,
+                    | { title?: unknown; beats?: readonly unknown[] }
+                    | undefined,
                 childName: profile.name,
             });
 
@@ -814,6 +841,15 @@ export const storyRouter = router({
                         "This conversation already made a story. Start a new one to tell it again.",
                 });
             }
+            // A thread belongs to the flow that opened it (ADR 0013): a
+            // Film telling is started by the Film flow, never as a Book.
+            if (thread?.form === "film") {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "This conversation is making a Film: it cannot be started as a Book",
+                });
+            }
             const template = await templateOf(ctx.db, thread?.scenarioId);
             // The Situation is every Guardian line of the thread, which is
             // the verbatim record E17.1 asks for — assembled here rather
@@ -867,6 +903,9 @@ export const storyRouter = router({
                     scenarioId: template?.id ?? null,
                     skeletonVersionId: null,
                     profileVersionId: profile.id,
+                    // This door makes Books (ADR 0013); the Film flow has
+                    // its own start.
+                    form: "book",
                     intakeAnswers: {},
                     brief: input.brief,
                     situationText: situation.length >= 3 ? situation : null,
@@ -901,6 +940,9 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            // A Film is generated by the Film flow, which first confirms its
+            // Story Settings (ADR 0013); this door is the Book's.
+            assertBookForm(existing);
             // A failed Story resumes instead of starting over: the job skips
             // every Page already written, so this fills the gaps and cannot
             // overwrite a Page a Guardian has since edited.
@@ -995,6 +1037,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            assertBookForm(existing);
             assertEditable(existing.status);
             const [row] = await ctx.db
                 .update(story)
@@ -1029,6 +1072,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            assertBookForm(existing);
             assertEditable(existing.status);
             const [row] = await ctx.db
                 .update(story)
@@ -1063,6 +1107,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            assertBookForm(existing);
             if (existing.status !== "ready_for_review") {
                 throw new TRPCError({
                     code: "CONFLICT",
@@ -1187,6 +1232,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            assertBookForm(existing);
             assertEditable(existing.status);
             // The Scene Note was written for the old words; the next
             // illustration writes a fresh one from the Guardian's (ADR 0012).
@@ -1230,6 +1276,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            assertBookForm(existing);
             assertEditable(existing.status);
             const [row] = await ctx.db
                 .update(page)
@@ -1271,6 +1318,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            assertBookForm(existing);
             assertEditable(existing.status);
             if (existing.status !== "ready_for_review") {
                 throw new TRPCError({
@@ -1433,6 +1481,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            assertBookForm(existing);
             if (existing.status !== "ready_for_review") {
                 throw new TRPCError({
                     code: "CONFLICT",
@@ -1536,6 +1585,7 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            assertBookForm(existing);
             if (existing.status !== "ready_for_review") {
                 throw new TRPCError({
                     code: "CONFLICT",
@@ -1716,6 +1766,9 @@ export const storyRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            // The editor's thread belongs to the Book's Preview; a Film has
+            // no editor to show.
+            assertBookForm(existing);
             const [thread] = await ctx.db
                 .select()
                 .from(storyConversation)
@@ -1759,6 +1812,8 @@ export const storyRouter = router({
                 found.storyId,
                 ctx.child.id,
             );
+            // No Revision of a Film (ADR 0013): a Book's door only.
+            assertBookForm(source);
             const rows = await ctx.db
                 .select()
                 .from(page)

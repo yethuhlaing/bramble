@@ -1,3 +1,5 @@
+import { listShelf } from "@/lib/film-api";
+import type { ShelfItem } from "@/types/films";
 import type { HomeBook, HomeChild } from "@/types/home";
 import { createCaller, requireSession } from "@/server/session";
 
@@ -19,6 +21,8 @@ export type Shelf = {
     child: HomeChild | null;
     /** This Child's Books, oldest first — the Series in reading order. */
     books: ShelfBook[];
+    /** Books and Films together, oldest first (ADR 0013): what stands on the plank. */
+    items: ShelfItem[];
     /** Book count per Child id, so the switcher's cards carry their tally. */
     bookCounts: Record<string, number>;
 };
@@ -46,10 +50,13 @@ export async function loadShelf(childId: string): Promise<Shelf> {
     const bookCounts = Object.fromEntries(
         shelves.map((s) => [s.childId, s.books.length]),
     );
+    const child = children.find((c) => c.id === childId) ?? null;
+    const books = shelves.find((s) => s.childId === childId)?.books ?? [];
     return {
         children,
-        child: children.find((c) => c.id === childId) ?? null,
-        books: shelves.find((s) => s.childId === childId)?.books ?? [],
+        child,
+        books,
+        items: child ? await listShelf(caller, child.id, books) : [],
         bookCounts,
     };
 }

@@ -17,63 +17,66 @@ Order matters — later steps depend on earlier ones.
 5. `pnpm db:seed` — puts one Scenario ("a new baby is coming") in the
    catalogue, with both its Skeletons live.
 
-   Without it the catalogue is empty, `/stories/new` silently falls back to
-   fixtures, and picking one 404s in `story.start`. The seeded beat text is a
-   placeholder carrying no clinical sign-off — `reviewed_by` records that.
-   Re-running is safe: it never touches a Skeleton version that is already
-   live, because a Story pins the version it was generated from.
+    Without it the catalogue is empty, `/stories/new` silently falls back to
+    fixtures, and picking one 404s in `story.start`. The seeded beat text is a
+    placeholder carrying no clinical sign-off — `reviewed_by` records that.
+    Re-running is safe: it never touches a Skeleton version that is already
+    live, because a Story pins the version it was generated from.
 
 ## 2. Auth — Better-Auth + Polar
 
 1. `apps/web/.env`:
-   - `BETTER_AUTH_SECRET` — 32+ char random string: `openssl rand -base64 32`
-   - `BETTER_AUTH_URL` — `http://localhost:3000` locally
+    - `BETTER_AUTH_SECRET` — 32+ char random string: `openssl rand -base64 32`
+    - `BETTER_AUTH_URL` — `http://localhost:3000` locally
 2. [polar.sh](https://polar.sh) → org → create sandbox or live account
-   - `POLAR_ACCESS_TOKEN` — org settings → access tokens
-   - `POLAR_SUCCESS_URL` — e.g. `http://localhost:3000/success`
+    - `POLAR_ACCESS_TOKEN` — org settings → access tokens
+    - `POLAR_SUCCESS_URL` — e.g. `http://localhost:3000/success`
 3. Edit `packages/auth/src/index.ts` — replace placeholder `productId`/`slug` with your real Polar product
 
 ## 3. Cache — Upstash Redis
 
 1. [console.upstash.com](https://console.upstash.com) → create Redis database (regional, not global — lower latency to Vercel region)
 2. Database → REST API tab:
-   - `UPSTASH_REDIS_REST_URL`
-   - `UPSTASH_REDIS_REST_TOKEN`
+    - `UPSTASH_REDIS_REST_URL`
+    - `UPSTASH_REDIS_REST_TOKEN`
 3. Free tier: 500k commands/month. Re-check before relying on it — [pricing page](https://upstash.com/pricing/redis).
 
 ## 4. Storage — Cloudflare R2
 
 1. Cloudflare dashboard → R2 → create **two** buckets: one public, one private
 2. R2 → Manage API tokens → create token (Object Read & Write, scoped to both buckets)
-   - `R2_ACCOUNT_ID`
-   - `R2_ACCESS_KEY_ID`
-   - `R2_SECRET_ACCESS_KEY`
+    - `R2_ACCOUNT_ID`
+    - `R2_ACCESS_KEY_ID`
+    - `R2_SECRET_ACCESS_KEY`
 3. `R2_PUBLIC_BUCKET` / `R2_PRIVATE_BUCKET` — the bucket names you created
 4. Public bucket → Settings → connect a custom domain or enable the `r2.dev` dev URL
-   - `R2_PUBLIC_BASE_URL` — that hostname, `https://`, no trailing slash
+    - `R2_PUBLIC_BASE_URL` — that hostname, `https://`, no trailing slash
 5. Zero egress fees — this is why R2 over S3.
 
-## 5. AI — Google Gemini + fal.ai
+## 5. AI — Google Gemini + fal.ai + ElevenLabs
 
 1. [aistudio.google.com](https://aistudio.google.com) → get API key
-   - `GOOGLE_GENERATIVE_AI_API_KEY`
+    - `GOOGLE_GENERATIVE_AI_API_KEY`
 2. [fal.ai](https://fal.ai) → dashboard → keys
-   - `FAL_KEY`
-3. Optional overrides (`AI_MODEL_TEXT_QUALITY` etc.) — leave blank unless swapping a model role; see `packages/ai/README.md`.
+    - `FAL_KEY`
+3. [elevenlabs.io](https://elevenlabs.io) → profile → API keys (narrates Films; needs a plan with text-to-speech credits)
+    - `ELEVENLABS_API_KEY`
+4. Optional overrides (`AI_MODEL_TEXT_QUALITY` etc.) — leave blank unless swapping a model role; see `packages/ai/README.md`.
 
 ## 6. Jobs — Inngest
 
 1. [app.inngest.com](https://app.inngest.com) → create app
-   - `INNGEST_EVENT_KEY` — Manage → Event Keys
-   - `INNGEST_SIGNING_KEY` — Manage → Signing Key
+    - `INNGEST_EVENT_KEY` — Manage → Event Keys
+    - `INNGEST_SIGNING_KEY` — Manage → Signing Key
 2. `INNGEST_CONCURRENCY_LIMIT` — default `4`. Check your plan's concurrent-step allowance (Hobby ~5, Pro ~100 as of Nov 2026 — verify on their pricing page) and the fal rate limit; set below both.
 3. Local dev: `pnpm dev` starts the Inngest dev server alongside the web app
    (it is `@bramble/jobs`'s own `dev` task), pointed at
    `http://localhost:3000/api/inngest`. Its UI is on `http://localhost:8288`.
    Without it, a Story stays in `generating` forever.
 
-   Running only the web app (`pnpm dev:web`) does **not** start it — run
-   `pnpm dev:jobs` in a second terminal.
+    Running only the web app (`pnpm dev:web`) does **not** start it — run
+    `pnpm dev:jobs` in a second terminal.
+
 4. Signature verification is skipped locally only (`NODE_ENV=development`). Never in prod — missing signing key fails boot.
 
 ## 7. Observability (optional — blank disables each)

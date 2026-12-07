@@ -1,8 +1,15 @@
 import { defineRelationsPart } from "drizzle-orm";
-import { index, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+    boolean,
+    index,
+    jsonb,
+    pgTable,
+    text,
+    timestamp,
+} from "drizzle-orm/pg-core";
 
 import { child } from "./child";
-import { scenario, story, type StoryBrief } from "./story";
+import { scenario, story, type StoryBrief, type StoryForm } from "./story";
 
 /**
  * A Conversation: one thread between a Guardian and the product, kept.
@@ -61,6 +68,12 @@ export const storyConversation = pgTable(
             .$type<ConversationStatus>()
             .default("open")
             .notNull(),
+        /**
+         * Which flow this thread belongs to (ADR 0013): the Home lists Film
+         * threads under the Film door, and a thread is never handed to the
+         * other flow's router.
+         */
+        form: text("form").$type<StoryForm>().default("book").notNull(),
         /** Every turn, oldest first. Appended server-side, never replaced. */
         transcript: jsonb("transcript")
             .$type<ConversationTurn[]>()
@@ -73,6 +86,19 @@ export const storyConversation = pgTable(
          * reopening a thread at the Blueprint costs no model call.
          */
         arc: jsonb("arc").$type<unknown>(),
+        /**
+         * The Film's choices (ADR 0013), on a Film thread only. A Film is
+         * made blind, so every Story Setting, the Voice and the Ambience
+         * switch are explicit choices the Guardian confirms on the Blueprint
+         * before `film.generate` will run. The Story Settings themselves
+         * live in `brief.settings`, as a Book's do; these two are the
+         * settings only a Film has, and the flag is the confirmation.
+         */
+        voice: text("voice"),
+        ambience: boolean("ambience"),
+        settingsConfirmed: boolean("settings_confirmed")
+            .default(false)
+            .notNull(),
         /** The Template this thread began from, if any. Provenance only. */
         scenarioId: text("scenario_id").references(() => scenario.id),
         /** The Story this thread produced, once one was started. */

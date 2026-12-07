@@ -4,6 +4,7 @@ import { EmptyChildrenScene } from "@bramble/ui/components/brand/empty-states";
 import { ScenarioCover } from "@bramble/ui/components/brand/scenario-cover";
 import {
     ArrowMark,
+    FilmMark,
     PlusMark,
     SparkMark,
 } from "@bramble/ui/components/sketch/doodles";
@@ -17,8 +18,9 @@ import {
     SectionHeading,
     SquiggleWord,
 } from "@/components/chrome/page";
+import { ThreadList } from "@/components/stories/thread-list";
 import type { HomeBook, HomeData, HomeStory } from "@/types/home";
-import type { GalleryScenario } from "@/types/stories";
+import type { GalleryScenario, ThreadSummary } from "@/types/stories";
 
 /**
  * Tonight — the first screen of the workbench.
@@ -29,7 +31,8 @@ import type { GalleryScenario } from "@/types/stories";
  * side — say what is going on, or tap a ready-made Template. The column
  * beside it is what is unfinished and what they keep asking for again. The
  * strip at the foot is the shelf, as covers, so a glance says what this
- * family has.
+ * family has. Under the Book's panel is the second door (ADR 0013): make a
+ * film, with the Film tellings under way beside it.
  *
  * It used to be one tall Composer, a list, and three crayon tiles with no
  * pictures on them. A home screen with no way to say "for Theo", nothing to
@@ -41,6 +44,7 @@ export default function Dashboard({
     books,
     unfinished,
     scenarios,
+    filmThreads,
 }: HomeData) {
     const [picked, setPicked] = useState<string | null>(
         children[0]?.id ?? null,
@@ -66,6 +70,9 @@ export default function Dashboard({
     const child = children.find((c) => c.id === picked) ?? children[0]!;
     const theirBooks = books.filter((b) => b.childId === child.id);
     const theirUnfinished = unfinished.filter((s) => s.childId === child.id);
+    const theirFilmThreads = filmThreads.filter(
+        (thread) => thread.childId === child.id,
+    );
 
     // "Read again": the books they already come back to, most-read first.
     const favourites = [...theirBooks]
@@ -89,11 +96,18 @@ export default function Dashboard({
             />
 
             <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-                <Tonight
-                    childId={child.id}
-                    childName={child.name}
-                    quick={quick}
-                />
+                <div className="flex flex-col gap-6">
+                    <Tonight
+                        childId={child.id}
+                        childName={child.name}
+                        quick={quick}
+                    />
+                    <FilmDoor
+                        childId={child.id}
+                        childName={child.name}
+                        threads={theirFilmThreads}
+                    />
+                </div>
 
                 {hasContinue ? (
                     <aside className="sketch-panel flex flex-col divide-y divide-dashed divide-rule">
@@ -246,6 +260,8 @@ function Tonight({
                 className="flex flex-col gap-3"
             >
                 <input type="hidden" name="child" value={childId} />
+                {/* Named, now that there are two doors (ADR 0013). */}
+                <p className="eyebrow text-coral">Make a book</p>
                 <h1 className="text-2xl leading-tight md:text-3xl">
                     <label htmlFor="home-situation">
                         What&rsquo;s going on with{" "}
@@ -294,6 +310,51 @@ function Tonight({
                     </ul>
                 </div>
             ) : null}
+        </section>
+    );
+}
+
+/**
+ * The second door (ADR 0013): a Film, made blind from the same conversation.
+ * Its own panel rather than a tab on the Book's, so the two are never
+ * confused: a Book is read and corrected, a Film is confirmed and watched.
+ * The Film tellings under way are listed here and nowhere else.
+ */
+function FilmDoor({
+    childId,
+    childName,
+    threads,
+}: {
+    childId: string;
+    childName: string;
+    threads: ThreadSummary[];
+}) {
+    return (
+        <section
+            aria-label="Make a film"
+            className="sketch-panel flex flex-col gap-4 px-5 py-5 md:px-7 md:py-6"
+        >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p className="eyebrow text-sky">Make a film</p>
+                    <h2 className="mt-1 text-2xl leading-tight">
+                        A <SquiggleWord>film</SquiggleWord> for {childName}
+                    </h2>
+                    <p className="text-muted-foreground mt-1 text-sm">
+                        The same story, read aloud over its pictures. You choose
+                        the voice and confirm the plan; then it is made whole
+                        and arrives on the shelf.
+                    </p>
+                </div>
+                <Link
+                    href={`/films/new?child=${childId}` as Route}
+                    className="sketch-btn h-13 shrink-0 gap-2 bg-card px-5 text-base"
+                >
+                    <FilmMark className="size-5" />
+                    Make a film
+                </Link>
+            </div>
+            <ThreadList threads={threads} title="Films you were telling" />
         </section>
     );
 }
@@ -352,16 +413,22 @@ function ColumnBlock({
 }
 
 function DeskRow({ story }: { story: HomeStory }) {
-    const badge = STATUS_BADGE[story.status];
+    const film = story.form === "film";
+    const badge =
+        film && story.status === "generating"
+            ? FILM_BADGE
+            : STATUS_BADGE[story.status];
     return (
         <Link
-            href={`/stories/${story.id}?child=${story.childId}` as Route}
+            href={
+                `${film ? "/films" : "/stories"}/${story.id}?child=${story.childId}` as Route
+            }
             className="sketch-row -mx-2 px-2"
         >
             <Spine title={story.title} />
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">
-                    {story.title ?? "Untitled story"}
+                    {story.title ?? (film ? "Untitled film" : "Untitled story")}
                 </span>
                 <span className="text-muted-foreground block text-xs leading-tight">
                     {badge ? (
@@ -550,6 +617,9 @@ const STATUS_BADGE: Record<string, { label: string; tone: string }> = {
     ready_for_review: { label: "Ready to look over", tone: "bg-sage-soft" },
     failed: { label: "Stopped", tone: "bg-coral-soft" },
 };
+
+/** A Film on the desk is being filmed, not drawn, for most of its wait. */
+const FILM_BADGE = { label: "Being filmed", tone: "bg-sky-soft" };
 
 function PlayMark() {
     return (

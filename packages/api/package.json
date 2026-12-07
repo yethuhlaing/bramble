@@ -14,6 +14,7 @@
         "@bramble/cache": "workspace:*",
         "@bramble/db": "workspace:*",
         "@bramble/email": "workspace:*",
+        "@bramble/film": "workspace:*",
         "@bramble/jobs": "workspace:*",
         "@bramble/storage": "workspace:*",
         "@bramble/story": "workspace:*",

@@ -3,6 +3,7 @@ import { accountRouter } from "./account";
 import { characterSheetRouter } from "./character-sheet";
 import { childRouter } from "./child";
 import { editionRouter } from "./edition";
+import { filmRouter } from "./film";
 import { libraryRouter } from "./library";
 import { platformRouter } from "./platform";
 import { preferencesRouter } from "./preferences";
@@ -26,6 +27,7 @@ export const appRouter = router({
     scenario: scenarioRouter,
     child: childRouter,
     story: storyRouter,
+    film: filmRouter,
     characterSheet: characterSheetRouter,
     edition: editionRouter,
     library: libraryRouter,

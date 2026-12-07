@@ -1,4 +1,5 @@
 import { EmptyLibraryScene } from "@bramble/ui/components/brand/empty-states";
+import { FilmMark } from "@bramble/ui/components/sketch/doodles";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -7,9 +8,12 @@ import {
     CharacterCard,
     HOTSPOT,
 } from "@/components/character-card";
+import DownloadFilmButton from "@/components/films/download-film-button";
+import { durationLabel, filmAspect } from "@/components/films/format";
 import DownloadPdfButton from "@/components/library/download-pdf-button";
 import { PageHeading, PageShell, SquiggleWord } from "@/components/chrome/page";
 import type { Shelf, ShelfBook } from "@/server/library";
+import type { ShelfItem } from "@/types/films";
 
 /**
  * The Library (W6): a drawn bookshelf, never a list and never a table.
@@ -18,6 +22,10 @@ import type { Shelf, ShelfBook } from "@/server/library";
  * was made — the Series as a Child would see it on a real shelf. The strip
  * scrolls horizontally, which is what makes it work on a phone: the shelf
  * does not become a column of rows, it stays a shelf you push along.
+ *
+ * A Film stands beside the Books in the order it was made (ADR 0013), as a
+ * frame of its own Format with a film mark on it, so one Child's things
+ * live together.
  *
  * Switching Children switches shelves. The switcher is the Home's own
  * character cards (`@/components/character-card`, extracted from W3's scene),
@@ -29,7 +37,8 @@ import type { Shelf, ShelfBook } from "@/server/library";
 const COVER_TONES = ["bg-coral-soft", "bg-sage-soft", "bg-sky-soft"] as const;
 
 export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
-    const { child, children, books, bookCounts } = shelf;
+    const { child, children, books, items, bookCounts } = shelf;
+    const films = items.filter((item) => item.kind === "film").length;
 
     return (
         <PageShell>
@@ -48,9 +57,13 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
                     )
                 }
                 note={
-                    books.length === 0
+                    items.length === 0
                         ? "Nothing on this shelf yet."
-                        : `${bookCountLabel(books.length)}, oldest first.`
+                        : `${bookCountLabel(books.length)}${
+                              films > 0
+                                  ? ` and ${films} ${films === 1 ? "film" : "films"}`
+                                  : ""
+                          }, oldest first.`
                 }
             />
 
@@ -75,17 +88,20 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
                 </nav>
             ) : null}
 
-            {books.length === 0 || !child ? (
+            {items.length === 0 || !child ? (
                 <EmptyShelf childName={child?.name ?? null} />
             ) : (
-                <Shelves books={books} childId={child.id} />
+                <Shelves items={items} childId={child.id} />
             )}
         </PageShell>
     );
 }
 
 /** The plank and everything standing on it. */
-function Shelves({ books, childId }: { books: ShelfBook[]; childId: string }) {
+function Shelves({ items, childId }: { items: ShelfItem[]; childId: string }) {
+    // A Book's cover tone follows its place among the Books, so a Film
+    // standing between two of them changes no Book's colour.
+    let books = 0;
     return (
         <section
             aria-label="Bookshelf"
@@ -93,13 +109,20 @@ function Shelves({ books, childId }: { books: ShelfBook[]; childId: string }) {
         >
             <div className="inline-flex min-w-full flex-col">
                 <ol className="flex snap-x items-end gap-5 pt-6">
-                    {books.map((book, index) => (
-                        <li key={book.id} className="snap-start">
-                            <BookOnShelf
-                                book={book}
-                                childId={childId}
-                                index={index}
-                            />
+                    {items.map((item) => (
+                        <li
+                            key={`${item.kind}-${item.id}`}
+                            className="snap-start"
+                        >
+                            {item.kind === "film" ? (
+                                <FilmOnShelf film={item} childId={childId} />
+                            ) : (
+                                <BookOnShelf
+                                    book={item}
+                                    childId={childId}
+                                    index={books++}
+                                />
+                            )}
                         </li>
                     ))}
                 </ol>
@@ -167,6 +190,59 @@ function BookOnShelf({
             <DownloadPdfButton
                 childId={childId}
                 bookId={book.id}
+                className="hand mt-1 cursor-pointer text-sm underline decoration-ink/25 underline-offset-4 disabled:opacity-60"
+            />
+        </div>
+    );
+}
+
+/**
+ * One Film: a frame in its own Format standing beside the Books, the film
+ * mark on it so it is never mistaken for a cover, and the mp4 to keep.
+ */
+function FilmOnShelf({
+    film,
+    childId,
+}: {
+    film: Extract<ShelfItem, { kind: "film" }>;
+    childId: string;
+}) {
+    const title = film.title ?? "Untitled film";
+    const portrait = film.format === "portrait";
+    return (
+        <div
+            className={`flex shrink-0 flex-col items-center ${
+                portrait ? "w-36 md:w-44" : "w-52 md:w-64"
+            }`}
+        >
+            <Link
+                href={`/films/${film.id}?child=${childId}` as Route}
+                aria-label={`Watch “${title}” — ${durationLabel(film.durationSeconds)}`}
+                className={`${HOTSPOT} w-full hover:-translate-y-2 active:translate-y-0`}
+            >
+                <span
+                    className="sketch-line bg-ink relative block w-full overflow-hidden rounded-xl shadow-[0_14px_28px_-14px_color-mix(in_oklab,var(--ink)_35%,transparent)]"
+                    style={{ aspectRatio: filmAspect(film.format) }}
+                >
+                    <span className="absolute inset-0 flex items-center justify-center">
+                        <span className="bg-paper/90 text-ink flex size-12 items-center justify-center rounded-full">
+                            <FilmMark className="size-6" aria-hidden />
+                        </span>
+                    </span>
+                    <span className="bg-paper/90 text-ink absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-widest uppercase">
+                        Film
+                    </span>
+                    <span className="bg-paper/90 text-ink absolute inset-x-0 bottom-0 px-2 py-1.5 text-center text-sm leading-tight font-semibold backdrop-blur-[2px]">
+                        {title}
+                    </span>
+                </span>
+                <span className="mt-2 block text-center text-xs text-muted-foreground">
+                    {durationLabel(film.durationSeconds)}
+                    {film.watermark ? " · free preview" : ""}
+                </span>
+            </Link>
+            <DownloadFilmButton
+                url={film.url}
                 className="hand mt-1 cursor-pointer text-sm underline decoration-ink/25 underline-offset-4 disabled:opacity-60"
             />
         </div>

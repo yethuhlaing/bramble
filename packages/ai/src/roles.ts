@@ -7,10 +7,12 @@
 
 export const TEXT_ROLES = ["text.bulk", "text.quality", "text.guard"] as const;
 export const IMAGE_ROLES = ["image.reference", "image.bulk"] as const;
+export const SPEECH_ROLES = ["audio.narration"] as const;
 
 export type TextRole = (typeof TEXT_ROLES)[number];
 export type ImageRole = (typeof IMAGE_ROLES)[number];
-export type ModelRole = TextRole | ImageRole;
+export type SpeechRole = (typeof SPEECH_ROLES)[number];
+export type ModelRole = TextRole | ImageRole | SpeechRole;
 
 export type TextBinding = {
     provider: "google";
@@ -24,9 +26,16 @@ export type ImageBinding = {
     model: string;
 };
 
+export type SpeechBinding = {
+    provider: "elevenlabs";
+    /** ElevenLabs model identifier, e.g. "eleven_multilingual_v2". */
+    model: string;
+};
+
 export type Registry = {
     text: Record<TextRole, TextBinding>;
     image: Record<ImageRole, ImageBinding>;
+    speech: Record<SpeechRole, SpeechBinding>;
 };
 
 /**
@@ -53,6 +62,16 @@ export const DEFAULT_REGISTRY: Registry = {
         // model is also the one most likely to paint lettering.
         "image.bulk": { provider: "fal", model: "fal-ai/flux-2/edit" },
     },
+    speech: {
+        // One per Page of a Film, in a stock Voice (FM3). ElevenLabs because
+        // a Guardian's own voice (E8.2) is its core product. See the speech
+        // catalogue before changing: the cheaper models trade naturalness
+        // for latency a batch job does not need.
+        "audio.narration": {
+            provider: "elevenlabs",
+            model: "eleven_multilingual_v2",
+        },
+    },
 };
 
 /**
@@ -68,6 +87,7 @@ export function resolveRegistry(overrides: RegistryOverrides = {}): Registry {
     const resolved: Registry = {
         text: { ...DEFAULT_REGISTRY.text },
         image: { ...DEFAULT_REGISTRY.image },
+        speech: { ...DEFAULT_REGISTRY.speech },
     };
 
     for (const role of TEXT_ROLES) {
@@ -79,6 +99,14 @@ export function resolveRegistry(overrides: RegistryOverrides = {}): Registry {
         const override = overrides[role];
         if (override)
             resolved.image[role] = { ...resolved.image[role], model: override };
+    }
+    for (const role of SPEECH_ROLES) {
+        const override = overrides[role];
+        if (override)
+            resolved.speech[role] = {
+                ...resolved.speech[role],
+                model: override,
+            };
     }
 
     return resolved;

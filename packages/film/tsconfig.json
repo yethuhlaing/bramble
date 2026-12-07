@@ -1,0 +1,6 @@
+{
+    "extends": "@bramble/config/tsconfig.base.json",
+    "compilerOptions": {
+        "noEmit": true
+    }
+}

@@ -83,7 +83,16 @@ export type StoryFlowProps = {
     initialScenarioId?: string | null;
     /** A telling already under way, rebuilt by its own route. */
     conversation?: LoadedConversation | null;
+    /**
+     * Which door this is (ADR 0013). A Film is told by the same Conversation
+     * and planned by the same composer; what differs is the thread it opens
+     * (`film.start`, which makes the Story first), the Blueprint it confirms
+     * and where it goes when it is made. No Templates on a Film.
+     */
+    form?: StoryForm;
 };
+
+export type StoryForm = "book" | "film";
 
 type Stage =
     | { kind: "talk"; note?: string }
@@ -100,7 +109,9 @@ export default function StoryFlow({
     initialChildId = null,
     initialScenarioId = null,
     conversation = null,
+    form = "book",
 }: StoryFlowProps) {
+    const film = form === "film";
     const router = useRouter();
     const trpc = useTRPC();
     const client = useTRPCClient();
@@ -127,7 +138,9 @@ export default function StoryFlow({
         ) {
             return { kind: "blueprint" };
         }
-        const picked = scenarios.find((item) => item.id === initialScenarioId);
+        const picked = film
+            ? undefined
+            : scenarios.find((item) => item.id === initialScenarioId);
         if (picked) return { kind: "filling", scenario: picked };
         return { kind: "talk" };
     });
@@ -139,6 +152,13 @@ export default function StoryFlow({
      */
     const [conversationId, setConversationId] = useState<string | null>(
         conversation?.id ?? null,
+    );
+    /**
+     * A Film's Story exists from the first word (`film.start`), so the flow
+     * carries its id to `film.generate`. A Book's is made at the end.
+     */
+    const [storyId, setStoryId] = useState<string | null>(
+        film ? (conversation?.storyId ?? null) : null,
     );
 
     /** The conversation as shown. The server's copy is the one that counts. */
@@ -196,8 +216,18 @@ export default function StoryFlow({
     const generate = useMutation(
         trpc.story.generate.mutationOptions({ onError: complain }),
     );
+    /** The Film's own door and its own desk (ADR 0013). */
+    const filmStart = useMutation(
+        trpc.film.start.mutationOptions({ onError: complain }),
+    );
+    const filmGenerate = useMutation(
+        trpc.film.generate.mutationOptions({ onError: complain }),
+    );
     const working =
-        ensureSheet.isPending || start.isPending || generate.isPending;
+        ensureSheet.isPending ||
+        start.isPending ||
+        generate.isPending ||
+        filmGenerate.isPending;
 
     /**
      * A Template's prefilled Brief and the prompts it suggests filling in.
@@ -228,7 +258,11 @@ export default function StoryFlow({
      */
     function addressAs(id: string) {
         try {
-            window.history.replaceState(null, "", `/stories/new/${id}`);
+            window.history.replaceState(
+                null,
+                "",
+                `${film ? "/films/new" : "/stories/new"}/${id}`,
+            );
         } catch {
             // An address bar that will not be written to changes nothing
             // about the thread, which is already saved.
@@ -252,66 +286,87 @@ export default function StoryFlow({
         setStreamed("");
 
         try {
+            // A Film's thread is opened by `film.start`, which makes the
+            // Story as well and refuses without a Character Sheet — so the
+            // sheet is minted first, as `begin` does for a Book.
+            let thread = conversationId;
+            if (film && !thread) {
+                await ensureSheet.mutateAsync({ childId });
+                const opened = await filmStart.mutateAsync({
+                    childId,
+                    kind: "short",
+                });
+                thread = opened.conversationId;
+                setConversationId(opened.conversationId);
+                setStoryId(opened.storyId);
+                addressAs(opened.conversationId);
+            }
+            // Both doors stream the same turn (`converseTurn`); a Book's
+            // first turn is the one that opens its thread, so its id may
+            // still be null here. The cast only widens the Book's input.
+            const turn =
+                film && thread
+                    ? client.film.converseStream
+                    : client.story.converseStream;
+            const input = { childId, conversationId: thread as string, text };
+
             await new Promise<void>((resolve, reject) => {
-                const sub = client.story.converseStream.subscribe(
-                    { childId, conversationId, text },
-                    {
-                        onData(event) {
-                            if (event.type === "opened") {
-                                setConversationId(event.conversationId);
-                                addressAs(event.conversationId);
-                                return;
-                            }
-                            if (event.type === "delta") {
-                                setStreamed(event.reply);
-                                return;
-                            }
+                const sub = turn.subscribe(input, {
+                    onData(event) {
+                        if (event.type === "opened") {
+                            setConversationId(event.conversationId);
+                            addressAs(event.conversationId);
+                            return;
+                        }
+                        if (event.type === "delta") {
+                            setStreamed(event.reply);
+                            return;
+                        }
 
-                            const result = event.result;
-                            setConversationId(result.conversationId);
+                        const result = event.result;
+                        setConversationId(result.conversationId);
 
-                            if (result.outcome === "routed") {
-                                setStage({
-                                    kind: "routed",
-                                    resources: result.resources,
-                                });
-                                return;
-                            }
-                            if (result.outcome === "rejected") {
-                                setTranscript(before);
-                                setDraft(text);
-                                toast.error(
-                                    "We can't make a story from that. Try describing what your child is facing.",
-                                );
-                                return;
-                            }
+                        if (result.outcome === "routed") {
+                            setStage({
+                                kind: "routed",
+                                resources: result.resources,
+                            });
+                            return;
+                        }
+                        if (result.outcome === "rejected") {
+                            setTranscript(before);
+                            setDraft(text);
+                            toast.error(
+                                "We can't make a story from that. Try describing what your child is facing.",
+                            );
+                            return;
+                        }
 
-                            setTranscript([
-                                ...before,
-                                { role: "guardian", text },
-                                { role: "agent", text: result.reply },
-                            ]);
-                            setBrief(result.brief);
+                        setTranscript([
+                            ...before,
+                            { role: "guardian", text },
+                            { role: "agent", text: result.reply },
+                        ]);
+                        setBrief(result.brief);
 
-                            if (result.outcome === "ready") {
-                                setTemplateId(null);
-                                setArc(null);
-                                // A conversation that got here again is a
-                                // new telling: the plan is written from
-                                // what was said, and more has been said.
-                                planned.current = false;
-                                setStage({ kind: "blueprint" });
-                            }
-                        },
-                        onError(error) {
-                            sub.unsubscribe();
-                            reject(error);
-                        },
-                        onComplete() {
-                            resolve();
-                        },
+                        if (result.outcome === "ready") {
+                            setTemplateId(null);
+                            setArc(null);
+                            // A conversation that got here again is a
+                            // new telling: the plan is written from
+                            // what was said, and more has been said.
+                            planned.current = false;
+                            setStage({ kind: "blueprint" });
+                        }
                     },
-                );
+                    onError(error) {
+                        sub.unsubscribe();
+                        reject(error);
+                    },
+                    onComplete() {
+                        resolve();
+                    },
+                });
             });
         } catch (error) {
             setTranscript(before);
@@ -378,6 +433,17 @@ export default function StoryFlow({
 
     async function begin() {
         if (!childId || !brief || !arc) return;
+        if (film) {
+            // Made blind (ADR 0013): the Blueprint was confirmed on the
+            // server, and `film.generate` refuses otherwise.
+            if (!storyId) {
+                toast.error("This film's telling was lost. Start it again.");
+                return;
+            }
+            await filmGenerate.mutateAsync({ childId, storyId });
+            router.push(`/films/${storyId}?child=${childId}`);
+            return;
+        }
         await ensureSheet.mutateAsync({ childId });
         const story = await start.mutateAsync({
             childId,
@@ -435,7 +501,7 @@ export default function StoryFlow({
     /* ----------------------------------------------------------- screens */
 
     if (children.length === 0) {
-        return <NoChildYet />;
+        return <NoChildYet form={form} />;
     }
 
     if (!childId) {
@@ -443,6 +509,7 @@ export default function StoryFlow({
             <ChildStep
                 options={children}
                 threads={threads}
+                form={form}
                 onPick={setChildId}
             />
         );
@@ -473,7 +540,10 @@ export default function StoryFlow({
                 }
                 onDraftChange={setDraft}
                 onSay={(text) => safely(say(text))}
-                onTemplates={() => setStage({ kind: "templates" })}
+                onTemplates={
+                    film ? undefined : () => setStage({ kind: "templates" })
+                }
+                form={form}
             />
         );
     }
@@ -503,11 +573,18 @@ export default function StoryFlow({
     }
 
     if (!brief) {
-        return <LoadingStory onBack={() => setStage({ kind: "talk" })} />;
+        return (
+            <LoadingStory
+                form={form}
+                onBack={() => setStage({ kind: "talk" })}
+            />
+        );
     }
 
     return (
         <BlueprintStep
+            form={form}
+            conversationId={conversationId}
             childId={childId}
             child={child}
             brief={brief}
@@ -540,7 +617,7 @@ function threadsFor(threads: ThreadSummary[], childId: string) {
 
 /* ---------------------------------------------------------------- the steps */
 
-function NoChildYet() {
+function NoChildYet({ form }: { form: StoryForm }) {
     return (
         <main className={SHELL}>
             <header>
@@ -549,7 +626,8 @@ function NoChildYet() {
                     A story needs someone to be about
                 </h1>
                 <p className="mt-2 text-muted-foreground">
-                    Tell us who the hero is and the book can begin.
+                    Tell us who the hero is and the{" "}
+                    {form === "film" ? "film" : "book"} can begin.
                 </p>
             </header>
             <Link href="/children/new" className={`${PRIMARY} self-start`}>
@@ -562,16 +640,22 @@ function NoChildYet() {
 function ChildStep({
     options,
     threads,
+    form,
     onPick,
 }: {
     options: HomeChild[];
     threads: ThreadSummary[];
+    form: StoryForm;
     onPick: (id: string) => void;
 }) {
     return (
         <main className={SHELL}>
             <h1 className="text-3xl">
-                Who is this <SquiggleWord>story</SquiggleWord> for?
+                Who is this{" "}
+                <SquiggleWord>
+                    {form === "film" ? "film" : "story"}
+                </SquiggleWord>{" "}
+                for?
             </h1>
             <ul className="grid gap-4 sm:grid-cols-2">
                 {options.map((child) => (
@@ -675,11 +759,19 @@ function TemplatesStep({
     );
 }
 
-function LoadingStory({ onBack }: { onBack: () => void }) {
+function LoadingStory({
+    form,
+    onBack,
+}: {
+    form: StoryForm;
+    onBack: () => void;
+}) {
     return (
         <main className={SHELL}>
             <BackLink onBack={onBack} />
-            <h1 className="text-3xl">Opening the story…</h1>
+            <h1 className="text-3xl">
+                {form === "film" ? "Opening the film…" : "Opening the story…"}
+            </h1>
         </main>
     );
 }
