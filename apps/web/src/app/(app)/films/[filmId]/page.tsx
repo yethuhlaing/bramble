@@ -78,7 +78,9 @@ export default async function FilmPage({
     if (story.status === "draft") {
         // Still being told: the conversation owns it.
         const conversationId = await conversationOfFilmStory(childId, story.id);
-        redirect(conversationId ? `/films/new/${conversationId}` : "/films/new");
+        redirect(
+            conversationId ? `/films/new/${conversationId}` : "/films/new",
+        );
     }
 
     if (story.status === "failed") {
@@ -106,9 +108,9 @@ export default async function FilmPage({
         );
     }
 
-    // Made (FM6's `film_ready`), but its `film` row is not readable here
-    // yet. TODO(FM7): unreachable once `film.get` returns the `filmId` and
-    // `film.getFilm` reads it; until then, say so rather than wait forever.
+    // `film_ready` always has its `film` row, which `loadFilmPage` read
+    // above; landing here means the row could not be read this time. Say
+    // so rather than wait forever.
     return <OnItsWay childId={childId} title={story.title} />;
 }
 
@@ -125,8 +127,8 @@ function OnItsWay({
                 {title ? `${title} is made` : "The film is made"}
             </h1>
             <p className="text-muted-foreground max-w-md">
-                It is being put on the shelf. Come back in a moment and it
-                will play here.
+                It is being put on the shelf. Come back in a moment and it will
+                play here.
             </p>
             <Link
                 href={`/library/${childId}`}

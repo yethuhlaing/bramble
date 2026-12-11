@@ -126,6 +126,9 @@ importers:
       '@bramble/email':
         specifier: workspace:*
         version: link:../../packages/email
+      '@bramble/film':
+        specifier: workspace:*
+        version: link:../../packages/film
       '@bramble/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs

@@ -47,15 +47,23 @@ async function loadHome(): Promise<HomeData> {
     // Everything that is not a Book yet. Without this the only route
     // back to a Story being drawn is the tab it was started in: the
     // Library holds finalised Books alone, so a closed laptop lost it.
-    const unfinished: HomeStory[] = (
+    const stories = (
         await Promise.all(
             children.map((child) =>
                 caller.story.listForChild({ childId: child.id }),
             ),
         )
-    )
-        .flat()
+    ).flat();
+    // A failed Film that was tried again is kept in the record but is not
+    // work on the desk any more: its retry is (ADR 0013).
+    const retried = new Set(
+        stories.flatMap((story) =>
+            story.retryOfStoryId ? [story.retryOfStoryId] : [],
+        ),
+    );
+    const unfinished: HomeStory[] = stories
         .filter((story) => UNFINISHED.has(story.status))
+        .filter((story) => !retried.has(story.id))
         .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 
     // The Film door lists its own tellings (ADR 0013): a thread that made

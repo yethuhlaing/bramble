@@ -53,7 +53,7 @@ describe("Fake stitcher (FM2)", () => {
         );
     });
 
-    it("probe reports the sum of the requested seconds and an audio stream", async () => {
+    it("probe reports the clips' seconds less a crossfade per join, and an audio stream", async () => {
         const stitcher = createFakeStitcher();
         const clips = await Promise.all(
             [3, 4, 6.2].map((seconds) =>
@@ -70,8 +70,9 @@ describe("Fake stitcher (FM2)", () => {
             format: "landscape",
             ambience: new Uint8Array([9]),
         });
+        // 3 + 4 + 6.2, with two 0.6 s overlaps, as the real assemble cuts it.
         expect(await stitcher.probe(film)).toEqual({
-            durationSeconds: 13.2,
+            durationSeconds: 12,
             hasAudio: true,
         });
         expect(await stitcher.probe(clips[0]!)).toEqual({

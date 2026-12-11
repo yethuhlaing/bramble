@@ -10,6 +10,7 @@ import type { StorageKey } from "@bramble/storage";
 import { asc, eq, sql } from "drizzle-orm";
 
 import { describeFailure, logFailure } from "../failure";
+import { notifyFilm } from "../notify";
 import {
     recordGenerationEvent,
     type GenerationOutcome,
@@ -49,6 +50,26 @@ export const FILM_STAGES = {
     filming: "filming",
 } as const;
 
+/**
+ * Every expensive unit of a Film's making, across both jobs, so the one
+ * ratio the Guardian watches runs from the first word to the stored mp4
+ * rather than sitting at the end while the render works.
+ *
+ * Generation: a text and a picture per Page, the Cover, the Parent Letter
+ * and title, then a frame and a Narration per Page and the Cover's frame.
+ * Render (FM6): a clip per Page and the Cover's, then assemble, probe and
+ * store.
+ */
+export function filmUnits(pageCount: number): {
+    generate: number;
+    render: number;
+    total: number;
+} {
+    const generate = pageCount * 4 + 2;
+    const render = pageCount + 1 + 3;
+    return { generate, render, total: generate + render };
+}
+
 export type GenerateFilmServices = GenerateStoryServices & {
     /** To hand the Story to the render once every frame and Narration is made. */
     jobs: Jobs;
@@ -64,8 +85,15 @@ export type FilmProgressData = StoryProgressData & {
     coverFrame: boolean;
 };
 
-/** Where a Film's assets live: the private bucket, under the Child's prefix. */
-function filmLocation(childId: string, storyId: string, purpose: string) {
+/**
+ * Where a Film's assets live: the private bucket, under the Child's prefix
+ * (`film/<childId>/<storyId>/<purpose>/…`), which the per-Child purge walks.
+ */
+export function filmLocation(
+    childId: string,
+    storyId: string,
+    purpose: string,
+) {
     return {
         entityType: "film",
         tenantId: childId,
@@ -109,7 +137,7 @@ export async function runGenerateFilm(
             progress,
         } = await generateStoryContent(services, payload, step, limits, {
             stages: { text: FILM_STAGES.writing, image: FILM_STAGES.drawing },
-            totalUnits: (pageCount) => pageCount * 4 + 2,
+            totalUnits: (pageCount) => filmUnits(pageCount).total,
             onLoaded: (l) => void (loaded = l),
         });
         const { childId, settings } = found;
@@ -151,7 +179,7 @@ export async function runGenerateFilm(
             narrated: [...narrated].sort((a, b) => a - b),
             coverFrame: coverFramed,
         });
-        const totalUnits = plan.pageCount * 4 + 2;
+        const totalUnits = filmUnits(plan.pageCount).total;
         const doneUnits = () =>
             plan.pageCount * 2 +
             1 +
@@ -367,6 +395,34 @@ export async function runGenerateFilm(
                 PROGRESS_TTL_SECONDS,
             );
         });
+        // FM7: a Film that failed says so by email, once, from its own
+        // step after the failure is recorded, so the reason it carries is
+        // the one the Film's page shows.
+        if (services.notify) {
+            const { email, baseUrl } = services.notify;
+            await step.run("notify-failed", () =>
+                notifyFilm(
+                    {
+                        db,
+                        email,
+                        baseUrl,
+                        onProblem: (detail) =>
+                            logFailure(
+                                "film/notify",
+                                { requestId, storyId },
+                                {
+                                    reason: "The film failed; the email about it was not sent.",
+                                    code: "internal",
+                                    retryable: false,
+                                    detail,
+                                },
+                            ),
+                    },
+                    storyId,
+                    { made: false },
+                ),
+            );
+        }
         return { storyId, status: "failed" };
     }
 }

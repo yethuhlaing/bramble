@@ -1,6 +1,7 @@
 export * from "./auth";
 export * from "./story";
 export * from "./book";
+export * from "./film";
 export * from "./edition";
 export * from "./child";
 export * from "./character-sheet";

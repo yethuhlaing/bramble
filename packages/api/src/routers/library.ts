@@ -1,17 +1,21 @@
+import type { Database } from "@bramble/db";
 import { book, bookRead } from "@bramble/db/schema/book";
-import type { StorageKey } from "@bramble/storage";
+import { film } from "@bramble/db/schema/film";
+import type { Storage, StorageKey } from "@bramble/storage";
 import { TRPCError } from "@trpc/server";
 import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { router } from "../index";
 import { childProcedure } from "../procedures/child";
+import { madeFilmView, signFilm } from "./film";
 
 /**
- * The Child Library (S13): every Book for a Child, in chronological order —
- * the surface that makes the Series feel like a Series. Per ADR 0001 the
- * Library belongs to the Child, not to the account that paid: access is the
- * Guardianship lookup in `childProcedure`, so it survives a change of family.
+ * The Child Library (S13): every Book — and since ADR 0013 every Film — for
+ * a Child, in chronological order: the surface that makes the Series feel
+ * like a Series. Per ADR 0001 the Library belongs to the Child, not to the
+ * account that paid: access is the Guardianship lookup in `childProcedure`,
+ * so it survives a change of family.
  *
  * Re-reads are the retention proxy. Each open recorded via `recordReread`
  * inserts a `book_read` row (the Book row itself is immutable, ADR 0002);
@@ -21,39 +25,90 @@ import { childProcedure } from "../procedures/child";
 /** How long a Guardian's read of a Cover stays valid. */
 const COVER_URL_TTL_SECONDS = 3600;
 
+/** Signs a private-bucket image for the shelf, null passing through. */
+function signCover(storage: Storage, key: string | null) {
+    return key
+        ? storage.signedUrl("private", key as StorageKey, COVER_URL_TTL_SECONDS)
+        : Promise.resolve(null);
+}
+
+/**
+ * Every Book for this Child, oldest first (reading order of the Series).
+ * Covers live in the PRIVATE bucket, so each row carries a short-lived
+ * signed URL rather than the stored key as a location.
+ */
+async function shelfBooks(db: Database, storage: Storage, childId: string) {
+    const rows = await db
+        .select({
+            book,
+            rereadCount: count(bookRead.id),
+        })
+        .from(book)
+        .leftJoin(bookRead, eq(bookRead.bookId, book.id))
+        .where(eq(book.childId, childId))
+        .groupBy(book.id)
+        .orderBy(asc(book.createdAt));
+
+    return Promise.all(
+        rows.map(async ({ book: row, rereadCount }) => ({
+            id: row.id,
+            title: row.content.title,
+            coverUrl: await signCover(storage, row.content.coverKey),
+            createdAt: row.createdAt,
+            rereadCount,
+        })),
+    );
+}
+
+/**
+ * Every made Film for this Child, oldest first (ADR 0013). Only `film`
+ * rows: a Film Story that failed never had one, so it never stands here.
+ * Each carries its mp4 by a signed URL with an Edition's lifetime, and its
+ * Cover frame as the poster.
+ */
+async function shelfFilms(db: Database, storage: Storage, childId: string) {
+    const rows = await db
+        .select()
+        .from(film)
+        .where(eq(film.childId, childId))
+        .orderBy(asc(film.createdAt));
+
+    return Promise.all(
+        rows.map(async (row) => {
+            const signed = await signFilm(storage, row);
+            return {
+                ...madeFilmView(row),
+                url: signed.url,
+                expiresAt: signed.expiresAt,
+                posterUrl: await signCover(storage, row.content.cover.frameKey),
+            };
+        }),
+    );
+}
+
 export const libraryRouter = router({
     /**
-     * The shelf: every Book for this Child, oldest first (reading order of
-     * the Series). Covers live in the PRIVATE bucket, so each row carries a
-     * short-lived signed URL rather than the stored key as a location.
+     * The shelf as it was before Films: every Book for this Child, oldest
+     * first. `list` is the whole shelf.
      */
-    listForChild: childProcedure.query(async ({ ctx }) => {
-        const rows = await ctx.db
-            .select({
-                book,
-                rereadCount: count(bookRead.id),
-            })
-            .from(book)
-            .leftJoin(bookRead, eq(bookRead.bookId, book.id))
-            .where(eq(book.childId, ctx.child.id))
-            .groupBy(book.id)
-            .orderBy(asc(book.createdAt));
+    listForChild: childProcedure.query(({ ctx }) =>
+        shelfBooks(ctx.db, ctx.storage, ctx.child.id),
+    ),
 
-        return Promise.all(
-            rows.map(async ({ book: row, rereadCount }) => ({
-                id: row.id,
-                title: row.content.title,
-                coverUrl: row.content.coverKey
-                    ? await ctx.storage.signedUrl(
-                          "private",
-                          row.content.coverKey as StorageKey,
-                          COVER_URL_TTL_SECONDS,
-                      )
-                    : null,
-                createdAt: row.createdAt,
-                rereadCount,
-            })),
-        );
+    /**
+     * The whole shelf (ADR 0013): Books and Films together in the order
+     * they were made, each tagged with `kind` so a reader can tell a Book
+     * from a Film. One Child's things live together.
+     */
+    list: childProcedure.query(async ({ ctx }) => {
+        const [books, films] = await Promise.all([
+            shelfBooks(ctx.db, ctx.storage, ctx.child.id),
+            shelfFilms(ctx.db, ctx.storage, ctx.child.id),
+        ]);
+        return [
+            ...books.map((entry) => ({ kind: "book" as const, ...entry })),
+            ...films.map((entry) => ({ kind: "film" as const, ...entry })),
+        ].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     }),
 
     /**

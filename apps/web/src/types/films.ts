@@ -1,14 +1,10 @@
 import type { AppRouter } from "@bramble/api/routers/index";
 import type { inferProcedureOutput } from "@trpc/server";
 
-import type { FilmFormat } from "@/components/films/format";
-import type { ShelfBook } from "@/server/library";
-
 /**
  * The shapes the Film flow renders (ADR 0013), beside the Book's in
- * `./stories.ts`. Typed as the `film` router's own outputs where the
- * procedure exists; the rest is the surface FM6/FM7 will add, declared once
- * here and reached only through `@/lib/film-api`.
+ * `./stories.ts`. Every one is a router's own output, so a change to a
+ * procedure breaks the screens at compile time rather than at runtime.
  */
 
 type FilmBlueprintOutput = inferProcedureOutput<AppRouter["film"]["blueprint"]>;
@@ -31,16 +27,9 @@ export type FilmChoices = {
 };
 
 /** A made Film as the player and the shelf see it (`film.getFilm`, FM7). */
-export type MadeFilm = {
-    id: string;
-    title: string | null;
-    format: FilmFormat;
-    durationSeconds: number;
-    watermark: boolean;
-    createdAt: Date | string;
-};
+export type MadeFilm = inferProcedureOutput<AppRouter["film"]["getFilm"]>;
 
 /** One thing standing on the shelf: a Book or a Film (`library.list`, FM7). */
-export type ShelfItem =
-    | ({ kind: "book" } & ShelfBook)
-    | ({ kind: "film"; url: string | null } & MadeFilm);
+export type ShelfItem = inferProcedureOutput<
+    AppRouter["library"]["list"]
+>[number];

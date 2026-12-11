@@ -1,7 +1,9 @@
 import { NARRATION_VOICES, narrationVoice } from "@bramble/ai/voices";
 import type { Database } from "@bramble/db";
 import { storyConversation } from "@bramble/db/schema/conversation";
+import { film } from "@bramble/db/schema/film";
 import { story, type StoryBlueprint } from "@bramble/db/schema/story";
+import type { Storage, StorageKey } from "@bramble/storage";
 import {
     buildBlueprint,
     formatSchema,
@@ -30,6 +32,7 @@ import {
 import { childProcedure } from "../procedures/child";
 import { router } from "../index";
 import { resolveTier } from "../tier";
+import { downloadFileName, EDITION_URL_TTL_SECONDS } from "./edition";
 import {
     acceptStoredArc,
     assertCharacterSheetExists,
@@ -53,6 +56,11 @@ import {
  * and publishes. There is no Preview, no edit, no regenerate, no Revision
  * and no Finalise here, by design, and `story.ts` refuses a Film at each of
  * its own.
+ *
+ * Once made, a Film is a `film` row (FM6) that never changes: `getFilm`
+ * reads it and `signedUrl` serves its mp4 by short-lived link, as an
+ * Edition is served (FM7). A Film that failed is tried again by `retry`,
+ * which makes a new Story from the frozen Blueprint (ADR 0013).
  *
  * Authority is the Guardianship lookup in `childProcedure` (ADR 0001). A
  * Clinician with the Child on a Caseload has the same right in the spec;
@@ -140,6 +148,78 @@ async function filmStoryOrThrow(
         throw new TRPCError({ code: "NOT_FOUND", message: "Story not found" });
     }
     return existing;
+}
+
+/**
+ * A made Film of this Child's. Scoped by `childId` as well as by id, so a
+ * Film under another Child is NOT_FOUND — never FORBIDDEN, since saying it
+ * exists is itself a leak — and its mp4 cannot be signed from here.
+ */
+async function filmOrThrow(db: Database, filmId: string, childId: string) {
+    const [row] = await db
+        .select()
+        .from(film)
+        .where(and(eq(film.id, filmId), eq(film.childId, childId)))
+        .limit(1);
+    if (!row) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Film not found" });
+    }
+    return row;
+}
+
+/**
+ * The Story that tried this failed one again, if any, and the thread now
+ * pointing at it. A failed Film is tried again at most once (FM6).
+ */
+async function retryOf(
+    db: Database,
+    storyId: string,
+): Promise<{ storyId: string; conversationId: string | null } | null> {
+    const [again] = await db
+        .select({ id: story.id })
+        .from(story)
+        .where(eq(story.retryOfStoryId, storyId))
+        .limit(1);
+    if (!again) return null;
+    const [thread] = await db
+        .select({ id: storyConversation.id })
+        .from(storyConversation)
+        .where(eq(storyConversation.storyId, again.id))
+        .limit(1);
+    return { storyId: again.id, conversationId: thread?.id ?? null };
+}
+
+/** A made Film as the player and the shelf see it: no storage keys. */
+export function madeFilmView(row: typeof film.$inferSelect) {
+    return {
+        id: row.id,
+        storyId: row.storyId,
+        title: row.content.title,
+        format: row.format,
+        durationSeconds: row.durationSeconds,
+        watermark: row.watermark,
+        voice: row.voice,
+        mood: row.mood,
+        ambience: row.ambience,
+        createdAt: row.createdAt,
+    };
+}
+
+/** A short-lived link to a Film's mp4, the lifetime an Edition's has. */
+export async function signFilm(
+    storage: Storage,
+    row: { storageKey: string },
+): Promise<{ url: string; expiresAt: Date; expiresInSeconds: number }> {
+    const url = await storage.signedUrl(
+        "private",
+        row.storageKey as StorageKey,
+        EDITION_URL_TTL_SECONDS,
+    );
+    return {
+        url,
+        expiresAt: new Date(Date.now() + EDITION_URL_TTL_SECONDS * 1000),
+        expiresInSeconds: EDITION_URL_TTL_SECONDS,
+    };
 }
 
 /**
@@ -405,6 +485,13 @@ export const filmRouter = router({
                         "This Film was stopped by a safety check, so it cannot be carried on",
                 });
             }
+            if (await retryOf(ctx.db, existing.id)) {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This Film has already been tried again: carry on with that one",
+                });
+            }
             const thread = await threadOfFilmStory(ctx.db, existing.id);
             if (thread.status === "routed") {
                 throw new TRPCError({
@@ -479,6 +566,11 @@ export const filmRouter = router({
                 input.storyId,
                 ctx.child.id,
             );
+            const [made] = await ctx.db
+                .select({ id: film.id })
+                .from(film)
+                .where(eq(film.storyId, existing.id))
+                .limit(1);
             return {
                 id: existing.id,
                 status: existing.status,
@@ -489,10 +581,145 @@ export const filmRouter = router({
                 blueprint: existing.blueprint as FilmBlueprint | null,
                 failureReason: existing.failureReason,
                 failureCode: existing.failureCode,
-                // TODO(FM6): the `film` table does not exist yet. Once the
-                // render job's store step writes a `film` row, look it up by
-                // `storyId` here and return its id.
-                filmId: null as string | null,
+                /** The made Film, once the render has stored it (FM6). */
+                filmId: made?.id ?? null,
+            };
+        }),
+
+    /**
+     * Try again after a failed Film (ADR 0013): a NEW Film Story cloned
+     * from the failed one's frozen Blueprint and Brief — the same plan, the
+     * same Voice, the same pinned Profile Version — generated afresh under
+     * its own progress channel. The failed Story stays in the record,
+     * linked from the new one, and never reaches the Library. Nothing is
+     * consumed: the tier is a one-off unlock (ADR 0004), not a ledger.
+     *
+     * Asking twice returns the same new Story rather than making a second.
+     * A refused Film is not tried again, for `generate`'s reason: a safety
+     * gate gives the same answer to the same plan.
+     */
+    retry: childProcedure
+        .input(z.object({ storyId: z.string().min(1) }))
+        .mutation(async ({ ctx, input }) => {
+            const failed = await filmStoryOrThrow(
+                ctx.db,
+                input.storyId,
+                ctx.child.id,
+            );
+            if (failed.status !== "failed") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message: `Only a Film that did not come out can be tried again; this one is "${failed.status}"`,
+                });
+            }
+            if (failed.failureCode === "refused") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This Film was stopped by a safety check, so it cannot be carried on",
+                });
+            }
+            if (!failed.blueprint || !failed.brief) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "This Film never had a confirmed plan to make again: confirm it on the Blueprint",
+                });
+            }
+            const kind = failed.kind ?? "short";
+            await assertKindAllowed(ctx, kind);
+            await assertCharacterSheetExists(ctx.db, failed.profileVersionId);
+
+            const [thread] = await ctx.db
+                .select()
+                .from(storyConversation)
+                .where(
+                    and(
+                        eq(storyConversation.storyId, failed.id),
+                        eq(storyConversation.form, "film"),
+                    ),
+                )
+                .limit(1);
+
+            // Already tried again: hand back that attempt, not a second.
+            const earlier = await retryOf(ctx.db, failed.id);
+            if (earlier) {
+                return { ...earlier, jobId: earlier.storyId, published: false };
+            }
+
+            const [created] = await ctx.db
+                .insert(story)
+                .values({
+                    childId: failed.childId,
+                    profileVersionId: failed.profileVersionId,
+                    skeletonVersionId: failed.skeletonVersionId,
+                    scenarioId: failed.scenarioId,
+                    form: "film",
+                    kind,
+                    status: "generating",
+                    intakeAnswers: failed.intakeAnswers,
+                    brief: failed.brief,
+                    situationText: failed.situationText,
+                    mapping: failed.mapping,
+                    blueprint: failed.blueprint,
+                    retryOfStoryId: failed.id,
+                })
+                .onConflictDoNothing({ target: story.retryOfStoryId })
+                .returning();
+            if (!created) {
+                // A second "Try again" landed between the read and the
+                // insert; the first one's Story is the answer.
+                const winner = await retryOf(ctx.db, failed.id);
+                if (!winner) {
+                    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+                }
+                return { ...winner, jobId: winner.storyId, published: false };
+            }
+
+            // The Conversation now has this attempt at the end of it, so the
+            // Film's page and the thread agree on which Story is current.
+            if (thread) {
+                await saveThread(ctx.db, thread.id, { storyId: created.id });
+            }
+
+            // The tier is read now, where there is a session (ADR 0004): a
+            // free-tier Film is stamped, a paid one is clean.
+            const watermark = (await resolveTier(ctx)) === "free";
+            const result = await ctx.jobs.publish(
+                "film/generate",
+                { storyId: created.id, watermark },
+                {
+                    requestId: ctx.requestId,
+                    idempotencyKey: `film-generate-${created.id}-retry`,
+                },
+            );
+            return {
+                storyId: created.id,
+                jobId: created.id,
+                conversationId: thread?.id ?? null,
+                published: result.published,
+            };
+        }),
+
+    /** A made Film by its id, for its page and the player. */
+    getFilm: childProcedure
+        .input(z.object({ filmId: z.string().min(1) }))
+        .query(async ({ ctx, input }) =>
+            madeFilmView(await filmOrThrow(ctx.db, input.filmId, ctx.child.id)),
+        ),
+
+    /**
+     * A short-lived link to the Film's mp4, for the player and the download
+     * button: the same lifetime as an Edition's, so a link sent on from a
+     * phone stops working rather than living forever (spec 34).
+     */
+    signedUrl: childProcedure
+        .input(z.object({ filmId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            const row = await filmOrThrow(ctx.db, input.filmId, ctx.child.id);
+            return {
+                ...(await signFilm(ctx.storage, row)),
+                fileName: downloadFileName(row.content.title, "mp4"),
             };
         }),
 });

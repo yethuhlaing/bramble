@@ -30,7 +30,13 @@ export type GuardianFacingCode =
     /** A safety gate said no. Asking again gets the same answer. */
     | "refused"
     /** Generated text missed the Reading Level after its retries. */
-    | "reading_level";
+    | "reading_level"
+    /**
+     * A Film's render did not produce a Film worth keeping (FM6): its
+     * check found it silent or the wrong length, or an asset it is cut
+     * from is missing. The Film fails whole; trying again makes it fresh.
+     */
+    | "film_render";
 
 export class GuardianFacingError extends NonRetriableError {
     /**

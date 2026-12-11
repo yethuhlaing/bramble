@@ -33,7 +33,11 @@ import { resolveTier } from "../tier";
  * S12 turns `watermark` on for free-tier Books (ADR 0004).
  */
 
-const EDITION_URL_TTL_SECONDS = 15 * 60;
+/**
+ * How long a signed link to Child content lives: an Edition's, and a
+ * Film's (FM7), which is served exactly as an Edition is.
+ */
+export const EDITION_URL_TTL_SECONDS = 15 * 60;
 
 /** Signs a private-bucket key for a short-lived read, null passing through. */
 async function signArt(
@@ -63,14 +67,17 @@ async function getBookOrThrow(db: Database, bookId: string, childId: string) {
 }
 
 /** A file name a Guardian will recognise in their downloads folder. */
-export function downloadFileName(title: string | null): string {
+export function downloadFileName(
+    title: string | null,
+    extension: "pdf" | "mp4" = "pdf",
+): string {
     const base = (title ?? "story")
         .normalize("NFKD")
         .replace(/[^\w\s-]/g, "")
         .trim()
         .replace(/\s+/g, "-")
         .slice(0, 60);
-    return `${base.length > 0 ? base : "story"}.pdf`;
+    return `${base.length > 0 ? base : "story"}.${extension}`;
 }
 
 export const editionRouter = router({

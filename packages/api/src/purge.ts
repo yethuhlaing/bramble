@@ -15,6 +15,8 @@ export const CHILD_STORAGE_ENTITY_TYPES = [
     "story",
     "book",
     "edition",
+    // A Film's frames, Narration, clips and mp4 (ADR 0013, FM5/FM6).
+    "film",
 ] as const;
 
 const BUCKETS = ["public", "private"] as const;

@@ -18,3 +18,13 @@ export function pageSeconds(input: { narrationSeconds?: number }): number {
     const spoken = input.narrationSeconds ?? 0;
     return Math.max(MIN_PAGE_SECONDS, spoken + NARRATION_TAIL_SECONDS);
 }
+
+/**
+ * How long a Film of these clips runs once assembled: every clip end to
+ * end, less one crossfade per join, since consecutive clips overlap while
+ * one fades into the next. What the render's QA expects the mp4 to be.
+ */
+export function filmSeconds(clipSeconds: readonly number[]): number {
+    const total = clipSeconds.reduce((sum, seconds) => sum + seconds, 0);
+    return total - CROSSFADE_SECONDS * Math.max(clipSeconds.length - 1, 0);
+}

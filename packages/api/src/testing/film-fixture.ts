@@ -1,0 +1,157 @@
+import { NARRATION_VOICES } from "@bramble/ai/voices";
+import type { Stitcher } from "@bramble/film";
+import type { FakeJobsOptions } from "@bramble/jobs";
+
+import { runGenerateFilm } from "../jobs/generateFilm";
+import { runRenderFilm } from "../jobs/renderFilm";
+import type { AuthedHarness } from "./fixtures";
+import {
+    ALLOW,
+    stubSafeStory,
+    STORY_BRIEF,
+    STORY_PROFILE,
+    STORY_SITUATION,
+} from "./story-fixture";
+
+/**
+ * A Film, end to end, for caller tests (FM6/FM7): a Child with a Character
+ * Sheet, a Film telling confirmed on its Blueprint, and both Film jobs run
+ * inline the way `story/generate` runs in the Finalise tests — the
+ * generation publishes the render, and the render runs on the spot.
+ */
+
+/** The Conversation turn's prompt marker, for stubbing the agent's reply. */
+const TURN_KEY = "The conversation so far:";
+
+/** Where the emails' links point in tests. */
+export const FILM_BASE_URL = "https://bramble.test.invalid";
+
+export const FILM_CONFIRMED = {
+    settings: {
+        format: "landscape",
+        mood: "brave",
+        setting: "adventure",
+        light: "dusk",
+        season: "autumn",
+    },
+    voice: NARRATION_VOICES[1]!.id,
+    ambience: true,
+} as const;
+
+export type FilmSettings = {
+    format: "portrait" | "landscape" | "square";
+    mood: "gentle" | "playful" | "brave" | "cosy" | "silly";
+    setting: "everyday" | "nature" | "dreamlike" | "adventure";
+    light: "morning" | "daylight" | "golden_hour" | "dusk" | "night";
+    season: "spring" | "summer" | "autumn" | "winter";
+};
+
+export type FilmJobOptions = {
+    /**
+     * The stitcher the render is handed, read at each run so a test can
+     * swap in one that breaks. The harness's fake when absent.
+     */
+    stitcher?: () => Stitcher | undefined;
+};
+
+/**
+ * Both Film jobs, inline, against the harness `h()` returns. A getter, so
+ * the handlers can be passed to `createAuthedHarness` before it exists.
+ */
+export function filmJobHandlers(
+    h: () => AuthedHarness,
+    options: FilmJobOptions = {},
+): NonNullable<FakeJobsOptions["handlers"]> {
+    const notify = () => ({ email: h().email, baseUrl: FILM_BASE_URL });
+    return {
+        "film/generate": (payload, step) =>
+            runGenerateFilm(
+                {
+                    db: h().db,
+                    ai: h().context.ai,
+                    cache: h().context.cache,
+                    storage: h().context.storage,
+                    jobs: h().context.jobs,
+                    notify: notify(),
+                },
+                payload,
+                step,
+                2,
+            ),
+        "film/render": (payload, step) =>
+            runRenderFilm(
+                {
+                    db: h().db,
+                    storage: h().context.storage,
+                    cache: h().context.cache,
+                    stitcher: options.stitcher?.() ?? h().stitcher,
+                    notify: notify(),
+                },
+                payload,
+                step,
+                2,
+            ),
+    };
+}
+
+/** A Child who can be filmed: a Profile and a Character Sheet. */
+export async function createFilmChild(
+    h: AuthedHarness,
+    profile: Parameters<AuthedHarness["caller"]["child"]["create"]>[0] = {
+        ...STORY_PROFILE,
+    },
+): Promise<string> {
+    const view = await h.caller.child.create(profile);
+    await h.caller.characterSheet.generate({ childId: view.id });
+    return view.id;
+}
+
+/** A Film telling, talked through, planned and confirmed: ready to make. */
+export async function confirmedFilm(
+    h: AuthedHarness,
+    childId: string,
+    choices: {
+        settings?: Partial<FilmSettings>;
+        voice?: string;
+        ambience?: boolean;
+    } = {},
+): Promise<{ storyId: string; conversationId: string }> {
+    const started = await h.caller.film.start({ childId, kind: "short" });
+    h.ai.stubText(STORY_SITUATION, ALLOW);
+    h.ai.stubText(TURN_KEY, {
+        summary: STORY_BRIEF.summary,
+        notes: STORY_BRIEF.notes,
+        reply: "I have enough. Shall I plan it?",
+        enough: true,
+    });
+    await h.caller.film.converse({
+        childId,
+        conversationId: started.conversationId,
+        text: STORY_SITUATION,
+    });
+    await h.caller.story.plan({
+        childId,
+        kind: "short",
+        brief: STORY_BRIEF,
+        conversationId: started.conversationId,
+    });
+    await h.caller.film.confirmSettings({
+        childId,
+        conversationId: started.conversationId,
+        settings: { ...FILM_CONFIRMED.settings, ...choices.settings },
+        voice: choices.voice ?? FILM_CONFIRMED.voice,
+        ambience: choices.ambience ?? FILM_CONFIRMED.ambience,
+    });
+    return started;
+}
+
+/** Makes the Film — generation, then the render — and reads where it is. */
+export async function makeFilm(
+    h: AuthedHarness,
+    childId: string,
+    storyId: string,
+) {
+    stubSafeStory(h);
+    await h.caller.film.generate({ childId, storyId });
+    return h.caller.film.get({ childId, storyId });
+}

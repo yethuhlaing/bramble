@@ -56,7 +56,7 @@ export async function loadShelf(childId: string): Promise<Shelf> {
         children,
         child,
         books,
-        items: child ? await listShelf(caller, child.id, books) : [],
+        items: child ? await listShelf(caller, child.id) : [],
         bookCounts,
     };
 }

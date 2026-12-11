@@ -1,3 +1,4 @@
+import { filmSeconds } from "./length";
 import type { AssembleRequest, ClipRequest, Probe, Stitcher } from "./stitcher";
 
 /**
@@ -6,6 +7,11 @@ import type { AssembleRequest, ClipRequest, Probe, Stitcher } from "./stitcher";
  * every call and hands back small deterministic bytes that `probe` can
  * read back, so a test can assert on the Film a Guardian would get (its
  * length, its audio) without ffmpeg ever running in the suite.
+ *
+ * Its arithmetic is the real stitcher's: an assembled Film is the sum of
+ * its clips less one crossfade per join, because consecutive clips overlap
+ * while they fade. A fake that answered the plain sum would pass a length
+ * check the real Film fails.
  */
 
 export type FakeStitcherOptions = {
@@ -78,9 +84,8 @@ export function createFakeStitcher(
         },
         async assemble(request) {
             assembles.push(request);
-            const seconds = request.clips.reduce(
-                (sum, clip) => sum + decode(clip).seconds,
-                0,
+            const seconds = filmSeconds(
+                request.clips.map((clip) => decode(clip).seconds),
             );
             return encode("film", {
                 seconds: Math.round(seconds * 1000) / 1000,

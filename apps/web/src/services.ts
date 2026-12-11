@@ -3,10 +3,12 @@ import { runEditStory } from "@bramble/api/jobs/editStory";
 import { runGenerateFilm } from "@bramble/api/jobs/generateFilm";
 import { runGenerateStory } from "@bramble/api/jobs/generateStory";
 import { runRenderEditions } from "@bramble/api/jobs/renderEditions";
+import { runRenderFilm } from "@bramble/api/jobs/renderFilm";
 import { createAuth, createPayments, hasGoogleOAuth } from "@bramble/auth";
 import { createCache } from "@bramble/cache";
 import { createDb } from "@bramble/db";
 import { createEmail } from "@bramble/email";
+import { createStitcher } from "@bramble/film";
 import {
     createInngestClient,
     createJobFunctions,
@@ -155,7 +157,8 @@ const renderEditions = inngest.createFunction(
  * Film generation (FM5, ADR 0013): the same generation as a Book's, then
  * a frame and a Narration per Page, then the render is published. Speech
  * calls share the text ceiling; frame baking, which is this machine's own
- * work, shares the image one.
+ * work, shares the image one. A Film that fails here is emailed about
+ * (FM7); a made one is emailed about by the render.
  */
 const generateFilm = inngest.createFunction(
     {
@@ -167,13 +170,56 @@ const generateFilm = inngest.createFunction(
     ({ event, step }) => {
         tagRequest(event.data.requestId);
         return runGenerateFilm(
-            { db, ai, cache, storage, jobs },
+            {
+                db,
+                ai,
+                cache,
+                storage,
+                jobs,
+                notify: { email, baseUrl: ENV.BETTER_AUTH_URL },
+            },
             event.data,
             step,
             {
                 text: jobsConfig.AI_TEXT_CONCURRENCY,
                 image: jobsConfig.AI_IMAGE_CONCURRENCY,
             },
+        );
+    },
+);
+
+/**
+ * The ffmpeg stitcher (FM2, ADR 0013), on the `ffmpeg-static` binary. One
+ * process per call, each bounded to one clip or one assemble.
+ */
+const stitcher = createStitcher();
+
+/**
+ * The Film render (FM6, ADR 0013): a clip per Page, one assemble, one
+ * check, one stored `film` row, then the "ready" or "did not come out"
+ * email (FM7). Clips are this machine's work, like frames, so they share
+ * the image ceiling.
+ */
+const renderFilm = inngest.createFunction(
+    {
+        id: "film-render",
+        name: "Render a Film from its frames and Narration",
+        concurrency: { limit: jobsConfig.INNGEST_CONCURRENCY_LIMIT },
+        triggers: [EVENTS["film/render"]],
+    },
+    ({ event, step }) => {
+        tagRequest(event.data.requestId);
+        return runRenderFilm(
+            {
+                db,
+                storage,
+                cache,
+                stitcher,
+                notify: { email, baseUrl: ENV.BETTER_AUTH_URL },
+            },
+            event.data,
+            step,
+            jobsConfig.AI_IMAGE_CONCURRENCY,
         );
     },
 );
@@ -188,4 +234,5 @@ export const jobFunctions = [
     editStory,
     renderEditions,
     generateFilm,
+    renderFilm,
 ];

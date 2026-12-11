@@ -1,5 +1,6 @@
 import { defineRelationsPart } from "drizzle-orm";
 import {
+    type AnyPgColumn,
     boolean,
     index,
     integer,
@@ -92,12 +93,17 @@ export const skeletonVersion = pgTable(
     ],
 );
 
-/** ADR 0002: draft → generating → ready_for_review → finalised, ↘ failed. */
+/**
+ * ADR 0002: draft → generating → ready_for_review → finalised, ↘ failed.
+ * A Film (ADR 0013) has no Preview and no Finalise: draft → generating →
+ * film_ready, ↘ failed. `film_ready` means its `film` row exists.
+ */
 export const STORY_STATUSES = [
     "draft",
     "generating",
     "ready_for_review",
     "finalised",
+    "film_ready",
     "failed",
 ] as const;
 export type StoryStatus = (typeof STORY_STATUSES)[number];
@@ -234,7 +240,7 @@ export type StoryBlueprint = {
  * Pages: the Cover's baked frame, whether the frames carry the free-tier
  * watermark, and what a Book has that the Film leaves out. Null on a Book,
  * and on a Film Story until its frames are baked. The render job reads it
- * and freezes it into the `film` row.
+ * and freezes it into the `film` row (FM6).
  */
 export type StoryFilmContent = {
     /** Private-bucket key of the Cover's frame: title over the art. */
@@ -363,6 +369,16 @@ export const story = pgTable(
         coverSceneNote: text("cover_scene_note"),
         /** What the Film job made beyond the Pages (FM5). Null on a Book. */
         filmContent: jsonb("film_content").$type<StoryFilmContent>(),
+        /**
+         * The failed Film Story this one tries again (FM6, ADR 0013):
+         * `film.retry` clones the frozen Blueprint and Brief into a new
+         * Story rather than reusing the failed one, which stays in the
+         * record, hidden from the Library. Unique, so a Story is tried
+         * again at most once and a second "Try again" finds the first.
+         */
+        retryOfStoryId: text("retry_of_story_id")
+            .unique()
+            .references((): AnyPgColumn => story.id, { onDelete: "set null" }),
         /**
          * How many Page TEXT regenerations this Story has used (S10), checked
          * against the tier's retry budget so the under-15% regeneration

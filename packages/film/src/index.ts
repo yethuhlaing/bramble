@@ -34,6 +34,7 @@ export {
     CROSSFADE_SECONDS,
     MIN_PAGE_SECONDS,
     NARRATION_TAIL_SECONDS,
+    filmSeconds,
     pageSeconds,
 } from "./length";
 export type { AssembleRequest, ClipRequest, Probe, Stitcher } from "./stitcher";

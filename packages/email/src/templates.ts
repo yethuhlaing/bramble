@@ -2,8 +2,8 @@ import type { EmailMessage } from "./types";
 
 /**
  * The messages this product sends, as plain functions from data to an
- * `EmailMessage`. No React, no MJML, no build step: there are two of them and
- * both are a greeting, a sentence and a button.
+ * `EmailMessage`. No React, no MJML, no build step: there are a handful of
+ * them and each is a greeting, a sentence or two and a button.
  *
  * Every one carries its unsubscribe link, including the "your story is ready"
  * message. It is arguably transactional — it is the result of something the
@@ -122,6 +122,112 @@ export function storyReadyEmail(input: {
             ],
             action: { label: "Look it over", url: input.storyUrl },
             footer: "You are getting this because you asked to be told when a story finishes.",
+            unsubscribeUrl: input.unsubscribeUrl,
+        }),
+        unsubscribeUrl: input.unsubscribeUrl,
+    };
+}
+
+/**
+ * "Your film is ready." Same discretion as the Book's: the child's name and
+ * the title, nothing about what it is about. Unlike a Book there is nothing
+ * to look over — a Film is made blind (ADR 0013) — so the button plays it.
+ */
+export function filmReadyEmail(input: {
+    to: string;
+    childName: string;
+    filmTitle: string | null;
+    filmUrl: string;
+    unsubscribeUrl: string;
+}): EmailMessage {
+    const title = input.filmTitle?.trim() || "A new film";
+    const subject = `${title} is ready to watch`;
+
+    const text = [
+        `${title} — the film you made for ${input.childName} — is finished and on the shelf.`,
+        "",
+        "Watch it together, or download it to send to someone.",
+        "",
+        input.filmUrl,
+        "",
+        "You are getting this because you asked to be told when something you made is ready. Turn it off in Settings:",
+        input.unsubscribeUrl,
+    ].join("\n");
+
+    return {
+        to: input.to,
+        subject,
+        text,
+        html: layout({
+            heading: `${title} is ready`,
+            body: [
+                `The film you made for <strong>${escapeHtml(input.childName)}</strong> is finished and on the shelf.`,
+                "Watch it together, or download it to send to someone.",
+            ],
+            action: { label: "Watch it", url: input.filmUrl },
+            footer: "You are getting this because you asked to be told when something you made is ready.",
+            unsubscribeUrl: input.unsubscribeUrl,
+        }),
+        unsubscribeUrl: input.unsubscribeUrl,
+    };
+}
+
+/**
+ * "Your film did not come out." A Film fails whole (ADR 0013): nothing
+ * half-made is shown and nothing is used up, and trying again starts from
+ * the plan the Guardian already confirmed. The reason given is the one the
+ * Film's own page shows, already written for a Guardian.
+ */
+export function filmFailedEmail(input: {
+    to: string;
+    childName: string;
+    filmTitle: string | null;
+    reason: string | null;
+    /**
+     * False when a safety check stopped it: the same plan gets the same
+     * answer, so the message promises no second try (as the page offers
+     * none) and the button only shows why.
+     */
+    canRetry: boolean;
+    /** The Film's page: its reason, and "Try again" when there is one. */
+    retryUrl: string;
+    unsubscribeUrl: string;
+}): EmailMessage {
+    const title = input.filmTitle?.trim() || "The film";
+    const subject = `${title} did not come out`;
+    const reason =
+        input.reason?.trim() || "Something went wrong while making it.";
+    const reassurance = input.canRetry
+        ? "Nothing was shown to a child and nothing was used up. Trying again starts from the plan you confirmed — no need to tell it twice."
+        : "Nothing was shown to a child and nothing was used up.";
+    const actionLabel = input.canRetry ? "Try again" : "See why";
+
+    const text = [
+        `${title} — the film you started for ${input.childName} — did not come out.`,
+        "",
+        reason,
+        "",
+        reassurance,
+        "",
+        input.retryUrl,
+        "",
+        "You are getting this because you asked to be told when something you made is ready. Turn it off in Settings:",
+        input.unsubscribeUrl,
+    ].join("\n");
+
+    return {
+        to: input.to,
+        subject,
+        text,
+        html: layout({
+            heading: `${title} did not come out`,
+            body: [
+                `The film you started for <strong>${escapeHtml(input.childName)}</strong> did not come out.`,
+                escapeHtml(reason),
+                reassurance,
+            ],
+            action: { label: actionLabel, url: input.retryUrl },
+            footer: "You are getting this because you asked to be told when something you made is ready.",
             unsubscribeUrl: input.unsubscribeUrl,
         }),
         unsubscribeUrl: input.unsubscribeUrl,

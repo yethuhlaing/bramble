@@ -8,6 +8,7 @@ import { createFakeCache, type FakeCache } from "@bramble/cache";
 import type { Database } from "@bramble/db";
 import { createTestDb } from "@bramble/db/testing";
 import { createFakeEmail, type FakeEmail } from "@bramble/email";
+import { createFakeStitcher, type FakeStitcher } from "@bramble/film/testing";
 import {
     createFakeJobs,
     type FakeJobs,
@@ -60,6 +61,12 @@ export type Harness = {
     payments: FakePayments;
     /** Every message the code under test tried to send (W8). */
     email: FakeEmail;
+    /**
+     * The Film stitcher (FM6): records every clip and assemble a render
+     * asked for, and can be told to answer a probe wrongly. Not on the
+     * Context — no procedure stitches; the render job is handed it.
+     */
+    stitcher: FakeStitcher;
     /** Clears fake state between tests. The database is not touched. */
     reset(): void;
 };
@@ -78,6 +85,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     const jobs = createFakeJobs({ cache, handlers: options.jobHandlers });
     const payments = createFakePayments();
     const email = createFakeEmail();
+    const stitcher = createFakeStitcher();
 
     const context: Context = {
         session: options.session ?? null,
@@ -101,6 +109,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
         jobs,
         payments,
         email,
+        stitcher,
         reset() {
             cache.reset();
             storage.reset();
@@ -108,6 +117,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
             jobs.reset();
             payments.reset();
             email.clear();
+            stitcher.reset();
         },
     };
 }
