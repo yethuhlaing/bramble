@@ -291,8 +291,7 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
             });
             h.ai.stubText(text, ALLOW);
         });
-        h.ai.stubText("the title and the dedication", {
-            title: "The Deep End",
+        h.ai.stubText("one warm sentence to the child", {
             dedication: "For Ayla.",
         });
         h.ai.stubText("The Deep End", ALLOW);

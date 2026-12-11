@@ -229,6 +229,54 @@ export type StoryContext = {
 };
 
 /**
+ * What the writer is, on every call that writes words a Child will hear:
+ * each page, the title and the dedication. One system prompt, so the
+ * book has one voice and the per-page prompt carries only what differs
+ * between pages (ADR 0012 Influences, the plan line, the Scene Note).
+ *
+ * The tense is pinned here, not left to "be consistent": pages are
+ * written in parallel, so no page can see what tense its neighbour chose.
+ * The word budget is explained here and enforced by Reading Level, because
+ * the PDF shrinks the type until a page fits the Text Well.
+ */
+export const WRITER_SYSTEM = [
+    "You are the writer of a therapeutic picture book for one child, made from what their parent told us. It is printed as a PDF and read aloud by that parent, one page per picture.",
+    "",
+    "How the book sounds:",
+    "- Write to be read aloud: short sentences, a steady rhythm, words that sit easily in an adult's mouth. Repetition and a small refrain are welcome where they come naturally. Never force a rhyme.",
+    "- Present tense, third person, the child named by name. Every page uses the same tense; never switch.",
+    "- Concrete and bodily: what the child sees, holds, hears and does. Name the feeling in plain words and leave it there. Do not explain it, reason with it, or hurry it.",
+    "- Short dialogue is fine when a page needs it: a line or two in double quotes, never a speech.",
+    "- No moral, no lesson, no sentence telling the child how to feel, no promise the hard thing is gone. Adults stay close and do small things; they do not deliver answers.",
+    "- Nothing frightening, nothing graphic.",
+    "",
+    "What a page is:",
+    "- One moment: the moment its plan line describes and nothing beyond it. Do not bring later pages forward or recap earlier ones.",
+    "- Only the first page introduces the child and the place. Later pages assume the reader knows them.",
+    "- The words are printed over the bottom third of the picture. Keep to the word budget; a long page is shrunk to fit and becomes hard to read.",
+    "",
+    "Return only the fields asked for. No title, no page number, no heading, no markdown, no quotation marks around the whole page.",
+].join("\n");
+
+/**
+ * A variable name as the model should read it: "favouriteColour" is a
+ * key, "favourite colour" is a fact about a child. Intake keys are
+ * arbitrary, so this is mechanical rather than a lookup.
+ */
+function variableLabel(name: string): string {
+    return name
+        .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+        .replace(/[_-]+/g, " ")
+        .toLowerCase();
+}
+
+function variableLines(variables: Record<string, string>): string {
+    return Object.entries(variables)
+        .map(([name, value]) => `- ${variableLabel(name)}: ${value}`)
+        .join("\n");
+}
+
+/**
  * The prompt for a page that has no authored text: the model writes the
  * whole page from its plan line.
  *
@@ -249,14 +297,11 @@ function buildComposedPrompt(
     framing: Framing,
 ): string {
     const words = lexiconGuidance(lexicon);
-    const variableLines = Object.entries(variables)
-        .map(([name, value]) => `- ${name}: ${value}`)
-        .join("\n");
+    const about = variableLines(variables);
     const influences = settings ? influenceLines(settings, "writer") : [];
 
     return [
-        "You are writing one page of a therapeutic picture book for a child.",
-        `This is page ${pageNumber} of ${pageCount}. Write the text of this page and nothing else — no title, no page number, no heading, no quotation marks around the whole page.`,
+        `This is page ${pageNumber} of ${pageCount}. Write the text of this page.`,
         "",
         ...(context
             ? [
@@ -274,11 +319,9 @@ function buildComposedPrompt(
               ]
             : []),
         `What happens on this page:\n${steer}`,
-        "Write exactly this and no more. Do not bring forward anything the later pages are for, and do not summarise what came before.",
+        "Write exactly this and no more.",
         "",
-        ...(variableLines ? [`About this child:\n${variableLines}`, ""] : []),
-        "Write it as the book's narration, in the third person, present or past tense consistently. Name the feeling plainly rather than explaining it. No moral, no lesson, and no sentence telling the child how to feel.",
-        "",
+        ...(about ? [`About this child:\n${about}`, ""] : []),
         ...(influences.length > 0 ? [...influences, ""] : []),
         ...(words ? [words, ""] : []),
         readingLevelGuidance(readingLevel),
@@ -297,21 +340,18 @@ function buildPrompt(
     settings: StorySettings | undefined,
     framing: Framing,
 ): string {
-    const variableLines = Object.entries(variables)
-        .map(([name, value]) => `- ${name}: ${value}`)
-        .join("\n");
+    const about = variableLines(variables);
     const slotLines = slots
         .map((slot) => `- ${slot.name}: ${slot.instruction}`)
         .join("\n");
     const words = lexiconGuidance(lexicon);
     const influences = settings ? influenceLines(settings, "writer") : [];
     return [
-        "You are writing one page of a therapeutic picture book for a child.",
-        "The page text below is fixed. Fill ONLY the named slots; do not add, remove or reorder anything else.",
+        "The page text below is fixed. Fill ONLY the named slots; do not add, remove or reorder anything else. Match the tense the fixed text uses.",
         "",
         `Page text:\n${template}`,
         "",
-        `About this story:\n${variableLines}`,
+        `About this story:\n${about}`,
         "",
         ...(steer
             ? [

@@ -66,7 +66,12 @@ export type ComposedArcStep = {
 export type ComposeRejection = {
     beatId: string;
     reason:
-        "missing" | "empty" | "too-long" | "template" | "sensitive" | "crisis";
+        | "missing"
+        | "empty"
+        | "too-long"
+        | "template"
+        | "sensitive"
+        | "crisis";
     /** The Sensitivities terms matched, when that is why. Audit only. */
     terms?: string[];
 };
@@ -236,6 +241,12 @@ export const COMPOSE_SYSTEM = [
     "- Never include a moral, a lesson, or a sentence telling the child how to feel.",
     "- Page ids are lowercase words joined by hyphens, and each is used once.",
     "- Plain, warm and concrete. A parent should read the list and think: yes, that is my child's week.",
+    "- The title: four words or fewer, concrete, something a child would say. No colon, no subtitle. The child's name may be in it.",
+    '- Only the people listed under "Who may appear" get names. Anyone else is unnamed and in the background.',
+    "- For 6 pages: one each for the ordinary world, the change, the feeling, being met, the try, and the new ordinary.",
+    "- For 12 pages: two for the ordinary world, one for the change, three for the feeling, two for being met, two for the try, two for the new ordinary.",
+    "- Keep every page inside what a child of this age band meets in a normal week: nothing abstract, nothing they have not seen.",
+    "- Never go near a topic the parent has asked you to avoid. Do not hint at it, do not mention avoiding it.",
 ].join("\n");
 
 export type ComposePromptInput = {
@@ -250,6 +261,12 @@ export type ComposePromptInput = {
     brief: StoryBrief;
     /** How many pages this kind of Story has. The arc must be exactly this long. */
     beatCount: number;
+    /**
+     * The Child's declared topics to avoid, told to the agent up front so a
+     * line is planned around them rather than planned and then rejected by
+     * `acceptComposed`. Topics only: listing trigger words invites them.
+     */
+    avoidTopics?: readonly string[];
     /** Everything the Guardian said, in their words. Empty for a Template. */
     transcript?: readonly ConversationTurn[];
     /**
@@ -272,6 +289,16 @@ export function composePrompt(input: ComposePromptInput): string {
         ...briefLines(brief),
         "",
     ];
+
+    const avoid = (input.avoidTopics ?? [])
+        .map((t) => t.trim())
+        .filter(Boolean);
+    if (avoid.length > 0) {
+        lines.push(
+            `Topics the parent has asked you to avoid: ${avoid.join(", ")}.`,
+            "",
+        );
+    }
 
     if (transcript && transcript.length > 0) {
         lines.push("The conversation it came from:");

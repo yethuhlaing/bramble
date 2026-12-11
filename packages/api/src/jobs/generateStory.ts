@@ -15,11 +15,13 @@ import {
     buildPagePlan,
     childDisplayName,
     influenceLines,
+    parentLetterPrompt,
     parseSkeleton,
     resolveStorySettings,
     sceneNoteSchema,
     skeletonFromArc,
     steersFrom,
+    WRITER_SYSTEM,
     type StoryContext,
     type EngineProfile,
     type IntakeAnswers,
@@ -166,6 +168,15 @@ export type LoadedStory = {
     skeletonVersionId: string | null;
     scenarioSensitive: boolean;
     scenarioTitle: string;
+    /**
+     * The title the Guardian confirmed on the Blueprint, when there is
+     * one. It is the Book's title: the cover is never asked for another.
+     */
+    blueprintTitle: string | null;
+    /** What the Story is about, for the Parent Letter. */
+    summary: string;
+    /** The confirmed plan, page by page, for the Parent Letter. Empty for a Story made before the Blueprint. */
+    letterArc: { label: string; line: string }[];
     /** The book a composed page belongs to. Absent for an authored one. */
     context: StoryContext | undefined;
     sensitivities: Sensitivities;
@@ -347,6 +358,16 @@ export async function generateStoryContent(
             skeletonVersionId: row.skeletonVersionId,
             scenarioSensitive: scenarioRow?.sensitive ?? false,
             scenarioTitle: row.blueprint?.title ?? scenarioRow?.title ?? "",
+            blueprintTitle: row.blueprint?.title ?? null,
+            summary:
+                row.blueprint?.summary ??
+                row.brief?.summary ??
+                row.situationText ??
+                "",
+            letterArc: arc.map((step) => ({
+                label: step.label,
+                line: step.line,
+            })),
             /**
              * What a composed page is written from besides its own line:
              * the book it belongs to. The authored templates used to
@@ -559,21 +580,31 @@ export async function generateStoryContent(
         // A resume keeps the title it has, edited or not; a missing
         // Cover note then falls back inside `generateCover`.
         if (loaded.hasTitle) return;
+        // The Blueprint's title is the one the Guardian confirmed, so the
+        // cover carries it as it is; only a Story with no Blueprint title
+        // (made before composition) is asked for one.
+        const keepTitle = loaded.blueprintTitle !== null;
         const { value } = await ai.text.generate(
             {
                 role: "text.bulk",
+                system: WRITER_SYSTEM,
                 schema: z.object({
-                    title: z.string().min(1),
+                    title: keepTitle
+                        ? z.string().optional()
+                        : z.string().min(1),
                     dedication: z.string().min(1),
                     // Optional for the same reason as a page's: a model
                     // that drops it costs the Cover its note, not the run.
                     coverSceneNote: sceneNoteSchema.optional(),
                 }),
                 prompt: [
-                    `Write the title and the dedication for a storybook ` +
-                        `for ${loaded.displayName} about "${loaded.scenarioTitle}". ` +
-                        `The title is short and child-facing; the dedication ` +
-                        `is one warm sentence to the child.`,
+                    keepTitle
+                        ? `The storybook for ${loaded.displayName} is called "${loaded.blueprintTitle}" and is about: ${loaded.summary}. ` +
+                          `Write its dedication: one warm sentence to the child, no title.`
+                        : `Write the title and the dedication for a storybook ` +
+                          `for ${loaded.displayName} about "${loaded.scenarioTitle}". ` +
+                          `The title is four words or fewer, concrete, something a child would say, with no colon; the dedication ` +
+                          `is one warm sentence to the child.`,
                     "",
                     ...influenceLines(loaded.settings, "writer"),
                     "",
@@ -584,11 +615,14 @@ export async function generateStoryContent(
             },
             { requestId },
         );
+        const title =
+            loaded.blueprintTitle ?? value.title ?? loaded.scenarioTitle;
         // S14 gate 2, exactly as for a Page: not-ok is never persisted.
+        // Gated on the title the cover will carry, whichever wrote it.
         const verdict = await postGenerationGate(
             ai,
             {
-                text: [value.title, value.dedication, value.coverSceneNote]
+                text: [title, value.dedication, value.coverSceneNote]
                     .filter(Boolean)
                     .join("\n"),
                 sensitivities: loaded.sensitivities,
@@ -601,7 +635,7 @@ export async function generateStoryContent(
         await db
             .update(story)
             .set({
-                title: value.title,
+                title,
                 dedication: value.dedication,
                 coverSceneNote: value.coverSceneNote ?? null,
             })
@@ -620,14 +654,14 @@ export async function generateStoryContent(
                     promptTwo: z.string().min(1),
                     promptThree: z.string().min(1),
                 }),
-                prompt:
-                    `Write the Parent Letter for the back of a storybook ` +
-                    `about "${loaded.scenarioTitle}": explain to the ` +
-                    `Guardian what the story does for the child, how to ` +
-                    `read and use it together, and give exactly three ` +
-                    `conversation prompts for after the last page. ` +
-                    `Where the letter names the child, write ` +
-                    `${loaded.displayName}.`,
+                prompt: parentLetterPrompt({
+                    title: loaded.blueprintTitle ?? loaded.scenarioTitle,
+                    displayName: loaded.displayName,
+                    childName: loaded.profile.name,
+                    ageBand: loaded.profile.ageBand,
+                    summary: loaded.summary,
+                    arc: loaded.letterArc,
+                }),
             },
             { requestId },
         );

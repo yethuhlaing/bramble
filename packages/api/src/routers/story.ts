@@ -722,6 +722,7 @@ export const storyRouter = router({
                             },
                             brief: input.brief,
                             beatCount: ARC_BEAT_COUNTS[input.kind],
+                            avoidTopics: profile.sensitivities.topicsToAvoid,
                             transcript,
                             revision: input.revision
                                 ? {

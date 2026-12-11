@@ -31,6 +31,12 @@ export type ReadingLevelRules = {
      * other direction: a Story too babyish for a Child who reads alone.
      */
     minAverageWordsPerSentence: number;
+    /**
+     * The whole page may not exceed this many words. The words are set over
+     * the Text Well, and the PDF shrinks the type until a page fits — so a
+     * page that runs long is not wrong, it is unreadable.
+     */
+    maxWordsPerPage: number;
     /** The instruction carried into the per-Page generation prompt. */
     guidance: string;
 };
@@ -40,29 +46,33 @@ export const READING_LEVEL_RULES: Record<ReadingLevel, ReadingLevelRules> = {
         maxWordsPerSentence: 8,
         maxSyllablesPerWord: 2,
         minAverageWordsPerSentence: 0,
+        maxWordsPerPage: 30,
         guidance:
-            "This child does not read yet; an adult reads aloud. Use very short sentences of at most 8 words, and only simple everyday words of one or two syllables.",
+            "This child does not read yet; an adult reads aloud. Use very short sentences of at most 8 words, and only simple everyday words of one or two syllables. The whole page is at most 30 words.",
     },
     early_reader: {
         maxWordsPerSentence: 12,
         maxSyllablesPerWord: 3,
         minAverageWordsPerSentence: 0,
+        maxWordsPerPage: 45,
         guidance:
-            "This child is just starting to read. Use short sentences of at most 12 words and familiar words of at most three syllables.",
+            "This child is just starting to read. Use short sentences of at most 12 words and familiar words of at most three syllables. The whole page is at most 45 words.",
     },
     developing_reader: {
         maxWordsPerSentence: 18,
         maxSyllablesPerWord: 4,
         minAverageWordsPerSentence: 3,
+        maxWordsPerPage: 70,
         guidance:
-            "This child reads with growing confidence. Use sentences of at most 18 words, averaging at least 3 words, and words of at most four syllables.",
+            "This child reads with growing confidence. Use sentences of at most 18 words, averaging at least 3 words, and words of at most four syllables. The whole page is at most 70 words.",
     },
     independent_reader: {
         maxWordsPerSentence: 25,
         maxSyllablesPerWord: 6,
         minAverageWordsPerSentence: 5,
+        maxWordsPerPage: 100,
         guidance:
-            "This child reads alone. Write fluent sentences of at most 25 words, averaging at least 5 words per sentence, with rich but not obscure vocabulary.",
+            "This child reads alone. Write fluent sentences of at most 25 words, averaging at least 5 words per sentence, with rich but not obscure vocabulary. The whole page is at most 100 words.",
     },
 };
 
@@ -143,6 +153,11 @@ export function checkReadingLevel(
                 );
             }
         }
+    }
+    if (totalWords > rules.maxWordsPerPage) {
+        violations.push(
+            `page has ${totalWords} words (max ${rules.maxWordsPerPage} for ${level})`,
+        );
     }
     if (sentences.length > 0) {
         const average = totalWords / sentences.length;

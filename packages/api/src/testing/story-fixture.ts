@@ -204,7 +204,9 @@ export type StoryBackMatter = {
 };
 
 export const STORY_BACK_MATTER: StoryBackMatter = {
-    title: "Ayla and the Brand-New School",
+    // The cover carries the title the Guardian confirmed on the Blueprint;
+    // the model is never asked for another, so this is the Arc's.
+    title: STORY_ARC.title,
     dedication: "For Ayla, who is braver than she knows.",
     parentLetter: {
         whatItDoes:
@@ -229,12 +231,11 @@ export function stubSafeStory(
     situation = STORY_SITUATION,
 ): void {
     h.ai.stubText(situation, ALLOW);
-    h.ai.stubText("the title and the dedication", {
-        title: STORY_BACK_MATTER.title,
+    h.ai.stubText("one warm sentence to the child", {
         dedication: STORY_BACK_MATTER.dedication,
         coverSceneNote: STORY_COVER_SCENE_NOTE,
     });
-    h.ai.stubText(STORY_BACK_MATTER.title, ALLOW);
+    h.ai.stubText(STORY_BACK_MATTER.dedication, ALLOW);
     h.ai.stubText("Parent Letter", STORY_BACK_MATTER.parentLetter);
     h.ai.stubText("This Story helps", ALLOW);
     for (const [beatId, text] of STORY_PAGES) {

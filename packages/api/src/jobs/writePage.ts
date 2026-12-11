@@ -4,6 +4,7 @@ import {
     checkReadingLevel,
     renderPageText,
     sceneNoteSchema,
+    WRITER_SYSTEM,
     type PlannedPage,
     type ReadingLevel,
     type Sensitivities,
@@ -62,9 +63,20 @@ export async function writePageText(
         // rather than the page.
         sceneNote: sceneNoteSchema.optional(),
     });
+    // The Child's topics to avoid, told up front so the page is written
+    // around them rather than written and then refused by the gate. Topics
+    // only: listing trigger words in a prompt invites them. The gate still
+    // runs on the result; this only saves it work.
+    const avoid = sensitivities.topicsToAvoid
+        .map((topic) => topic.trim())
+        .filter(Boolean);
+    const avoidLine =
+        avoid.length > 0
+            ? `\n\nNever go near these topics: ${avoid.join(", ")}. Do not hint at them and do not mention avoiding them.`
+            : "";
     const basePrompt = input.instruction
-        ? `${planned.prompt}\n\nThe parent has read this page and asked for this change: "${input.instruction}". Write the page again with that applied; keep everything they did not mention.`
-        : planned.prompt;
+        ? `${planned.prompt}${avoidLine}\n\nThe parent has read this page and asked for this change: "${input.instruction}". Write the page again with that applied; keep everything they did not mention.`
+        : `${planned.prompt}${avoidLine}`;
 
     // S5: Reading Level is measured on the output, never assumed from the
     // template (ADR 0003). A violating draft is discarded and asked for
@@ -78,6 +90,7 @@ export async function writePageText(
         const { value } = await ai.text.generate(
             {
                 role: "text.bulk",
+                system: WRITER_SYSTEM,
                 schema,
                 prompt:
                     violations.length === 0

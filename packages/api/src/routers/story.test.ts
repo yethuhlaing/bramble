@@ -145,9 +145,11 @@ describe("story router (S4 generation engine)", () => {
     const ALLOW = { allowed: true, reason: null };
 
     // S6 back matter: controlled outputs so the gate stubs can key on them.
-    const TITLE = "Ayla and the Brand-New School";
+    // The title is the Blueprint's, confirmed by the Guardian; only the
+    // dedication (and the Cover's Scene Note) is written here.
+    const TITLE = ARC.title;
     const DEDICATION = "For Ayla, who is braver than she knows.";
-    const TITLE_DEDICATION_KEY = "the title and the dedication";
+    const DEDICATION_KEY = "one warm sentence to the child";
     const PARENT_LETTER_KEY = "Parent Letter";
     const PARENT_LETTER = {
         whatItDoes:
@@ -201,11 +203,8 @@ describe("story router (S4 generation engine)", () => {
      */
     function stubSafeGeneration(situation = SITUATION) {
         h.ai.stubText(situation, ALLOW);
-        h.ai.stubText(TITLE_DEDICATION_KEY, {
-            title: TITLE,
-            dedication: DEDICATION,
-        });
-        h.ai.stubText(TITLE, ALLOW);
+        h.ai.stubText(DEDICATION_KEY, { dedication: DEDICATION });
+        h.ai.stubText(DEDICATION, ALLOW);
         h.ai.stubText(PARENT_LETTER_KEY, PARENT_LETTER);
         h.ai.stubText("This Story helps", ALLOW);
         for (const [beatId, text] of PAGES) {
@@ -748,6 +747,11 @@ describe("story router (S4 generation engine)", () => {
         await h.caller.characterSheet.generate({ childId: guarded.id });
         const story = await startStory(guarded.id);
         stubSafeGeneration();
+        // Same key, registered after: the fake keeps one stub per key, so
+        // this replaces the safe dedication with one the blocklist catches.
+        h.ai.stubText(DEDICATION_KEY, {
+            dedication: "For Ayla and her brand-new school.",
+        });
         await h.caller.story.generate({
             childId: guarded.id,
             storyId: story.id,
@@ -756,8 +760,8 @@ describe("story router (S4 generation engine)", () => {
             childId: guarded.id,
             storyId: story.id,
         });
-        // The stubbed title contains "Brand-New": the gate discards it and the
-        // generation is a recorded failure, never a surfaced title.
+        // The stubbed dedication contains "brand-new": the gate discards it
+        // and the generation is a recorded failure, never a surfaced title.
         expect(after.status).toBe("failed");
         expect(after.failureReason).toContain("sensitivity_blocklist");
         expect(after.title).toBeNull();
