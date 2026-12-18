@@ -12,13 +12,13 @@ persists across every book.
 **Account Holder**:
 The person who owns an account, its billing and its children's profiles. May be
 a Guardian, a Clinician or a Gifter.
-_Avoid_: user, owner, customer
+*Avoid*: user, owner, customer
 
 **Guardian**:
 An adult with authority over a Child, able to consent on their behalf. May be a
 parent, grandparent, foster carer or adoptive parent. Usually but not always
 the Account Holder.
-_Avoid_: parent (fine in interface copy, never in the model), caregiver
+*Avoid*: parent (fine in interface copy, never in the model), caregiver
 
 **Guardianship**:
 The link granting an adult authority over a Child. Granted, transferred and
@@ -28,13 +28,13 @@ Character Sheet and Library when the adults around them change.
 **Child**:
 The person a story is about and whose likeness is its Hero. Never holds an
 account, never signs in, never has contact details recorded.
-_Avoid_: kid, subject, recipient
+*Avoid*: kid, subject, recipient
 
 **Clinician**:
 An Account Holder who generates stories for children under professional care
 rather than their own. A therapist, preschool teacher, OT or paediatric
 practitioner.
-_Avoid_: practitioner, therapist, professional
+*Avoid*: practitioner, therapist, professional
 
 **Caseload**:
 The set of Children a Clinician may generate for, each admitted by explicit
@@ -50,7 +50,7 @@ through a Guardian's shared link, never by creating a profile.
 The durable record of one Child — their name, age, pronouns, appearance,
 family, world and reading level. Built once and reused by every Story. The
 product promise is that it is never re-entered.
-_Avoid_: Story DNA (good marketing, ambiguous in the model), character data
+*Avoid*: Story DNA (good marketing, ambiguous in the model), character data
 
 **Profile Version**:
 An immutable snapshot of a Profile. A Child's hair changes and they get older;
@@ -68,7 +68,7 @@ Never assumed, never defaulted to a mother and a father.
 **Sensitivities**:
 Topics, words and triggers a Guardian has declared off-limits for one Child.
 A hard constraint on generation, distinct from platform-wide safety rules.
-_Avoid_: blocklist, filters, preferences
+*Avoid*: blocklist, filters, preferences
 
 **Lexicon**:
 The family's own words, reused verbatim in a Story: each term pairs what we
@@ -76,14 +76,14 @@ would say with what this family says — "Baba", not "Dad"; "Wubbie", not "the
 blanket". At most six. Declared by a Guardian, so part of the Profile and
 versioned with it; moderated on entry and on every edit, because it is
 written straight into a Child's Book.
-_Avoid_: vocabulary (that is Reading Level), glossary, nicknames
+*Avoid*: vocabulary (that is Reading Level), glossary, nicknames
 
 **Temperament**:
 A Guardian's declared account of how their Child copes — approach or avoid,
 self-soothes or needs an adult, whether humour helps. Part of a Profile, in
 plain language, never a clinical label or a score. Selects the Variant of a
 Beat. Not yet captured (E18, R2).
-_Avoid_: personality, assessment, profile type
+*Avoid*: personality, assessment, profile type
 
 **Observation**:
 Something the product inferred rather than was told, carrying its source and
@@ -114,7 +114,7 @@ summary of what this Story is about, plus a handful of labelled notes. The
 only thing a Story is composed from besides the Profile. The agent chooses
 its own labels — there is no fixed set of fields, because there is no fixed
 set of situations (ADR 0009).
-_Avoid_: form, answers, intake
+*Avoid*: form, answers, intake
 
 **Arc**:
 The shape of one Story, composed for one Child from its Brief: a working
@@ -124,7 +124,7 @@ the conversation, and a page can be added, rewritten or removed up to that
 ceiling until the Story is finalised. The Arc is what a Guardian
 confirms, what is frozen on the Story at start, and the only thing each page
 is generated from.
-_Avoid_: outline, structure, skeleton
+*Avoid*: outline, structure, skeleton
 
 **Plan Line**:
 What one page of the Story does for this Child, in a sentence, as the
@@ -134,13 +134,13 @@ Blueprint changes the Book. Every line is capped short, stripped of template
 syntax, and re-checked against the Child's Sensitivities and Crisis Routing
 before a Guardian sees it and again on the way into the Story; one that fails
 is replaced by the plain arc's line for its position.
-_Avoid_: beat text, page summary, caption
+*Avoid*: beat text, page summary, caption
 
 **Scene Note**:
 What the illustrator is told about one page: the moment, who is in it, the
 framing and the Text Well, written by the agent from the page's text. The
 page's words are never sent to the illustrator, so no lettering is painted.
-_Avoid_: image prompt, caption, description
+*Avoid*: image prompt, caption, description
 
 **Plain arc**:
 The generic arc a Story falls back to, line by line, when a composed line is
@@ -148,7 +148,7 @@ refused or the agent cannot be reached at all. Deliberately dull and always
 complete: a Guardian is left with a plan they can read and correct, never an
 error. The Blueprint says which lines are theirs and which are the plain
 ones.
-_Avoid_: default, fallback story
+*Avoid*: default, fallback story
 
 **Beat**:
 One ordered narrative moment: one page, one Plan Line. The unit an Arc is
@@ -162,7 +162,7 @@ Brief and a few plain prompts, they change it to fit, and from there the
 Story is composed exactly as a conversation's is. A Template contributes the
 Brief and nothing else: it is not a ready-made book and not a kind of Story
 (ADR 0009).
-_Avoid_: preset, canned story, topic, category
+*Avoid*: preset, canned story, topic, category
 
 **Skeleton** / **Variant**:
 Historical. The authored, psychologist-reviewed structure a Story used to be
@@ -180,7 +180,7 @@ never a truncated one (ADR 0004). The Full Book is twelve.
 What a Guardian types, in their own words. Recorded verbatim on the Story as
 the record of what was asked for. A Situation is theirs; a Brief is what we
 understood of it.
-_Avoid_: prompt, request, query
+*Avoid*: prompt, request, query
 
 **Composer**:
 The open text entry a Guardian meets first, on the Home and at the head of
@@ -205,7 +205,7 @@ row with its own address (`/stories/new/<id>`): the turns, the Brief and the
 plan live on it, the server appends to it, and a Guardian can close the
 laptop and reopen the same telling. A Guardian may have several, one per
 thing they wanted to tell. The reply streams as it is written.
-_Avoid_: chat, assistant, interview, session
+*Avoid*: chat, assistant, interview, session
 
 **Blueprint**:
 The plan shown before generation, and the one screen a Story is configured
@@ -216,7 +216,7 @@ it starts, as the record of what was confirmed — and, for a composed Story,
 as the only record of the Arc it was generated from. An edit made by talking
 after the Preview amends it, so it stays the record of the Story as it now
 stands.
-_Avoid_: plan, preview (Preview is reading the Story itself)
+*Avoid*: plan, preview (Preview is reading the Story itself)
 
 **Crisis Routing**:
 Halting generation and surfacing real-world resources when an input signals
@@ -235,37 +235,37 @@ never what it is about: Format, Mood, Setting, Light and Season. Every one has
 a default, none is asked before the first Preview (ADR 0008), all live in the
 Brief, are shown on the Blueprint and are frozen when the Story starts. Per
 Story only; never an account default (ADR 0011).
-_Avoid_: options, preferences, style, config
+*Avoid*: options, preferences, style, config
 
 **Influence**:
 What one Story Setting value contributes to generation: a short fragment for
 the writer and one for the illustrator, appended to a generic system prompt.
 Data, not code; one per value.
-_Avoid_: modifier, prompt snippet, style prompt
+*Avoid*: modifier, prompt snippet, style prompt
 
 **Format**:
 The shape of a Book's page: portrait, landscape or square. Decides the size
 every illustration and the Cover are drawn at, the geometry of every Edition
 and the reader's layout. Character Sheets are not pages and keep their own
 shape.
-_Avoid_: ratio, aspect, orientation, screen size
+*Avoid*: ratio, aspect, orientation, screen size
 
 **Mood**:
 The single emotional register of a Story: gentle, playful, brave, cosy or
 silly. Shapes the prose and the lighting, palette and pacing of the art,
 never the drawing style, which is the House Style's.
-_Avoid_: tone, vibe, feel
+*Avoid*: tone, vibe, feel
 
 **Setting**:
 Where a Story's pictures live: everyday, nature, dreamlike or adventure.
 Distinct from World Details, which are the real people, pets and things in
 the Child's life.
-_Avoid_: world, scene type, theme, backdrop
+*Avoid*: world, scene type, theme, backdrop
 
 **Light**:
 The time of day the pictures are lit for: morning, daylight, golden hour,
 dusk or night.
-_Avoid_: lighting, palette, time
+*Avoid*: lighting, palette, time
 
 **Season**:
 The season the pictures are set in: spring, summer, autumn or winter.
@@ -286,7 +286,7 @@ The canonical visual reference for one Hero or Supporting Cast member, fixed
 from Profile traits and reused on every page of every Book. Keeping a Child
 recognisable across pages and across years is the product's central
 difficulty.
-_Avoid_: reference image, model sheet, avatar
+*Avoid*: reference image, model sheet, avatar
 
 **House Style**:
 The single visual style every illustration is drawn in. Owned, not chosen —
@@ -304,7 +304,7 @@ The quiet band at the bottom of every illustration, about a third of its
 height, that the illustrator leaves free of faces, objects and lettering so
 the page's words can be set over it. On the Cover it sits at the top, for the
 title. The same place on every page; never a choice.
-_Avoid_: caption area, text box, overlay, safe zone
+*Avoid*: caption area, text box, overlay, safe zone
 
 ### The thing being made
 
@@ -312,7 +312,7 @@ _Avoid_: caption area, text box, overlay, safe zone
 A Skeleton filled with one Profile Version and one Intake. Mutable while in
 progress: pages can be regenerated and text edited. Becomes a Book when
 finalised.
-_Avoid_: draft, project, generation
+*Avoid*: draft, project, generation
 
 **Book**:
 A finalised, immutable Story. The thing a Child reads and re-reads. Later
@@ -340,37 +340,37 @@ the Voice, and receives a finished Film. Nothing in it is generated as
 motion; only the camera moves. The Parent Letter is not in it. Sits in the
 Library beside the Books. Short (at most six pages) or full (at most
 twelve), like a Book.
-_Avoid_: video, animation, clip, AI video, video edition
+*Avoid*: video, animation, clip, AI video, video edition
 
 **Camera Move**:
 How the still art of one Page is moved on screen in a Film: a slow push, a
 drift, a settle. Chosen by rule from the Page's position and the Mood, never
 by the agent and never told to the illustrator. Applied to the picture,
 never to the people in it.
-_Avoid_: animation, effect, Ken Burns
+*Avoid*: animation, effect, Ken Burns
 
 **Narration**:
 The spoken reading of one Page of a Film, in the Voice chosen for it,
 generated once and kept with the Page like its art. Sets each Page's length
 on screen. A Guardian's own voice is a later thing (E8.2).
-_Avoid_: TTS, audio, voiceover
+*Avoid*: TTS, audio, voiceover
 
 **Form**:
 Whether a Story is being made into a Book or a Film. Fixed when the Story is
 started by which door was taken; never changed. Distinct from kind (short or
 full) and from Format (the page's shape).
-_Avoid_: type, mode, output, medium
+*Avoid*: type, mode, output, medium
 
 **Voice**:
 The stock voice a Film is narrated in. A Story Setting of a Film only,
 chosen on the Blueprint before generation, since there is no Preview to
 change it after.
-_Avoid_: narrator, speaker, TTS voice
+*Avoid*: narrator, speaker, TTS voice
 
 **Ambience**:
 One licensed background track chosen by a Film's Mood, played low under the
 Narration. Never generated, never in the reader.
-_Avoid_: soundtrack, music, score
+*Avoid*: soundtrack, music, score
 
 **Cover**:
 A Book's title and hero illustration.
@@ -382,14 +382,14 @@ doing, how to use it, and prompts for the conversation that follows.
 **Finalise**:
 Approving a Story and locking it into a Book, which renders its Editions. The
 point after which content stops changing.
-_Avoid_: approve and lock, publish, complete
+*Avoid*: approve and lock, publish, complete
 
 **Revision**:
 A new Story cloned from a Book's frozen Blueprint and pages so a Guardian can
 keep editing — rewrite, add or remove a page, change a Story Setting — and
 finalise a new Book. The original Book is untouched (ADR 0002) and both sit
 in the Library.
-_Avoid_: edit, new version, update
+*Avoid*: edit, new version, update
 
 **Preview**:
 Reading a Story in full before finalising it. A Guardian always previews
@@ -403,7 +403,7 @@ doors — make a Book, make a Film — plus the Children the stories are about
 and the shelf of Books and Films made so far. It used to be an illustrated room
 whose furniture was the navigation; that read as a product for the child,
 and the person signing in is the parent. The drawing stayed, the room went.
-_Avoid_: dashboard, app home, portal
+*Avoid*: dashboard, app home, portal
 
 **The hand**:
 Bramble's design language. Ink on paper rather than flat pastel cartoon: one
@@ -411,12 +411,12 @@ stroke weight, one marker colour, hard ink shadows instead of blurs, pencil
 marginalia, and icons drawn in-house rather than taken from an icon set.
 Night is the default page and the switch turns it over. Defined in
 `packages/ui/src/styles/globals.css` and shown at `/design`.
-_Avoid_: theme, skin, style guide
+*Avoid*: theme, skin, style guide
 
 **Waitlist**:
 The pre-launch list of adults who left an email on the landing page. A
 Waitlist entry is not an account and is linked to no Child.
-_Avoid_: waiting list, leads, subscribers
+*Avoid*: waiting list, leads, subscribers
 
 ### Continuity and commerce
 
@@ -439,7 +439,7 @@ season.
 A Guardian's answer to whether a Book helped — yes, no, or not sure — asked at
 most once per Book and never required. Append-only; an input to the next
 Story for that Child. Not yet asked (E19, R3).
-_Avoid_: feedback, rating, review
+*Avoid*: feedback, rating, review
 
 **Arc Library**:
 Not built. A set of topic-agnostic arc shapes, authored and clinically signed
