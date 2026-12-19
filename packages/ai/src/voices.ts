@@ -7,7 +7,9 @@
  * sends; the name and description are what a Guardian reads.
  *
  * Every entry is an ElevenLabs premade voice, available to every account
- * without cloning. Four, not forty: a Guardian is choosing a reader for a
+ * without cloning. Check ids against `GET /v1/voices` (category "premade"):
+ * ElevenLabs retires old defaults (e.g. Rachel) into the Voice Library, and
+ * free-tier keys get 402 on library voices. Four, not forty: a Guardian is choosing a reader for a
  * bedtime story, not browsing a catalogue. A Guardian's own voice is E8.2.
  */
 export type NarrationVoice = {
@@ -21,12 +23,12 @@ export type NarrationVoice = {
 
 export const NARRATION_VOICES: readonly NarrationVoice[] = [
     {
-        id: "21m00Tcm4TlvDq8ikWAM",
-        name: "Rachel",
-        description: "Calm and warm, an even bedtime pace.",
+        id: "EXAVITQu4vr4xnSDxMaL",
+        name: "Sarah",
+        description: "Calm and reassuring, an even bedtime pace.",
     },
     {
-        id: "JBFqnCBsd6RMkjVDRZzC",
+        id: "JBFqnCBsd6RMkjVDRZzb",
         name: "George",
         description: "Deep and unhurried, a storyteller by the fire.",
     },
