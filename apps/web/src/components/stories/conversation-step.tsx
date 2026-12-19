@@ -1,7 +1,7 @@
 "use client";
 
 import { Mascot } from "@bramble/ui/components/brand/mascot";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { SquiggleWord } from "@/components/chrome/page";
 import type { ChatTurn, ThreadSummary } from "@/types/stories";
@@ -27,13 +27,16 @@ import { ThreadList } from "./thread-list";
  * Pip's face beside our lines — not by switching to a handwriting font for
  * the half of the screen a parent most needs to read.
  *
- * **The shape is a chat, so it is laid out like one.** The composer is
- * pinned to the bottom of the viewport and the transcript scrolls under it,
- * which is what every messaging app on the parent's phone already does. It
- * used to sit in the document flow below the conversation: on the fourth
- * turn, at night, answering a question meant scrolling to find the box that
- * answers it. The way back is a plain pill at the top instead of a
- * handwritten note at the foot — see `furniture.tsx`.
+ * **The shape is a chat, so it is laid out like one.** The transcript is
+ * its own scrolling region between the top of the screen and the composer,
+ * it opens at its foot — the latest line, the box under it — and the lines
+ * stack up from the bottom, which is what every messaging app on the
+ * parent's phone already does. It used to be the page that scrolled, from
+ * the top: on the fourth turn, at night, and on every reload of a long
+ * telling, reaching the question meant scrolling past everything already
+ * said. The heading scrolls away with the first lines, so a long
+ * conversation has the whole screen. The way back is a plain pill at the
+ * top instead of a handwritten note at the foot — see `furniture.tsx`.
  *
  * `streamed` is the agent's reply as it is being written. It is shown in
  * the same bubble the finished line will occupy, so nothing jumps when the
@@ -85,14 +88,31 @@ export function ConversationStep({
 }) {
     const ready = draft.trim().length >= 2 && !working;
     const opening = transcript.length === 0;
-    const endRef = useRef<HTMLDivElement | null>(null);
+    const scrollRef = useRef<HTMLDivElement | null>(null);
 
-    // A new line should bring itself into view: the box is pinned to the
-    // bottom and the answer arrives above it, off-screen otherwise. The
-    // streamed text grows as it is written, so this follows that too.
+    const toFoot = (behavior: ScrollBehavior) => {
+        const region = scrollRef.current;
+        if (!region) return;
+        region.scrollTo({ top: region.scrollHeight, behavior });
+    };
+
+    // Open at the foot, before the first paint: a telling picked up again
+    // from its address should show its last line, not its first.
+    useLayoutEffect(() => {
+        toFoot("instant");
+    }, []);
+
+    // A new line should bring itself into view: the box is at the bottom
+    // and the answer arrives above it, off-screen otherwise.
     useEffect(() => {
-        endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-    }, [transcript.length, working, streamed]);
+        toFoot("smooth");
+    }, [transcript.length, working]);
+
+    // The streamed text grows as it is written, so this follows that too —
+    // plainly, because smoothing every phrase would lag behind the writing.
+    useEffect(() => {
+        toFoot("instant");
+    }, [streamed]);
 
     const send = () => {
         if (!ready) return;
@@ -101,56 +121,63 @@ export function ConversationStep({
 
     return (
         <main className={SHELL_CHAT}>
-            <div className="flex flex-col gap-5 pt-6">
-                {onBack ? <BackLink onBack={onBack} /> : null}
-                <header>
-                    <p className="eyebrow text-coral">Tonight</p>
-                    <h1 className="mt-2 text-3xl">
-                        What&rsquo;s going on with{" "}
-                        <SquiggleWord>{childName}</SquiggleWord>?
-                    </h1>
-                    <p className="mt-2 max-w-prose text-muted-foreground">
-                        {note ??
-                            (form === "film"
-                                ? "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan — and the film is made from that plan as it stands."
-                                : "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made.")}
-                    </p>
-                </header>
+            {/* Everything above the composer scrolls here, not the page, so
+                the composer keeps the foot of the screen and the transcript
+                is opened at its end. */}
+            <div
+                ref={scrollRef}
+                className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
+            >
+                <div className="flex flex-col gap-5 pt-6">
+                    {onBack ? <BackLink onBack={onBack} /> : null}
+                    <header>
+                        <p className="eyebrow text-coral">Tonight</p>
+                        <h1 className="mt-2 text-3xl">
+                            What&rsquo;s going on with{" "}
+                            <SquiggleWord>{childName}</SquiggleWord>?
+                        </h1>
+                        <p className="mt-2 max-w-prose text-muted-foreground">
+                            {note ??
+                                (form === "film"
+                                    ? "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan — and the film is made from that plan as it stands."
+                                    : "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made.")}
+                        </p>
+                    </header>
+                </div>
+
+                {/* The conversation itself, between the heading and the box.
+                `flex-1` with `justify-end` is what stacks the lines up from
+                the foot on a short conversation; on a long one the section
+                is taller than the region and simply scrolls. */}
+                <section
+                    aria-live="polite"
+                    aria-label="The conversation so far"
+                    className="flex flex-1 flex-col justify-end gap-5 py-7"
+                >
+                    {transcript.map((turn, index) => (
+                        <Bubble
+                            key={index}
+                            turn={turn}
+                            // Only the last line animates in; replaying the
+                            // whole transcript on every render would be a
+                            // fairground, not a conversation.
+                            fresh={index === transcript.length - 1}
+                        />
+                    ))}
+                    {working ? <Answering text={streamed ?? ""} /> : null}
+                </section>
+
+                {opening && threads.length > 0 ? (
+                    <div className="pb-5">
+                        <ThreadList threads={threads} />
+                    </div>
+                ) : null}
             </div>
 
-            {/* The conversation itself, between the heading and the box.
-                `flex-1` is what gives the composer the bottom of the screen
-                on a short conversation and keeps it there on a long one. */}
-            <section
-                aria-live="polite"
-                aria-label="The conversation so far"
-                className="flex flex-1 flex-col gap-5 py-7"
-            >
-                {transcript.map((turn, index) => (
-                    <Bubble
-                        key={index}
-                        turn={turn}
-                        // Only the last line animates in; replaying the
-                        // whole transcript on every render would be a
-                        // fairground, not a conversation.
-                        fresh={index === transcript.length - 1}
-                    />
-                ))}
-                {working ? <Answering text={streamed ?? ""} /> : null}
-                <div ref={endRef} />
-            </section>
-
-            {opening && threads.length > 0 ? (
-                <div className="pb-5">
-                    <ThreadList threads={threads} />
-                </div>
-            ) : null}
-
-            {/* The composer, pinned. The negative inset lets its backdrop
-                run to the edges of the column while the field keeps the
-                page's gutter. */}
+            {/* The composer: the last thing on the screen, holding its own
+                space under the transcript. */}
             <form
-                className="sticky bottom-0 z-10 -mx-5 flex flex-col gap-3 bg-gradient-to-t from-background via-background to-transparent px-5 pt-6 pb-5 sm:-mx-8 sm:px-8"
+                className="flex shrink-0 flex-col gap-3 pt-3 pb-5"
                 onSubmit={(event) => {
                     event.preventDefault();
                     send();

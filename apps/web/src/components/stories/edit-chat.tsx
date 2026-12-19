@@ -39,7 +39,7 @@ export default function EditChat({
     const router = useRouter();
     const queryClient = useQueryClient();
     const [draft, setDraft] = useState("");
-    const endRef = useRef<HTMLDivElement | null>(null);
+    const scrollRef = useRef<HTMLDivElement | null>(null);
 
     const thread = useQuery(
         trpc.story.editThread.queryOptions({ childId, storyId }),
@@ -84,8 +84,14 @@ export default function EditChat({
         }),
     );
 
+    // The thread opens at its foot and stays there as it grows: the newest
+    // line is the one a Guardian is waiting on. Scrolled on the region
+    // itself rather than `scrollIntoView`, which would also drag the page
+    // around the panel on a phone.
     useEffect(() => {
-        endRef.current?.scrollIntoView({ block: "end" });
+        const region = scrollRef.current;
+        if (!region) return;
+        region.scrollTo({ top: region.scrollHeight, behavior: "instant" });
     }, [transcript.length, pending, say.isPending]);
 
     const send = () => {
@@ -107,8 +113,9 @@ export default function EditChat({
             </header>
 
             <div
+                ref={scrollRef}
                 aria-live="polite"
-                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-3"
+                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 py-3"
             >
                 {transcript.length === 0 && !pending ? (
                     <p className="text-sm text-muted-foreground">
@@ -135,7 +142,6 @@ export default function EditChat({
                         ))}
                     </p>
                 ) : null}
-                <div ref={endRef} />
             </div>
 
             <form

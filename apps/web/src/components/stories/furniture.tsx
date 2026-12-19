@@ -17,7 +17,16 @@ export const SHELL =
  * composer is the last thing and it holds its own space.
  */
 export const SHELL_CHAT =
-    "relative mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 sm:px-8";
+    "relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-5 sm:px-8";
+
+/**
+ * The Blueprint's frame: wider than the rest of the flow, because on a
+ * large screen the plan and the choices sit side by side. No tail padding
+ * for the same reason the chat has none — its one loud button is pinned to
+ * the foot and holds its own space.
+ */
+export const SHELL_WIDE =
+    "relative mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-5 pt-8 sm:px-8";
 
 /* A choice is paper laid on the page: the panel's soft lift, rising a touch
    under the hand instead of the old drawn drop-shadow. */
@@ -111,7 +120,15 @@ export function BackLink({
     );
 }
 
-/** One line of the Blueprint's `<dl>`: the term, the thing, and an action. */
+/**
+ * One line of the Blueprint's `<dl>`: the term, the thing, and an action.
+ *
+ * The term sits beside the thing when the `<dl>` is wide enough and above
+ * it when it is not. That is decided by the panel's own width, not the
+ * viewport's (`@container` on the `<dl>`), because the Blueprint's choices
+ * live in a narrow side column on a wide screen, and a term beside a row
+ * of pills there would leave the pills no room.
+ */
 export function Row({
     term,
     action,
@@ -122,7 +139,7 @@ export function Row({
     children: React.ReactNode;
 }) {
     return (
-        <div className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:gap-6">
+        <div className="flex flex-col gap-1 px-5 py-4 @md:flex-row @md:gap-6">
             <dt className="text-muted-foreground w-32 shrink-0 text-sm font-semibold uppercase tracking-wide">
                 {term}
             </dt>

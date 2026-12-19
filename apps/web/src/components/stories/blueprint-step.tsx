@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { SquiggleWord } from "@/components/chrome/page";
 import type { HomeChild } from "@/types/home";
+import type { FilmChoices } from "@/types/films";
 import type {
     BlueprintView,
     BriefNote,
@@ -18,15 +19,14 @@ import { useTRPC } from "@/utils/trpc";
 
 import { FilmChoiceRows } from "./film-choices";
 import {
-    canMakeFilm,
-    choose,
-    confirmedAs,
-    planRewritten,
-    shownChoices,
-    UNTOUCHED,
-    type FilmConfirmation,
-} from "./film-confirmation";
-import { BackLink, NOTE_LINK, PRIMARY, QUIET, Row, SHELL } from "./furniture";
+    BackLink,
+    NOTE_LINK,
+    PRIMARY,
+    QUIET,
+    Row,
+    SHELL,
+    SHELL_WIDE,
+} from "./furniture";
 import { PipAtWork, PlanSketch } from "./plan-sketch";
 import { SettingsStrip } from "./settings-strip";
 
@@ -50,12 +50,25 @@ import { SettingsStrip } from "./settings-strip";
  * (ADR 0008): a Guardian reading "Using: your words" is the moment they
  * think of one.
  *
+ * **Two columns on a wide screen.** The plan — what it is, what it is
+ * about, who is in it, the arc — is read; the choices — how it looks, who
+ * reads it, the family's words — are set. They are different kinds of
+ * thing, so on a large screen they sit side by side, the plan on the left
+ * and the choices on the right, and the one loud button is pinned to the
+ * foot. It used to be one long column, and on a Film the choices alone ran
+ * past a screen: a Guardian scrolled through every pill to find out whether
+ * there was anything left to do. On a phone the two stack, plan first, and
+ * the button stays pinned.
+ *
  * **A Film's Blueprint** (ADR 0013) is this same screen with `form="film"`:
  * rendered by `film.blueprint` from the thread rather than from the browser,
  * so what a Guardian confirms is the plan that is made. It adds the Voice
  * picker and the Ambience switch, shows every Story Setting open as an
- * explicit choice, says plainly that nothing can be changed after, and will
- * not make anything until `film.confirmSettings` has recorded the lot. The
+ * explicit choice, and says plainly that nothing can be changed after.
+ * "Make the film" is the confirmation: it hands the choices on screen to
+ * `film.confirmSettings`, which records them on the thread, and then to
+ * `film.generate`, which refuses a thread that has none — the server's
+ * rule is unchanged, only the separate "these are right" tap is gone. The
  * Arc is corrected exactly as a Book's is ("Tell us what to change" goes to
  * `story.plan`, which saves it to the thread). The summary and the notes are
  * read back rather than edited: a Film's Blueprint is rendered from the
@@ -104,7 +117,12 @@ export function BlueprintStep({
     onStartOver: () => void;
     /** Hands a Guardian's correction back to the agent. */
     onRevise: (instruction: string) => void;
-    onMake: () => void;
+    /**
+     * Makes it. A Film carries the choices on screen, which the flow
+     * records before it generates (ADR 0013); a Book carries nothing, its
+     * Brief being already in hand.
+     */
+    onMake: (choices: FilmChoices | null) => void;
 }) {
     const trpc = useTRPC();
     const queryClient = useQueryClient();
@@ -145,46 +163,25 @@ export function BlueprintStep({
         : trpc.story.blueprint.queryKey();
 
     /**
-     * The Film's choices and whether they are confirmed (`film-confirmation`).
-     * Nothing is shown before the Blueprint arrives with the preselection —
-     * the thread's settings, the first Voice, Ambience on — so a tap always
-     * edits what is on screen. Any tap unconfirms, and so does a plan
-     * rewritten under it: `story.plan` writes the Brief back to the thread,
-     * so the choices must be confirmed onto it again.
+     * The Film's choices as tapped here, over the Blueprint's preselection —
+     * the thread's settings, the first Voice, Ambience on. Nothing is shown
+     * before the Blueprint arrives with that preselection, so a tap always
+     * edits what is on screen, and what is on screen is what "Make the
+     * film" records and makes. A plan rewritten under the choices (which
+     * writes the Brief back to the thread) does not move them: they are
+     * recorded over it again at the button.
      */
-    const [confirmation, setConfirmation] =
-        useState<FilmConfirmation>(UNTOUCHED);
-    const [planShown, setPlanShown] = useState(arc);
-    if (planShown !== arc) {
-        setPlanShown(arc);
-        if (film) setConfirmation(planRewritten);
-    }
+    const [picked, setPicked] = useState<FilmChoices | null>(null);
     const filmBlueprint = filmQuery.data?.blueprint ?? null;
-    const choices = shownChoices(
-        confirmation,
-        filmBlueprint
+    const choices: FilmChoices | null =
+        picked ??
+        (filmBlueprint
             ? {
                   settings: filmBlueprint.settings,
                   voice: filmBlueprint.voice,
                   ambience: filmBlueprint.ambience,
               }
-            : null,
-    );
-    const settingsConfirmed = canMakeFilm(confirmation, {
-        serverConfirmed: filmQuery.data?.settingsConfirmed ?? false,
-    });
-
-    const confirm = useMutation(
-        trpc.film.confirmSettings.mutationOptions({
-            onSuccess: (_result, { settings, voice, ambience }) => {
-                setConfirmation((state) =>
-                    confirmedAs(state, { settings, voice, ambience }),
-                );
-                queryClient.invalidateQueries({ queryKey: blueprintKey });
-            },
-            onError: (error) => toast.error(error.message),
-        }),
-    );
+            : null);
 
     /**
      * The Film's Blueprint is keyed on the thread, not on the plan, so a
@@ -249,7 +246,7 @@ export function BlueprintStep({
     }
 
     return (
-        <main className={SHELL}>
+        <main className={SHELL_WIDE}>
             <BackLink onBack={onBack} label="The conversation" />
             <header>
                 <p className="eyebrow text-coral">Before we make it</p>
@@ -266,140 +263,134 @@ export function BlueprintStep({
 
             {safety ? <SafetyNotice safety={safety} /> : null}
 
-            <dl className="sketch-panel divide-rule flex flex-col divide-y divide-dashed">
-                <Row
-                    term={film ? "The film" : "The story"}
-                    action={
-                        <button
-                            type="button"
-                            onClick={onStartOver}
-                            className={NOTE_LINK}
-                        >
-                            Change
-                        </button>
-                    }
-                >
-                    <span className="font-display text-xl">
-                        {blueprint.title}
-                    </span>
-                    <span className="text-muted-foreground block text-sm">
-                        {blueprint.template
-                            ? `Started from the ${blueprint.template.title} template`
-                            : "Written from what you told us"}
-                    </span>
-                </Row>
-
-                <Row term="What it's about">
-                    {film ? (
-                        <span className="block">{blueprint.summary}</span>
-                    ) : (
-                        <BriefSummary
-                            summary={brief.summary}
-                            onChange={(summary) =>
-                                onBriefChange({ ...brief, summary })
-                            }
-                        />
-                    )}
-                </Row>
-
-                <Row
-                    term="Who's in it"
-                    action={
-                        <Link
-                            href={`/children/${childId}`}
-                            className={NOTE_LINK}
-                        >
-                            Change
-                        </Link>
-                    }
-                >
-                    {blueprint.cast.join(", ")}
-                </Row>
-
-                <Row term="The arc">
-                    <Arc
-                        childName={child.name}
-                        arc={blueprint.arc}
-                        composed={blueprint.composed === true}
-                        composing={composing}
-                        onRevise={onRevise}
-                    />
-                </Row>
-
-                {film && blueprint.notes.length > 0 ? (
-                    <Row term="What you told us">
-                        <ReadNotes notes={blueprint.notes} />
-                    </Row>
-                ) : null}
-                {!film && brief.notes && brief.notes.length > 0 ? (
-                    <Row term="What you told us">
-                        <NoteList
-                            notes={brief.notes}
-                            onChange={(notes) =>
-                                onBriefChange({ ...brief, notes })
-                            }
-                        />
-                    </Row>
-                ) : null}
-
-                {film ? (
-                    choices ? (
-                        <FilmChoiceRows
-                            choices={choices}
-                            voices={filmQuery.data?.voices ?? []}
-                            confirmed={settingsConfirmed}
-                            confirming={confirm.isPending}
-                            onChange={(next) =>
-                                setConfirmation((state) => choose(state, next))
-                            }
-                            onConfirm={() => {
-                                if (!conversationId) return;
-                                confirm.mutate({
-                                    childId,
-                                    conversationId,
-                                    ...choices,
-                                });
-                            }}
-                        />
-                    ) : null
-                ) : (
-                    <Row term="How it looks">
-                        <SettingsStrip
-                            settings={brief.settings}
-                            onChange={(settings) =>
-                                onBriefChange({ ...brief, settings })
-                            }
-                        />
-                    </Row>
-                )}
-
-                <Row term="Your words">
-                    <LexiconEditor
-                        childName={child.name}
-                        lexicon={blueprint.lexicon}
-                        busy={saveLexicon.isPending}
-                        onSave={(lexicon) =>
-                            saveLexicon.mutate({ childId, lexicon })
+            {/* The plan on the left, the choices on the right; one column
+                on anything narrower than a laptop. Each panel is a
+                container, so its rows lay themselves out by its own
+                width (see `Row`). */}
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+                <dl className="sketch-panel divide-rule @container flex flex-col divide-y divide-dashed">
+                    <Row
+                        term={film ? "The film" : "The story"}
+                        action={
+                            <button
+                                type="button"
+                                onClick={onStartOver}
+                                className={NOTE_LINK}
+                            >
+                                Change
+                            </button>
                         }
-                    />
-                </Row>
-            </dl>
+                    >
+                        <span className="font-display text-xl">
+                            {blueprint.title}
+                        </span>
+                        <span className="text-muted-foreground block text-sm">
+                            {blueprint.template
+                                ? `Started from the ${blueprint.template.title} template`
+                                : "Written from what you told us"}
+                        </span>
+                    </Row>
 
-            {film ? (
-                <p className="text-muted-foreground max-w-prose text-sm">
-                    A film cannot be changed after this point. It is made from
-                    this plan exactly as it stands, so this is the moment to
-                    read it through.
-                </p>
-            ) : null}
+                    <Row term="What it's about">
+                        {film ? (
+                            <span className="block">{blueprint.summary}</span>
+                        ) : (
+                            <BriefSummary
+                                summary={brief.summary}
+                                onChange={(summary) =>
+                                    onBriefChange({ ...brief, summary })
+                                }
+                            />
+                        )}
+                    </Row>
 
-            <div className="mt-auto flex flex-wrap items-center gap-5">
+                    <Row
+                        term="Who's in it"
+                        action={
+                            <Link
+                                href={`/children/${childId}`}
+                                className={NOTE_LINK}
+                            >
+                                Change
+                            </Link>
+                        }
+                    >
+                        {blueprint.cast.join(", ")}
+                    </Row>
+
+                    <Row term="The arc">
+                        <Arc
+                            childName={child.name}
+                            arc={blueprint.arc}
+                            composed={blueprint.composed === true}
+                            composing={composing}
+                            onRevise={onRevise}
+                        />
+                    </Row>
+
+                    {film && blueprint.notes.length > 0 ? (
+                        <Row term="What you told us">
+                            <ReadNotes notes={blueprint.notes} />
+                        </Row>
+                    ) : null}
+                    {!film && brief.notes && brief.notes.length > 0 ? (
+                        <Row term="What you told us">
+                            <NoteList
+                                notes={brief.notes}
+                                onChange={(notes) =>
+                                    onBriefChange({ ...brief, notes })
+                                }
+                            />
+                        </Row>
+                    ) : null}
+                </dl>
+
+                <dl
+                    aria-label={
+                        film ? "How the film is made" : "How the story is made"
+                    }
+                    className="sketch-panel divide-rule @container flex flex-col divide-y divide-dashed"
+                >
+                    {film ? (
+                        choices ? (
+                            <FilmChoiceRows
+                                choices={choices}
+                                voices={filmQuery.data?.voices ?? []}
+                                onChange={setPicked}
+                            />
+                        ) : null
+                    ) : (
+                        <Row term="How it looks">
+                            <SettingsStrip
+                                settings={brief.settings}
+                                onChange={(settings) =>
+                                    onBriefChange({ ...brief, settings })
+                                }
+                            />
+                        </Row>
+                    )}
+
+                    <Row term="Your words">
+                        <LexiconEditor
+                            childName={child.name}
+                            lexicon={blueprint.lexicon}
+                            busy={saveLexicon.isPending}
+                            onSave={(lexicon) =>
+                                saveLexicon.mutate({ childId, lexicon })
+                            }
+                        />
+                    </Row>
+                </dl>
+            </div>
+
+            {/* The one loud button, pinned to the foot so it is in reach
+                from anywhere on the plan. The negative inset lets its
+                backdrop run to the edges of the column. */}
+            <div className="sticky bottom-0 z-10 -mx-5 mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 bg-gradient-to-t from-background via-background to-transparent px-5 pt-8 pb-5 sm:-mx-8 sm:px-8">
                 <button
                     type="button"
-                    onClick={onMake}
-                    disabled={
-                        working || composing || (film && !settingsConfirmed)
-                    }
+                    onClick={() => onMake(film ? choices : null)}
+                    disabled={working || composing || (film && !choices)}
                     className={PRIMARY}
                 >
                     {film
@@ -410,9 +401,10 @@ export function BlueprintStep({
                           ? "Off to the drawing desk…"
                           : "Make the story"}
                 </button>
-                {film && !settingsConfirmed ? (
-                    <span className="text-muted-foreground text-sm">
-                        Confirm the choices above first.
+                {film ? (
+                    <span className="text-muted-foreground max-w-prose text-sm">
+                        It is made from this plan and these choices exactly as
+                        they stand, and cannot be changed after.
                     </span>
                 ) : null}
             </div>

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { SquiggleWord } from "@/components/chrome/page";
+import type { FilmChoices } from "@/types/films";
 import type { HomeChild } from "@/types/home";
 import type {
     BriefNote,
@@ -220,6 +221,14 @@ export default function StoryFlow({
     const filmStart = useMutation(
         trpc.film.start.mutationOptions({ onError: complain }),
     );
+    /**
+     * The choices on the Blueprint, recorded on the thread at the button
+     * (ADR 0013): "Make the film" is the confirmation, and `film.generate`
+     * refuses a thread that has not had one.
+     */
+    const filmConfirm = useMutation(
+        trpc.film.confirmSettings.mutationOptions({ onError: complain }),
+    );
     const filmGenerate = useMutation(
         trpc.film.generate.mutationOptions({ onError: complain }),
     );
@@ -227,6 +236,7 @@ export default function StoryFlow({
         ensureSheet.isPending ||
         start.isPending ||
         generate.isPending ||
+        filmConfirm.isPending ||
         filmGenerate.isPending;
 
     /**
@@ -431,15 +441,20 @@ export default function StoryFlow({
         setArc(result.arc);
     }
 
-    async function begin() {
+    async function begin(choices: FilmChoices | null) {
         if (!childId || !brief || !arc) return;
         if (film) {
-            // Made blind (ADR 0013): the Blueprint was confirmed on the
-            // server, and `film.generate` refuses otherwise.
-            if (!storyId) {
+            // Made blind (ADR 0013): the choices on screen are recorded on
+            // the thread first, and `film.generate` refuses otherwise.
+            if (!storyId || !conversationId || !choices) {
                 toast.error("This film's telling was lost. Start it again.");
                 return;
             }
+            await filmConfirm.mutateAsync({
+                childId,
+                conversationId,
+                ...choices,
+            });
             await filmGenerate.mutateAsync({ childId, storyId });
             router.push(`/films/${storyId}?child=${childId}`);
             return;
@@ -605,7 +620,7 @@ export default function StoryFlow({
                 })
             }
             onRevise={(instruction) => safely(writePlan(instruction))}
-            onMake={() => safely(begin())}
+            onMake={(choices) => safely(begin(choices))}
         />
     );
 }

@@ -4,7 +4,7 @@ import type { StorySettings } from "@bramble/story";
 
 import type { FilmChoices, VoiceOption } from "@/types/films";
 
-import { QUIET, Row } from "./furniture";
+import { Row } from "./furniture";
 import { SettingsStrip } from "./settings-strip";
 
 /**
@@ -12,25 +12,20 @@ import { SettingsStrip } from "./settings-strip";
  * page rather than folded behind "Change how it looks", the Voice that reads
  * it, and whether an Ambience plays under the reading. Every one is
  * preselected — the thread's settings, the first committed Voice, Ambience
- * on — so a tired Guardian confirms in one tap, and nothing is made until
- * they have. The pills are the Book's settings strip's, so the two doors
- * feel like one product.
+ * on — so a tired Guardian has nothing to do here unless something is
+ * wrong. "Make the film" records whatever is on screen as the confirmed
+ * choices and makes the Film from them in one tap: there is no separate
+ * confirm step, because the button is the confirmation. The pills are the
+ * Book's settings strip's, so the two doors feel like one product.
  */
 export function FilmChoiceRows({
     choices,
     voices,
-    confirmed,
-    confirming,
     onChange,
-    onConfirm,
 }: {
     choices: FilmChoices;
     voices: readonly VoiceOption[];
-    /** `film.confirmSettings` has recorded exactly these choices. */
-    confirmed: boolean;
-    confirming: boolean;
     onChange: (next: FilmChoices) => void;
-    onConfirm: () => void;
 }) {
     return (
         <>
@@ -103,29 +98,6 @@ export function FilmChoiceRows({
                         but the reading.
                     </p>
                 </fieldset>
-            </Row>
-
-            <Row term="Confirm">
-                <div className="flex flex-wrap items-center gap-3">
-                    <button
-                        type="button"
-                        onClick={onConfirm}
-                        disabled={confirmed || confirming}
-                        aria-busy={confirming}
-                        className={QUIET}
-                    >
-                        {confirmed
-                            ? "Confirmed ✓"
-                            : confirming
-                              ? "Keeping these…"
-                              : "These are right"}
-                    </button>
-                    <span className="text-muted-foreground text-sm">
-                        {confirmed
-                            ? "The look, the voice and the ambience are set."
-                            : "Nothing is made until these are confirmed."}
-                    </span>
-                </div>
             </Row>
         </>
     );
