@@ -43,14 +43,16 @@ await fanOut(
 );
 ```
 
-### The ceiling is configuration, not a constant
+### The ceiling is passed in, not hard-coded here
 
 `INNGEST_CONCURRENCY_LIMIT` must sit below **both** the provider rate limit
 and the Inngest plan's concurrent-step allowance. Both move without any code
-changing — the Hobby plan allows 5 concurrent steps and Pro 100, as of
-November 2026, and those numbers are worth re-checking against the account's
-billing page rather than trusted from here. A constant in the source would be
-wrong the first time either changes.
+in this package changing — the Hobby plan allows 5 concurrent steps and Pro
+100, as of November 2026, and those numbers are worth re-checking against the
+account's billing page rather than trusted from here. So this package takes
+the value in `JobsConfig`; the application sets it from
+`JOB_CONCURRENCY_LIMIT` in `packages/ai/src/limits.ts`, where every
+concurrency ceiling is tuned.
 
 ## Events
 

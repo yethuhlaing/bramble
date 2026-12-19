@@ -15,13 +15,6 @@ export type JobsConfig = {
      */
     INNGEST_CONCURRENCY_LIMIT: number;
     /**
-     * How many text model calls one generation run may have in flight at
-     * once, and how many image calls. Separate because the two providers
-     * have separate rate limits (ADR 0012's pipeline interleaves them).
-     */
-    AI_TEXT_CONCURRENCY: number;
-    AI_IMAGE_CONCURRENCY: number;
-    /**
      * Signature verification is mandatory everywhere except local development.
      * Set to true only for `NODE_ENV === "development"`.
      */

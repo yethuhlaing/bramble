@@ -22,9 +22,9 @@ if (ENV.NEXT_PUBLIC_SENTRY_DSN) {
     });
 }
 
-if (ENV.NEXT_PUBLIC_POSTHOG_KEY) {
-    posthog.init(ENV.NEXT_PUBLIC_POSTHOG_KEY, {
-        api_host: ENV.NEXT_PUBLIC_POSTHOG_HOST,
+if (ENV.BRAMBLE_PUBLIC_POSTHOG_PROJECT_TOKEN) {
+    posthog.init(ENV.BRAMBLE_PUBLIC_POSTHOG_PROJECT_TOKEN, {
+        api_host: ENV.BRAMBLE_PUBLIC_POSTHOG_HOST,
         capture_pageview: "history_change",
         // No child's name, photograph or story text ever reaches an analytics
         // vendor. Autocapture would send form values and element text verbatim.

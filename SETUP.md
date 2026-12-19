@@ -68,7 +68,7 @@ Order matters — later steps depend on earlier ones.
 1. [app.inngest.com](https://app.inngest.com) → create app
     - `INNGEST_EVENT_KEY` — Manage → Event Keys
     - `INNGEST_SIGNING_KEY` — Manage → Signing Key
-2. `INNGEST_CONCURRENCY_LIMIT` — default `4`. Check your plan's concurrent-step allowance (Hobby ~5, Pro ~100 as of Nov 2026 — verify on their pricing page) and the fal rate limit; set below both.
+2. `JOB_CONCURRENCY_LIMIT` in `packages/ai/src/limits.ts` — default `4` (not an env var). Check your plan's concurrent-step allowance (Hobby ~5, Pro ~100 as of Nov 2026 — verify on their pricing page) and the fal rate limit; set below both. `AI_CONCURRENCY` in the same file caps text and image calls per run.
 3. Local dev: `pnpm dev` starts the Inngest dev server alongside the web app
    (it is `@bramble/jobs`'s own `dev` task), pointed at
    `http://localhost:3000/api/inngest`. Its UI is on `http://localhost:8288`.
@@ -82,7 +82,7 @@ Order matters — later steps depend on earlier ones.
 ## 7. Observability (optional — blank disables each)
 
 - **Sentry**: [sentry.io](https://sentry.io) → new Next.js project → DSN → `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` (same value)
-- **PostHog**: [posthog.com](https://posthog.com) → project → `NEXT_PUBLIC_POSTHOG_KEY`. `NEXT_PUBLIC_POSTHOG_HOST` defaults to US cloud.
+- **PostHog**: [posthog.com](https://posthog.com) → project → `BRAMBLE_PUBLIC_POSTHOG_PROJECT_TOKEN`. `BRAMBLE_PUBLIC_POSTHOG_HOST` defaults to US cloud. On Vercel the PostHog integration (prefix `BRAMBLE_`) sets both.
 
 ## 8. Test database (for `pnpm test`)
 

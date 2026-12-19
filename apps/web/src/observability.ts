@@ -15,9 +15,9 @@ import { ENV } from "./env.server";
  */
 
 /** Null when no project key is configured, which is the local default. */
-export const posthog: PostHog | null = ENV.NEXT_PUBLIC_POSTHOG_KEY
-    ? new PostHog(ENV.NEXT_PUBLIC_POSTHOG_KEY, {
-          host: ENV.NEXT_PUBLIC_POSTHOG_HOST,
+export const posthog: PostHog | null = ENV.BRAMBLE_PUBLIC_POSTHOG_PROJECT_TOKEN
+    ? new PostHog(ENV.BRAMBLE_PUBLIC_POSTHOG_PROJECT_TOKEN, {
+          host: ENV.BRAMBLE_PUBLIC_POSTHOG_HOST,
           // Jobs run in short-lived invocations; batching would lose events.
           flushAt: 1,
           flushInterval: 0,

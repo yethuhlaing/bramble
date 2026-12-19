@@ -28,6 +28,11 @@ export {
     type SpeechRate,
     type TextRate,
 } from "./cost";
+export {
+    AI_CONCURRENCY,
+    JOB_CONCURRENCY_LIMIT,
+    type AiConcurrency,
+} from "./limits";
 export { mp3DurationSeconds } from "./mp3";
 export {
     AiError,

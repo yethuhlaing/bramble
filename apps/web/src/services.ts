@@ -1,4 +1,8 @@
-import { createAi } from "@bramble/ai";
+import {
+    AI_CONCURRENCY,
+    createAi,
+    JOB_CONCURRENCY_LIMIT,
+} from "@bramble/ai";
 import { runEditStory } from "@bramble/api/jobs/editStory";
 import { runGenerateFilm } from "@bramble/api/jobs/generateFilm";
 import { runGenerateStory } from "@bramble/api/jobs/generateStory";
@@ -67,9 +71,7 @@ export const ai = createAi(ENV, storage, {
 export const jobsConfig = {
     INNGEST_EVENT_KEY: ENV.INNGEST_EVENT_KEY,
     INNGEST_SIGNING_KEY: ENV.INNGEST_SIGNING_KEY,
-    INNGEST_CONCURRENCY_LIMIT: ENV.INNGEST_CONCURRENCY_LIMIT ?? 4,
-    AI_TEXT_CONCURRENCY: ENV.AI_TEXT_CONCURRENCY ?? 8,
-    AI_IMAGE_CONCURRENCY: ENV.AI_IMAGE_CONCURRENCY ?? 8,
+    INNGEST_CONCURRENCY_LIMIT: JOB_CONCURRENCY_LIMIT,
     // Signature verification is mandatory everywhere else. This flag is
     // derived from NODE_ENV and nothing else.
     INNGEST_ALLOW_UNSIGNED: isDevelopment,
@@ -108,10 +110,7 @@ const generateStory = inngest.createFunction(
             },
             event.data,
             step,
-            {
-                text: jobsConfig.AI_TEXT_CONCURRENCY,
-                image: jobsConfig.AI_IMAGE_CONCURRENCY,
-            },
+            AI_CONCURRENCY,
         );
     },
 );
@@ -129,10 +128,7 @@ const editStory = inngest.createFunction(
     },
     ({ event, step }) => {
         tagRequest(event.data.requestId);
-        return runEditStory({ db, ai, cache, storage }, event.data, step, {
-            text: jobsConfig.AI_TEXT_CONCURRENCY,
-            image: jobsConfig.AI_IMAGE_CONCURRENCY,
-        });
+        return runEditStory({ db, ai, cache, storage }, event.data, step, AI_CONCURRENCY);
     },
 );
 
@@ -180,10 +176,7 @@ const generateFilm = inngest.createFunction(
             },
             event.data,
             step,
-            {
-                text: jobsConfig.AI_TEXT_CONCURRENCY,
-                image: jobsConfig.AI_IMAGE_CONCURRENCY,
-            },
+            AI_CONCURRENCY,
         );
     },
 );
@@ -219,7 +212,7 @@ const renderFilm = inngest.createFunction(
             },
             event.data,
             step,
-            jobsConfig.AI_IMAGE_CONCURRENCY,
+            AI_CONCURRENCY.image,
         );
     },
 );

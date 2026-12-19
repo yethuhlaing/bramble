@@ -7,8 +7,6 @@ const base: JobsConfig = {
     INNGEST_EVENT_KEY: "event-key",
     INNGEST_SIGNING_KEY: "signkey-prod-abc",
     INNGEST_CONCURRENCY_LIMIT: 4,
-    AI_TEXT_CONCURRENCY: 2,
-    AI_IMAGE_CONCURRENCY: 2,
     INNGEST_ALLOW_UNSIGNED: false,
 };
 
