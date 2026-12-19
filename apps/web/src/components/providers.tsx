@@ -27,6 +27,12 @@ export default function Providers({ children }: { children: React.ReactNode }) {
             enableSystem
             disableTransitionOnChange
             storageKey="bramble-theme"
+            // Browser copy as data block: silences React 19's script-tag warning.
+            scriptProps={
+                typeof window === "undefined"
+                    ? undefined
+                    : { type: "application/json" }
+            }
         >
             <QueryClientProvider client={queryClient}>
                 <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>

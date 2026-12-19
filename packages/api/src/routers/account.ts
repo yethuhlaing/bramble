@@ -98,13 +98,14 @@ export const accountRouter = router({
      * Then the `user` row, whose own cascades remove the sessions, the OAuth
      * accounts and any Guardianship rows not already gone.
      *
-     * Polar is deliberately untouched. It is the source of truth for who paid
-     * (S12), the unlock is a single payment rather than a subscription, so
-     * there is nothing left running to cancel — and the receipt is Polar's
-     * record, not ours to delete. The screen says so before this runs.
+     * Polar first: this bypasses Better Auth, so the Polar plugin's delete
+     * hook never runs. A leftover customer blocks the email from signing up
+     * again. Orders and receipts stay at Polar.
      */
     delete: protectedProcedure.mutation(async ({ ctx }) => {
         const userId = ctx.session.user.id;
+        await ctx.payments.forgetAccountHolder(userId);
+
         const { orphaned, shared } = await partitionChildren(ctx.db, userId);
 
         // Storage before rows, for the same reason `child.delete` does it:

@@ -1,4 +1,5 @@
-import { createPolarCore } from "@polar-sh/sdk/2026-10";
+import { createPolarCore, errors } from "@polar-sh/sdk/2026-10";
+import { deleteExternalCustomers } from "@polar-sh/sdk/2026-10/services/customers";
 import { createOrdersService } from "@polar-sh/sdk/2026-10/services/orders";
 
 /**
@@ -22,6 +23,8 @@ export const PRO_PRODUCT_ID = "your-product-id";
 export type Payments = {
     /** Has this Account Holder completed the one-off unlock? */
     hasUnlocked(accountHolderId: string): Promise<boolean>;
+    /** Deletes their Polar customer, so the email can sign up again. */
+    forgetAccountHolder(accountHolderId: string): Promise<void>;
 };
 
 export function createPolarClient(config: { POLAR_ACCESS_TOKEN: string }) {
@@ -35,7 +38,9 @@ export function createPolarClient(config: { POLAR_ACCESS_TOKEN: string }) {
 export function createPayments(config: {
     POLAR_ACCESS_TOKEN: string;
 }): Payments {
-    const orders = createOrdersService(createPolarClient(config));
+    const client = createPolarClient(config);
+    const orders = createOrdersService(client);
+    const deleteCustomer = deleteExternalCustomers(client);
     return {
         async hasUnlocked(accountHolderId) {
             const result = await orders.list({
@@ -45,6 +50,14 @@ export function createPayments(config: {
                 limit: 1,
             });
             return result.items.length > 0;
+        },
+        async forgetAccountHolder(accountHolderId) {
+            try {
+                await deleteCustomer(accountHolderId);
+            } catch (error) {
+                if (error instanceof errors.ResourceNotFound) return;
+                throw error;
+            }
         },
     };
 }
@@ -66,6 +79,12 @@ export function createFakePayments(): FakePayments {
                 throw new Error("Polar is unreachable");
             }
             return unlocked.has(accountHolderId);
+        },
+        async forgetAccountHolder(accountHolderId) {
+            if (unreachable) {
+                throw new Error("Polar is unreachable");
+            }
+            unlocked.delete(accountHolderId);
         },
         setUnlocked(accountHolderId) {
             unlocked.add(accountHolderId);
