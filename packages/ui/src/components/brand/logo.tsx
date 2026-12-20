@@ -8,7 +8,7 @@ import * as React from "react";
  *
  * Also exported as `apps/web/public/mark.svg` — keep the path in step.
  */
-const LEAF = "M12 12 C 11.6 7 14 3 19 3 C 19 8 16.6 11.4 12 12 Z";
+const LEAF = "M13 10.8 C 12.4 6.6 14.6 3 19.2 3 C 19.2 7.8 16.9 10.8 13 10.8 Z";
 
 function BrambleMark({
     className,
