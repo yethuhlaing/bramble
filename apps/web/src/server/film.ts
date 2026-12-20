@@ -48,7 +48,7 @@ export async function loadFilmPage(
     return { kind: "missing" };
 }
 
-/** The thread a draft Film Story is still being told on, if any. */
+/** The thread a draft Film Story was forked from, if any. */
 export async function conversationOfFilmStory(
     childId: string,
     storyId: string,

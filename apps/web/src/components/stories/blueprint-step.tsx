@@ -1,8 +1,9 @@
 "use client";
 
+import { NARRATION_VOICES } from "@bramble/ai/voices";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { SquiggleWord } from "@/components/chrome/page";
@@ -60,27 +61,25 @@ import { SettingsStrip } from "./settings-strip";
  * there was anything left to do. On a phone the two stack, plan first, and
  * the button stays pinned.
  *
- * **A Film's Blueprint** (ADR 0013) is this same screen with `form="film"`:
- * rendered by `film.blueprint` from the thread rather than from the browser,
- * so what a Guardian confirms is the plan that is made. It adds the Voice
- * picker and the Ambience switch, shows every Story Setting open as an
- * explicit choice, and says plainly that nothing can be changed after.
- * "Make the film" is the confirmation: it hands the choices on screen to
- * `film.confirmSettings`, which records them on the thread, and then to
- * `film.generate`, which refuses a thread that has none — the server's
- * rule is unchanged, only the separate "these are right" tap is gone. The
- * Arc is corrected exactly as a Book's is ("Tell us what to change" goes to
- * `story.plan`, which saves it to the thread). The summary and the notes are
- * read back rather than edited: a Film's Blueprint is rendered from the
- * thread, and nothing saves a Brief line there without rewriting the plan,
- * so the way to correct one is the conversation.
+ * **Book or Film is chosen here** (ADR 0013, amended), and only here: a
+ * two-way control at the head of the choices, Book by default. Choosing
+ * Film adds the Voice picker and the Ambience switch, shows every Story
+ * Setting open as an explicit choice, and says plainly that nothing can be
+ * changed after. Switching back and forth is free and loses nothing: the
+ * Brief, the Arc and the transcript are the thread's. "Make the film" is
+ * the confirmation: the flow forks the thread (`film.start`), hands the
+ * choices on screen to `film.confirmSettings`, and then to `film.generate`,
+ * which refuses a thread that has none. The summary and the notes are read
+ * back rather than edited on a Film, because the fork reads the Brief from
+ * the thread: the way to correct one is the conversation.
  */
 
 const LEXICON_MAX_TERMS = 6;
 
 export function BlueprintStep({
-    form = "book",
-    conversationId = null,
+    form,
+    formFixed,
+    onFormChange,
     childId,
     child,
     brief,
@@ -95,10 +94,11 @@ export function BlueprintStep({
     onRevise,
     onMake,
 }: {
-    /** Which door this is (ADR 0013). */
-    form?: "book" | "film";
-    /** The thread a Film's Blueprint is rendered from. */
-    conversationId?: string | null;
+    /** What it will be made as. Chosen here. */
+    form: "book" | "film";
+    /** The thread already holds a Film Story, so the choice is made. */
+    formFixed: boolean;
+    onFormChange: (form: "book" | "film") => void;
     childId: string;
     child: HomeChild;
     /** What we understood. Correctable here, line by line. */
@@ -132,9 +132,10 @@ export function BlueprintStep({
      * Re-rendering costs nothing, so it happens on every correction. It needs
      * an Arc to render, so it waits for the agent's first pass — after which
      * changing a note redraws the same plan against the new Brief without
-     * asking the agent anything.
+     * asking the agent anything. One query for both Forms: a Film's plan is
+     * the same plan, and its choices sit beside it.
      */
-    const bookQuery = useQuery(
+    const query = useQuery(
         trpc.story.blueprint.queryOptions(
             {
                 childId,
@@ -143,56 +144,28 @@ export function BlueprintStep({
                 arc: arc ?? { title: "", beats: [] },
                 templateId,
             },
-            { enabled: !film && arc !== null },
+            { enabled: arc !== null },
         ),
     );
-    /**
-     * A Film's is rendered from the thread, where `story.plan` wrote the
-     * plan and `film.confirmSettings` writes the choices (ADR 0013).
-     */
-    const filmQuery = useQuery(
-        trpc.film.blueprint.queryOptions(
-            { childId, conversationId: conversationId ?? "" },
-            { enabled: film && arc !== null && conversationId !== null },
-        ),
-    );
-    const query = film ? filmQuery : bookQuery;
     const blueprint: BlueprintView | null = query.data?.blueprint ?? null;
-    const blueprintKey = film
-        ? trpc.film.blueprint.queryKey()
-        : trpc.story.blueprint.queryKey();
+    const blueprintKey = trpc.story.blueprint.queryKey();
 
     /**
-     * The Film's choices as tapped here, over the Blueprint's preselection —
-     * the thread's settings, the first Voice, Ambience on. Nothing is shown
-     * before the Blueprint arrives with that preselection, so a tap always
-     * edits what is on screen, and what is on screen is what "Make the
-     * film" records and makes. A plan rewritten under the choices (which
-     * writes the Brief back to the thread) does not move them: they are
-     * recorded over it again at the button.
+     * The Film's choices as tapped here, over the preselection — the plan's
+     * settings, the first committed Voice, Ambience on — so a tired Guardian
+     * has nothing to do here unless something is wrong. What is on screen is
+     * what "Make the film" records and makes.
      */
     const [picked, setPicked] = useState<FilmChoices | null>(null);
-    const filmBlueprint = filmQuery.data?.blueprint ?? null;
     const choices: FilmChoices | null =
         picked ??
-        (filmBlueprint
+        (blueprint
             ? {
-                  settings: filmBlueprint.settings,
-                  voice: filmBlueprint.voice,
-                  ambience: filmBlueprint.ambience,
+                  settings: blueprint.settings,
+                  voice: NARRATION_VOICES[0]!.id,
+                  ambience: true,
               }
             : null);
-
-    /**
-     * The Film's Blueprint is keyed on the thread, not on the plan, so a
-     * plan rewritten by the conversation is read again here.
-     */
-    useEffect(() => {
-        if (!film || arc === null) return;
-        queryClient.invalidateQueries({
-            queryKey: trpc.film.blueprint.queryKey(),
-        });
-    }, [film, arc, queryClient, trpc]);
 
     /**
      * A new family word is a new Profile Version (ADR 0002, 0007), and the
@@ -351,11 +324,19 @@ export function BlueprintStep({
                     }
                     className="sketch-panel divide-rule @container flex flex-col divide-y divide-dashed"
                 >
+                    <Row term="Make it a">
+                        <FormChoice
+                            form={form}
+                            fixed={formFixed}
+                            onChange={onFormChange}
+                        />
+                    </Row>
+
                     {film ? (
                         choices ? (
                             <FilmChoiceRows
                                 choices={choices}
-                                voices={filmQuery.data?.voices ?? []}
+                                voices={NARRATION_VOICES}
                                 onChange={setPicked}
                             />
                         ) : null
@@ -409,6 +390,62 @@ export function BlueprintStep({
                 ) : null}
             </div>
         </main>
+    );
+}
+
+/**
+ * Book or Film: the one choice point (ADR 0013, amended). Two pills, Book
+ * pressed by default. Fixed once the thread holds a Film Story, because the
+ * fork is the irreversible step and a thread makes one thing.
+ */
+function FormChoice({
+    form,
+    fixed,
+    onChange,
+}: {
+    form: "book" | "film";
+    fixed: boolean;
+    onChange: (form: "book" | "film") => void;
+}) {
+    const options = [
+        { value: "book", label: "Book", note: "read together, page by page" },
+        { value: "film", label: "Film", note: "read aloud over its pictures" },
+    ] as const;
+    return (
+        <fieldset className="flex flex-col gap-1.5">
+            <legend className="sr-only">Book or film</legend>
+            <div
+                role="radiogroup"
+                aria-label="Book or film"
+                className="flex flex-wrap gap-2"
+            >
+                {options.map((option) => {
+                    const selected = form === option.value;
+                    return (
+                        <button
+                            key={option.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            disabled={fixed && !selected}
+                            onClick={() => onChange(option.value)}
+                            className={`rounded-full border-2 px-4 py-1 text-sm font-semibold transition duration-fast ease-gentle disabled:opacity-40 ${
+                                selected
+                                    ? "border-ink bg-primary text-primary-foreground"
+                                    : "border-ink/20 bg-card hover:border-ink/50"
+                            }`}
+                        >
+                            {option.label}
+                        </button>
+                    );
+                })}
+            </div>
+            <p className="text-muted-foreground text-sm">
+                {fixed
+                    ? "This telling is already a film."
+                    : options.find((option) => option.value === form)?.note}
+            </p>
+        </fieldset>
     );
 }
 

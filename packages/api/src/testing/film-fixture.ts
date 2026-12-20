@@ -14,8 +14,9 @@ import {
 } from "./story-fixture";
 
 /**
- * A Film, end to end, for caller tests (FM6/FM7): a Child with a Character
- * Sheet, a Film telling confirmed on its Blueprint, and both Film jobs run
+ * A Film, end to end, for caller tests (FM4/FM6/FM7): a Child with a
+ * Character Sheet, a Conversation forked into a Film and confirmed on its
+ * Blueprint, and both Film jobs run
  * inline the way `story/generate` runs in the Finalise tests — the
  * generation publishes the render, and the render runs on the spot.
  */
@@ -106,7 +107,51 @@ export async function createFilmChild(
     return view.id;
 }
 
-/** A Film telling, talked through, planned and confirmed: ready to make. */
+/**
+ * A Conversation talked through the one door (`story.converse`) in one
+ * turn the agent found enough, and planned. The thread every Film test
+ * forks from. With no compose stub the plan is the plain arc, which is
+ * still a plan.
+ */
+export async function plannedThread(
+    h: AuthedHarness,
+    childId: string,
+    kind: "short" | "full" = "short",
+): Promise<string> {
+    h.ai.stubText(STORY_SITUATION, ALLOW);
+    h.ai.stubText(TURN_KEY, {
+        summary: STORY_BRIEF.summary,
+        notes: STORY_BRIEF.notes,
+        reply: "I have enough. Shall I plan it?",
+        enough: true,
+    });
+    const turn = await h.caller.story.converse({
+        childId,
+        text: STORY_SITUATION,
+    });
+    if (turn.outcome !== "ready") {
+        throw new Error(`the telling did not reach ready: ${turn.outcome}`);
+    }
+    await h.caller.story.plan({
+        childId,
+        kind,
+        brief: STORY_BRIEF,
+        conversationId: turn.conversationId,
+    });
+    return turn.conversationId;
+}
+
+/** A planned Conversation, forked into a Film on the Blueprint. */
+export async function forkedFilm(
+    h: AuthedHarness,
+    childId: string,
+    kind: "short" | "full" = "short",
+): Promise<{ storyId: string; conversationId: string }> {
+    const conversationId = await plannedThread(h, childId, kind);
+    return h.caller.film.start({ childId, conversationId, kind });
+}
+
+/** A Film telling, talked through, planned, forked and confirmed: ready to make. */
 export async function confirmedFilm(
     h: AuthedHarness,
     childId: string,
@@ -116,25 +161,7 @@ export async function confirmedFilm(
         ambience?: boolean;
     } = {},
 ): Promise<{ storyId: string; conversationId: string }> {
-    const started = await h.caller.film.start({ childId, kind: "short" });
-    h.ai.stubText(STORY_SITUATION, ALLOW);
-    h.ai.stubText(TURN_KEY, {
-        summary: STORY_BRIEF.summary,
-        notes: STORY_BRIEF.notes,
-        reply: "I have enough. Shall I plan it?",
-        enough: true,
-    });
-    await h.caller.film.converse({
-        childId,
-        conversationId: started.conversationId,
-        text: STORY_SITUATION,
-    });
-    await h.caller.story.plan({
-        childId,
-        kind: "short",
-        brief: STORY_BRIEF,
-        conversationId: started.conversationId,
-    });
+    const started = await forkedFilm(h, childId);
     await h.caller.film.confirmSettings({
         childId,
         conversationId: started.conversationId,

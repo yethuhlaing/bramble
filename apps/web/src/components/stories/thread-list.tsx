@@ -1,18 +1,19 @@
 "use client";
 
-import type { Route } from "next";
 import Link from "next/link";
 
+import { conversationHref } from "@/components/chrome/nav";
 import type { ThreadSummary } from "@/types/stories";
 
 /**
- * Where you left off.
+ * The desk: where you left off.
  *
  * A Conversation is a row with its own address now, which only matters if
  * there is a way back to it. This is that way: the Guardian's own opening
- * line, because that is what they will recognise, and the time, because at
- * ten o'clock "an hour ago" is the whole of what distinguishes two tellings
- * about the same child.
+ * line, because that is what they will recognise, the Child it is for, and
+ * the time, because at ten o'clock "an hour ago" is the whole of what
+ * distinguishes two tellings about the same child. Book and Film together:
+ * a telling is not one or the other until the Blueprint.
  *
  * It draws nothing when there is nothing to come back to — an empty "recent"
  * heading on a first run is furniture explaining itself.
@@ -20,25 +21,29 @@ import type { ThreadSummary } from "@/types/stories";
 export function ThreadList({
     threads,
     withChildName = false,
-    title = "Pick up where you left off",
+    title = "On the desk",
+    limit = 6,
 }: {
     threads: ThreadSummary[];
     /** On a screen that crosses Children, say whose telling this was. */
     withChildName?: boolean;
     title?: string;
+    limit?: number;
 }) {
     if (threads.length === 0) return null;
 
     return (
         <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold tracking-tight text-muted-foreground">
-                {title}
-            </h2>
+            {title ? (
+                <h2 className="text-sm font-semibold tracking-tight text-muted-foreground">
+                    {title}
+                </h2>
+            ) : null}
             <ul className="flex flex-col gap-2">
-                {threads.slice(0, 6).map((thread) => (
+                {threads.slice(0, limit).map((thread) => (
                     <li key={thread.id}>
                         <Link
-                            href={threadHref(thread)}
+                            href={conversationHref(thread.id)}
                             className="sketch-line group flex items-baseline gap-3 rounded-2xl bg-card/60 px-4 py-3 outline-hidden transition duration-base ease-gentle hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             <span className="min-w-0 flex-1 truncate text-base text-ink">
@@ -60,12 +65,6 @@ export function ThreadList({
             </ul>
         </section>
     );
-}
-
-/** A thread's own address: the door it was opened from (ADR 0013). */
-function threadHref(thread: ThreadSummary): Route {
-    const door = thread.form === "film" ? "/films/new" : "/stories/new";
-    return `${door}/${thread.id}` as Route;
 }
 
 /**

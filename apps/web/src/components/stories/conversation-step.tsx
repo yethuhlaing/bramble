@@ -3,24 +3,31 @@
 import { Mascot } from "@bramble/ui/components/brand/mascot";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { SquiggleWord } from "@/components/chrome/page";
-import type { ChatTurn, ThreadSummary } from "@/types/stories";
+import { ScenarioCover } from "@bramble/ui/components/brand/scenario-cover";
 
-import { BackLink, NOTE_LINK, PRIMARY, SHELL_CHAT } from "./furniture";
-import { ThreadList } from "./thread-list";
+import { SquiggleWord } from "@/components/chrome/page";
+import type { HomeChild } from "@/types/home";
+import type { ChatTurn, GalleryScenario } from "@/types/stories";
+
+import { NOTE_LINK, PRIMARY, SHELL_CHAT } from "./furniture";
 
 /**
- * The Conversation (E17.1, revised): the front door of the story flow.
+ * The Conversation (E17.1, revised): the Home, and the front door.
  *
  * A Guardian says what is going on and the product answers — one short
  * question at a time, in its own words — until it knows enough. Then an
  * agent writes the plan from what they said, and they read it on the
- * Blueprint before anything is made.
+ * Blueprint before anything is made. Whether it becomes a Book or a Film is
+ * chosen there, not here.
  *
- * The templates are the other door, named plainly rather than hidden: an
- * adult who does not want to talk to anything tonight should not have to
- * discover that they needn't. They are a second way in, and under ADR 0009
- * they are only that — a prefilled Brief, not a different kind of book.
+ * The Child is named **inside** the Composer, once: a chip per Child above
+ * the box, the one it is for pressed down. With one Child the chip is shown
+ * and is not a question. There is no other place the product asks.
+ *
+ * The templates are the other door, named plainly rather than hidden: a few
+ * suited to the Child's age sit under the box as openers, and the whole
+ * catalogue is one tap further. Under ADR 0009 they are only that — a
+ * prefilled Brief, not a different kind of book.
  *
  * On the surface: both sides of this are *reading*, so both sides are set
  * in the same face. Who is speaking is carried by side, by colour and by
@@ -46,23 +53,27 @@ import { ThreadList } from "./thread-list";
 export type { ChatTurn };
 
 export function ConversationStep({
-    childName,
-    ageBand,
+    child,
+    children,
+    onPickChild,
     transcript,
     draft,
     working,
     streamed,
     knows,
     note,
-    threads = [],
-    onBack,
+    quick,
     onDraftChange,
     onSay,
     onTemplates,
-    form = "book",
+    onPickTemplate,
 }: {
-    childName: string;
-    ageBand?: string;
+    /** Who tonight is for. */
+    child: HomeChild;
+    /** Everyone it could be for: the chips inside the Composer. */
+    children: HomeChild[];
+    /** Absent once the telling has begun: a thread is its Child's. */
+    onPickChild?: (childId: string) => void;
     /** Everything said so far, oldest first. Empty before the first line. */
     transcript: ChatTurn[];
     draft: string;
@@ -73,21 +84,17 @@ export function ConversationStep({
     knows: { label: string; value: string }[];
     /** A line above the box: why the Guardian is back here. */
     note?: string;
-    /** Other tellings to return to. Only offered before this one begins. */
-    threads?: ThreadSummary[];
-    onBack?: () => void;
+    /** Up to three Templates suited to the Child, as openers under the box. */
+    quick: GalleryScenario[];
     onDraftChange: (value: string) => void;
     onSay: (text: string) => void;
-    /**
-     * The other door: ready-made stories, no conversation needed. Absent
-     * on a Film, which has no Templates and offers none.
-     */
-    onTemplates?: () => void;
-    /** Which door this is: the one line of copy that differs. */
-    form?: "book" | "film";
+    /** The whole catalogue, one tap further. */
+    onTemplates: () => void;
+    onPickTemplate: (item: GalleryScenario) => void;
 }) {
     const ready = draft.trim().length >= 2 && !working;
     const opening = transcript.length === 0;
+    const childName = child.name;
     const scrollRef = useRef<HTMLDivElement | null>(null);
 
     const toFoot = (behavior: ScrollBehavior) => {
@@ -129,7 +136,6 @@ export function ConversationStep({
                 className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
             >
                 <div className="flex flex-col gap-5 pt-6">
-                    {onBack ? <BackLink onBack={onBack} /> : null}
                     <header>
                         <p className="eyebrow text-coral">Tonight</p>
                         <h1 className="mt-2 text-3xl">
@@ -138,9 +144,7 @@ export function ConversationStep({
                         </h1>
                         <p className="mt-2 max-w-prose text-muted-foreground">
                             {note ??
-                                (form === "film"
-                                    ? "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan — and the film is made from that plan as it stands."
-                                    : "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made.")}
+                                "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made — and you choose a book or a film there."}
                         </p>
                     </header>
                 </div>
@@ -166,12 +170,6 @@ export function ConversationStep({
                     ))}
                     {working ? <Answering text={streamed ?? ""} /> : null}
                 </section>
-
-                {opening && threads.length > 0 ? (
-                    <div className="pb-5">
-                        <ThreadList threads={threads} />
-                    </div>
-                ) : null}
             </div>
 
             {/* The composer: the last thing on the screen, holding its own
@@ -186,50 +184,69 @@ export function ConversationStep({
                 {/* The box and its one action are a single piece of paper:
                     the Send button is never a scroll away from the words it
                     sends. */}
-                <div className="sketch-panel flex flex-col gap-3 p-3 transition duration-base ease-gentle focus-within:ring-2 focus-within:ring-ring/60 sm:flex-row sm:items-end">
-                    <textarea
-                        value={draft}
-                        autoFocus
-                        rows={opening ? 3 : 2}
-                        maxLength={600}
-                        disabled={working}
-                        aria-label={
-                            opening
-                                ? `What is going on with ${childName}`
-                                : "Your answer"
-                        }
-                        placeholder={
-                            opening
-                                ? "He's frightened of the hand dryer in public toilets and won't go in…"
-                                : "Say a bit more…"
-                        }
-                        onChange={(event) => onDraftChange(event.target.value)}
-                        onKeyDown={(event) => {
-                            // Enter sends once the conversation is going: by
-                            // then the lines are short answers, not a first
-                            // telling.
-                            const bare =
-                                event.key === "Enter" &&
-                                !event.shiftKey &&
-                                !opening;
-                            const explicit =
-                                event.key === "Enter" &&
-                                (event.metaKey || event.ctrlKey);
-                            if (bare || explicit) {
-                                event.preventDefault();
-                                send();
+                <div className="sketch-panel flex flex-col gap-3 p-3 transition duration-base ease-gentle focus-within:ring-2 focus-within:ring-ring/60">
+                    {opening ? (
+                        <ChildChips
+                            options={children}
+                            pickedId={child.id}
+                            onPick={onPickChild}
+                        />
+                    ) : null}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                        <textarea
+                            value={draft}
+                            autoFocus
+                            rows={opening ? 3 : 2}
+                            maxLength={600}
+                            disabled={working}
+                            aria-label={
+                                opening
+                                    ? `What is going on with ${childName}`
+                                    : "Your answer"
                             }
-                        }}
-                        className="w-full flex-1 resize-none bg-transparent px-3 py-2 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70 disabled:opacity-60"
-                    />
-                    <button
-                        type="submit"
-                        disabled={!ready}
-                        className={`${PRIMARY} shrink-0`}
-                    >
-                        {working ? "Thinking…" : opening ? "Tell us" : "Send"}
-                    </button>
+                            placeholder={
+                                opening
+                                    ? "He's frightened of the hand dryer in public toilets and won't go in…"
+                                    : "Say a bit more…"
+                            }
+                            onChange={(event) =>
+                                onDraftChange(event.target.value)
+                            }
+                            onKeyDown={(event) => {
+                                // Enter sends once the conversation is going: by
+                                // then the lines are short answers, not a first
+                                // telling.
+                                const bare =
+                                    event.key === "Enter" &&
+                                    !event.shiftKey &&
+                                    !opening;
+                                const explicit =
+                                    event.key === "Enter" &&
+                                    (event.metaKey || event.ctrlKey);
+                                if (bare || explicit) {
+                                    event.preventDefault();
+                                    send();
+                                }
+                            }}
+                            className="w-full flex-1 resize-none bg-transparent px-3 py-2 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70 disabled:opacity-60"
+                        />
+                        <button
+                            type="submit"
+                            disabled={!ready}
+                            className={`${PRIMARY} shrink-0`}
+                        >
+                            {working
+                                ? "Thinking…"
+                                : opening
+                                  ? "Tell us"
+                                  : "Send"}
+                        </button>
+                    </div>
                 </div>
+
+                {opening && quick.length > 0 ? (
+                    <QuickStarts items={quick} onPick={onPickTemplate} />
+                ) : null}
 
                 <div className="flex min-h-6 flex-wrap items-center gap-2">
                     {knows.length > 0 ? (
@@ -247,10 +264,6 @@ export function ConversationStep({
                                 </span>
                             ))}
                         </>
-                    ) : opening && !onTemplates ? (
-                        <span className="text-xs text-muted-foreground">
-                            Two or three lines is plenty.
-                        </span>
                     ) : opening ? (
                         <span className="text-xs text-muted-foreground">
                             Two or three lines is plenty. Or{" "}
@@ -259,9 +272,9 @@ export function ConversationStep({
                                 onClick={onTemplates}
                                 className={NOTE_LINK}
                             >
-                                pick a ready-made story
+                                see every template
                             </button>{" "}
-                            and change it to fit.
+                            and change one to fit.
                         </span>
                     ) : (
                         <span className="text-xs text-muted-foreground">
@@ -271,6 +284,103 @@ export function ConversationStep({
                 </div>
             </form>
         </main>
+    );
+}
+
+/**
+ * Who tonight is for, named inside the Composer. One chip per Child, the
+ * picked one pressed onto the page. With one Child it is a label, not a
+ * question; once the telling has begun it is the thread's and stays put.
+ */
+function ChildChips({
+    options,
+    pickedId,
+    onPick,
+}: {
+    options: HomeChild[];
+    pickedId: string;
+    onPick?: (childId: string) => void;
+}) {
+    const fixed = !onPick || options.length === 1;
+    return (
+        <div
+            role={fixed ? undefined : "radiogroup"}
+            aria-label="Who this is for"
+            className="flex flex-wrap items-center gap-2 px-1"
+        >
+            <span className="text-xs text-muted-foreground">For</span>
+            {options.map((option) => {
+                const on = option.id === pickedId;
+                if (fixed && !on) return null;
+                return (
+                    <button
+                        key={option.id}
+                        type="button"
+                        role={fixed ? undefined : "radio"}
+                        aria-checked={fixed ? undefined : on}
+                        disabled={fixed}
+                        onClick={() => onPick?.(option.id)}
+                        className={`rounded-full border-2 px-3 py-0.5 text-sm transition duration-fast ease-gentle disabled:cursor-default ${
+                            on
+                                ? "border-ink bg-primary text-primary-foreground"
+                                : "border-ink/20 bg-card hover:border-ink/50"
+                        }`}
+                    >
+                        {option.name}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+/**
+ * The Template openers (ADR 0009): a few ready-made starts suited to this
+ * Child's age, one tap each. Tapping one opens its prompts in place; the
+ * Brief it fills reaches the same Blueprint and the same Book-or-Film
+ * choice as a spoken telling.
+ */
+function QuickStarts({
+    items,
+    onPick,
+}: {
+    items: GalleryScenario[];
+    onPick: (item: GalleryScenario) => void;
+}) {
+    return (
+        <div className="flex flex-col gap-2">
+            <p className="text-xs text-muted-foreground">
+                <span className="hand text-coral">or</span> start from one of
+                these —
+            </p>
+            <ul className="grid gap-3 sm:grid-cols-3">
+                {items.map((item) => (
+                    <li key={item.id}>
+                        <button
+                            type="button"
+                            onClick={() => onPick(item)}
+                            className="sketch-line bg-card focus-visible:ring-ring group flex w-full items-center gap-3 overflow-hidden rounded-2xl text-left outline-hidden transition duration-base ease-gentle hover:-translate-y-0.5 focus-visible:ring-2"
+                        >
+                            <ScenarioCover
+                                category={item.category}
+                                aria-hidden
+                                role={undefined}
+                                aria-label={undefined}
+                                className="border-rule h-14 w-20 shrink-0 border-r object-cover"
+                            />
+                            <span className="min-w-0 flex-1 py-2 pr-3">
+                                <span className="font-display block truncate text-sm leading-tight">
+                                    {item.title}
+                                </span>
+                                <span className="text-muted-foreground line-clamp-1 text-xs">
+                                    {item.blurb}
+                                </span>
+                            </span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </div>
     );
 }
 

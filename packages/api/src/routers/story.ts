@@ -472,6 +472,39 @@ export const storyRouter = router({
         }),
 
     /**
+     * The Form chosen on the Blueprint, remembered on the thread so a reload
+     * lands on the same choice. Only while the thread is still talking or
+     * ready and has no Story: setting `film` here creates nothing, and the
+     * fork (`film.start`) is the one later, irreversible step.
+     */
+    chooseForm: childProcedure
+        .input(
+            z.object({
+                conversationId: z.string().min(1),
+                form: z.enum(STORY_FORMS),
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const thread = await threadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
+            if (
+                thread.storyId ||
+                (thread.status !== "open" && thread.status !== "ready")
+            ) {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This conversation has already been made into something: its Form is fixed",
+                });
+            }
+            await saveThread(ctx.db, thread.id, { form: input.form });
+            return { form: input.form };
+        }),
+
+    /**
      * A thread that begins from a Template rather than from talking.
      *
      * The Template supplies the Brief and nothing else (ADR 0009), so the
@@ -835,20 +868,21 @@ export const storyRouter = router({
                       input.conversationId,
                   )
                 : null;
-            if (thread?.storyId) {
-                throw new TRPCError({
-                    code: "CONFLICT",
-                    message:
-                        "This conversation already made a story. Start a new one to tell it again.",
-                });
-            }
-            // A thread belongs to the flow that opened it (ADR 0013): a
-            // Film telling is started by the Film flow, never as a Book.
+            // A thread forked into a Film on the Blueprint (ADR 0013) is
+            // started by the Film flow, never as a Book. Checked first, so
+            // the reason names the Form rather than the Story it holds.
             if (thread?.form === "film") {
                 throw new TRPCError({
                     code: "PRECONDITION_FAILED",
                     message:
                         "This conversation is making a Film: it cannot be started as a Book",
+                });
+            }
+            if (thread?.storyId) {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This conversation already made a story. Start a new one to tell it again.",
                 });
             }
             const template = await templateOf(ctx.db, thread?.scenarioId);
@@ -904,8 +938,8 @@ export const storyRouter = router({
                     scenarioId: template?.id ?? null,
                     skeletonVersionId: null,
                     profileVersionId: profile.id,
-                    // This door makes Books (ADR 0013); the Film flow has
-                    // its own start.
+                    // This door makes Books (ADR 0013); the Film is forked
+                    // from the thread by `film.start`.
                     form: "book",
                     intakeAnswers: {},
                     brief: input.brief,

@@ -13,7 +13,7 @@ export const metadata = {
 /**
  * One Story's own screen: the wait, the Preview, and what comes after.
  *
- * It is a route and not a step inside `/stories/new` because generation
+ * It is a route and not a step inside the Home's flow because generation
  * outlives the tab that started it — a Guardian can close the laptop and open
  * this URL an hour later. The Story's status decides which scene renders;
  * the statuses are S4's and S10's, and this only draws them.
@@ -33,7 +33,7 @@ export default async function StoryPage({
     const { child: childId } = await searchParams;
 
     if (!childId) {
-        redirect("/stories/new");
+        redirect("/home");
     }
 
     const session = await requireSession();
@@ -50,7 +50,7 @@ export default async function StoryPage({
 
     if (story.status === "draft") {
         // Started but never sent to the drawing desk: the flow owns that.
-        redirect("/stories/new");
+        redirect("/home");
     }
 
     if (story.status === "generating") {
@@ -139,7 +139,7 @@ function Stopped({ reason }: { reason: string | null }) {
                 {reason ?? "Nothing was shown to a child."} You can start
                 another whenever you like.
             </p>
-            <Link href="/stories/new" className={PRIMARY}>
+            <Link href="/home" className={PRIMARY}>
                 Try another story
             </Link>
         </main>

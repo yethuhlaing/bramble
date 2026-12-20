@@ -72,8 +72,9 @@ Routes under `apps/web/src/app`:
 
 - `/home` — the Home: the Composer and two doors, make a Book or make a Film
 - `/children`, `/children/new`, `/children/[id]` — Profiles
-- `/stories/new`, `/stories/new/[conversationId]`, `/stories/[id]` — Book flow: Conversation → Blueprint → Preview → Finalise
-- `/films/new`, `/films/new/[conversationId]`, `/films/[id]` — Film flow (ADR 0013: a Film is made blind)
+- `/home`, `/home/[conversationId]` — the Conversation: Composer → Blueprint, where Book or Film is chosen (ADR 0013, amended)
+- `/stories/[id]` — a Book's screen: Preview → Finalise
+- `/films/[id]` — a Film's screen (ADR 0013: a Film is made blind)
 - `/library`, `/library/[childId]`, `/library/[childId]/[bookId]` — the Library and the reader
 - `/account`, `/settings`, `/login`, `/register`
 

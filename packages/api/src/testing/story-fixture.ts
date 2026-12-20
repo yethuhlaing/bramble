@@ -294,7 +294,8 @@ export async function seedConversation(
             childId,
             title: transcript[0]?.text ?? null,
             transcript,
-            brief: values.brief ?? STORY_BRIEF,
+            // An explicit null is a thread with nothing understood yet.
+            brief: values.brief === undefined ? STORY_BRIEF : values.brief,
             scenarioId: values.scenarioId ?? null,
             status: values.status ?? "ready",
             form: values.form ?? "book",

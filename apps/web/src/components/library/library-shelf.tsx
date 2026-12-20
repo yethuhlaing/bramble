@@ -11,7 +11,12 @@ import {
 import DownloadFilmButton from "@/components/films/download-film-button";
 import { durationLabel, filmAspect } from "@/components/films/format";
 import DownloadPdfButton from "@/components/library/download-pdf-button";
-import { PageHeading, PageShell, SquiggleWord } from "@/components/chrome/page";
+import {
+    PageHeading,
+    PageShell,
+    SectionHeading,
+    SquiggleWord,
+} from "@/components/chrome/page";
 import type { Shelf, ShelfBook } from "@/server/library";
 import type { ShelfItem } from "@/types/films";
 
@@ -27,10 +32,11 @@ import type { ShelfItem } from "@/types/films";
  * frame of its own Format with a film mark on it, so one Child's things
  * live together.
  *
- * Switching Children switches shelves. The switcher is the Home's own
- * character cards (`@/components/character-card`, extracted from W3's scene),
- * in their compact `chip` variant — the same drawn faces, so "Rosa" means the
- * same thing in both rooms.
+ * Switching Children switches shelves. The switcher is the character cards
+ * (`@/components/character-card`) in their compact `chip` variant — the
+ * same drawn faces as the Kids page, so "Rosa" means the same thing in both
+ * rooms. "Read again" sits under the shelf: the Home is for starting, the
+ * Library is for finding.
  */
 
 /** Cover grounds for Books with no Cover art yet — cycled along the shelf. */
@@ -91,9 +97,73 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
             {items.length === 0 || !child ? (
                 <EmptyShelf childName={child?.name ?? null} />
             ) : (
-                <Shelves items={items} childId={child.id} />
+                <>
+                    <Shelves items={items} childId={child.id} />
+                    <ReadAgain books={books} childId={child.id} />
+                </>
             )}
         </PageShell>
+    );
+}
+
+/**
+ * "Read again": the Books this Child already comes back to, most-read
+ * first. It used to sit on the Home; the things a Child asks for belong
+ * where the Books are. Nothing is drawn until something has been read twice
+ * or more, because a list of one-read books is the shelf above, again.
+ */
+function ReadAgain({
+    books,
+    childId,
+}: {
+    books: ShelfBook[];
+    childId: string;
+}) {
+    const favourites = [...books]
+        .filter((book) => book.rereadCount > 0)
+        .sort((a, b) => b.rereadCount - a.rereadCount)
+        .slice(0, 3);
+    if (favourites.length === 0) return null;
+
+    return (
+        <section className="mt-12">
+            <SectionHeading
+                kicker="The ones they keep asking for."
+                title="Read again"
+            />
+            <ul className="flex flex-col gap-2">
+                {favourites.map((book) => (
+                    <li key={book.id}>
+                        <Link
+                            href={`/library/${childId}/${book.id}`}
+                            className="sketch-row -mx-2 px-2"
+                        >
+                            <span
+                                aria-hidden
+                                className="sketch-line bg-sage-soft relative block h-12 w-9 shrink-0 overflow-hidden rounded-l-[2px] rounded-r-md"
+                            >
+                                {book.coverUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={book.coverUrl}
+                                        alt=""
+                                        className="h-full w-full object-cover"
+                                    />
+                                ) : null}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-semibold">
+                                    {book.title ?? "Untitled story"}
+                                </span>
+                                <span className="text-muted-foreground block text-xs leading-tight">
+                                    read {book.rereadCount}×
+                                </span>
+                            </span>
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </section>
     );
 }
 
@@ -268,7 +338,7 @@ function EmptyShelf({ childName }: { childName: string | null }) {
                 </p>
             </div>
             <Link
-                href={childName ? "/stories/new" : "/children/new"}
+                href={childName ? "/home" : "/children/new"}
                 className="sketch-btn sketch-btn-solid px-7 py-3.5 text-base"
             >
                 {childName ? "Make the first story" : "Make the first profile"}

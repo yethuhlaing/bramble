@@ -84,7 +84,7 @@ export default function UnfinishedScene({
                     {resume.isPending ? "Picking it up…" : "Finish this story"}
                 </button>
                 <Link
-                    href="/stories/new"
+                    href="/home"
                     className="hand underline underline-offset-4 decoration-ink/25"
                 >
                     Try another story

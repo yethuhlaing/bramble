@@ -82,7 +82,7 @@ export default function GeneratingScene({
         Math.max(initial.written.length, written.length);
 
     if (failed) {
-        return <Stopped form={form} />;
+        return <Stopped />;
     }
 
     return (
@@ -381,7 +381,7 @@ function StageList({
  * this page becomes the moment the stream closes — here there is only the
  * one thing worth saying while the refresh lands.
  */
-function Stopped({ form }: { form: "book" | "film" }) {
+function Stopped() {
     return (
         <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-5 px-6 py-16 text-center">
             <h1 className="text-3xl">Pip put the pencil down</h1>
@@ -390,7 +390,7 @@ function Stopped({ form }: { form: "book" | "film" }) {
                 like.
             </p>
             <Link
-                href={form === "film" ? "/films/new" : "/stories/new"}
+                href="/home"
                 className="sketch-btn sketch-btn-solid px-7 py-3.5 text-base"
             >
                 Try again

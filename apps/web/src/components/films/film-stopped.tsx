@@ -70,10 +70,10 @@ export default function FilmStopped({
                     </button>
                 )}
                 <Link
-                    href="/films/new"
+                    href="/home"
                     className="hand underline underline-offset-4 decoration-ink/25"
                 >
-                    Make a different film
+                    Tell a different story
                 </Link>
             </div>
         </main>

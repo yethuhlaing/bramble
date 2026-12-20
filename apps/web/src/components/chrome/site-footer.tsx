@@ -78,7 +78,7 @@ export function SiteFooter() {
                 {
                     title: "Stories",
                     links: [
-                        { label: "Make a story", href: "/stories/new" },
+                        { label: "Make a story", href: "/home" },
                         { label: "Your library", href: "/library" },
                         { label: "Your kids", href: "/children" },
                     ],
@@ -103,7 +103,7 @@ export function SiteFooter() {
             actions={[
                 {
                     label: "Make a story",
-                    href: "/stories/new",
+                    href: "/home",
                     icon: "star",
                     variant: "solid",
                 },

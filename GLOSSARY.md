@@ -183,8 +183,8 @@ understood of it.
 *Avoid*: prompt, request, query
 
 **Composer**:
-The open text entry a Guardian meets first, on the Home and at the head of
-the story flow. The front door: what is typed opens a Conversation.
+The open text entry a Guardian meets first, on the Home. The front door: what
+is typed opens a Conversation. The Child it is for is named inside it.
 
 **Conversation**:
 The back-and-forth the Composer opens: the Guardian says what is going on and
@@ -201,10 +201,11 @@ change a Story Setting — carried out through the same writer, gates and
 illustrator the Story was made with (ADR 0012).
 
 A Conversation is **kept**, and is the unit a Guardian returns to. It is a
-row with its own address (`/stories/new/<id>`): the turns, the Brief and the
-plan live on it, the server appends to it, and a Guardian can close the
-laptop and reopen the same telling. A Guardian may have several, one per
-thing they wanted to tell. The reply streams as it is written.
+row with its own address under the Home (`/home/<id>`): the turns, the Brief,
+the plan and the Form chosen on the Blueprint live on it, the server appends
+to it, and a Guardian can close the laptop and reopen the same telling,
+whatever it is about to become. A Guardian may have several, one per thing
+they wanted to tell. The reply streams as it is written.
 *Avoid*: chat, assistant, interview, session
 
 **Blueprint**:
@@ -357,8 +358,8 @@ on screen. A Guardian's own voice is a later thing (E8.2).
 
 **Form**:
 Whether a Story is being made into a Book or a Film. Fixed when the Story is
-started by which door was taken; never changed. Distinct from kind (short or
-full) and from Format (the page's shape).
+started, by the choice made on the Blueprint; never changed. Distinct from
+kind (short or full) and from Format (the page's shape).
 *Avoid*: type, mode, output, medium
 
 **Voice**:
@@ -398,11 +399,11 @@ before a Child sees anything.
 ### The product surface
 
 **Home**:
-The signed-in Guardian's main screen: a page of the sketchbook with two
-doors — make a Book, make a Film — plus the Children the stories are about
-and the shelf of Books and Films made so far. It used to be an illustrated room
-whose furniture was the navigation; that read as a product for the child,
-and the person signing in is the parent. The drawing stayed, the room went.
+The signed-in Guardian's main screen, and the Conversation surface: one
+Composer with the Child named inside it, the desk of open tellings beside
+it, and a few Templates under it. Nothing else — the shelf is the Library's,
+and Book or Film is chosen on the Blueprint, not here. It used to be a
+dashboard with two doors; a tired parent did not know where to start.
 *Avoid*: dashboard, app home, portal
 
 **The hand**:

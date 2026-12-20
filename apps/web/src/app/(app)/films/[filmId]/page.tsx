@@ -5,6 +5,7 @@ import DownloadFilmButton from "@/components/films/download-film-button";
 import { FilmPlayer } from "@/components/films/film-player";
 import FilmStopped from "@/components/films/film-stopped";
 import GeneratingScene from "@/components/stories/generating-scene";
+import { conversationHref } from "@/components/chrome/nav";
 import { PageHeading, PageShell } from "@/components/chrome/page";
 import { conversationOfFilmStory, loadFilmPage } from "@/server/film";
 
@@ -15,7 +16,7 @@ export const metadata = {
 /**
  * One Film's own screen (ADR 0013): the wait, the failure, or the player.
  *
- * A route rather than a step in `/films/new` because making a Film outlives
+ * A route rather than a step in the Home's flow because making a Film outlives
  * the tab that started it. The id is the Story's while it is being made and
  * the Film's once it is (the shelf and the email link to that), and
  * `loadFilmPage` reads it either way.
@@ -34,7 +35,7 @@ export default async function FilmPage({
     const { child: childId } = await searchParams;
 
     if (!childId) {
-        redirect("/films/new");
+        redirect("/home");
     }
 
     const page = await loadFilmPage(childId, filmId);
@@ -78,9 +79,7 @@ export default async function FilmPage({
     if (story.status === "draft") {
         // Still being told: the conversation owns it.
         const conversationId = await conversationOfFilmStory(childId, story.id);
-        redirect(
-            conversationId ? `/films/new/${conversationId}` : "/films/new",
-        );
+        redirect(conversationId ? conversationHref(conversationId) : "/home");
     }
 
     if (story.status === "failed") {

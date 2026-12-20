@@ -3,7 +3,6 @@ import {
     FaceMark,
     GearMark,
     HouseMark,
-    PencilMark,
     ShelfMark,
 } from "@bramble/ui/components/sketch/doodles";
 import type { Route } from "next";
@@ -13,7 +12,13 @@ import type { Route } from "next";
  *
  * One list, read by the sidebar, the mobile bar and the topbar's breadcrumb,
  * so those three can never disagree about where you are. `match` is a prefix
- * test rather than equality: `/children/abc` is still "Characters".
+ * test rather than equality: `/children/abc` is still "Kids".
+ *
+ * Three sections: Home, Library, Kids. The Home is where you make — it is
+ * the Conversation — so there is no "Make" beside it. A Story's or a Film's
+ * own screen (`/stories/[id]`, `/films/[id]`) lights nothing: it is the
+ * outcome of a telling, reached from the Home or from the Library, and
+ * belongs to neither.
  *
  * The reader (`/library/[childId]/[bookId]`) is deliberately absent. It is
  * the one screen a child sees, it runs outside this shell, and it is not a
@@ -36,19 +41,10 @@ export const NAV: readonly NavItem[] = [
     {
         href: "/home" as Route,
         label: "Home",
-        note: "where you left off",
+        note: "say what's going on",
         Mark: HouseMark,
         tone: "text-coral",
         match: ["/home"],
-    },
-    {
-        href: "/stories/new" as Route,
-        label: "Make",
-        note: "about four minutes",
-        Mark: PencilMark,
-        tone: "text-sun",
-        // Both doors (ADR 0013): a Film is made under "Make" too.
-        match: ["/stories", "/films"],
     },
     {
         href: "/library" as Route,
@@ -67,6 +63,11 @@ export const NAV: readonly NavItem[] = [
         match: ["/children"],
     },
 ] as const;
+
+/** A Conversation's own address, under the Home. */
+export function conversationHref(conversationId: string): Route {
+    return `/home/${conversationId}` as Route;
+}
 
 /** The item a path belongs to, or null for a path outside the sections. */
 export function activeItem(pathname: string): NavItem | null {
@@ -120,14 +121,11 @@ export const FOOT_NAV: readonly NavItem[] = [
 /**
  * What a page *under* a section is called, by its path shape. A leaf that
  * is not listed falls back to its section's name — the one case the crumb
- * then hides, so "Make › Make" cannot happen.
+ * then hides, so "Home › Home" cannot happen.
  */
 const LEAF_TITLES: ReadonlyArray<[RegExp, string]> = [
-    [/^\/stories\/new\/[^/]+$/, "Conversation"],
-    [/^\/stories\/new$/, "New story"],
+    [/^\/home\/[^/]+$/, "Conversation"],
     [/^\/stories\/[^/]+$/, "Your story"],
-    [/^\/films\/new\/[^/]+$/, "Conversation"],
-    [/^\/films\/new$/, "New film"],
     [/^\/films\/[^/]+$/, "Your film"],
     [/^\/library\/[^/]+$/, "Shelf"],
     [/^\/children\/new$/, "New profile"],

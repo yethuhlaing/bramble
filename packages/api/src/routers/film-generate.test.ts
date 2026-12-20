@@ -7,6 +7,7 @@ import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateFilm } from "../jobs/generateFilm";
+import { forkedFilm } from "../testing/film-fixture";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import {
     ALLOW,
@@ -15,9 +16,7 @@ import {
     sceneNoteOf,
     stubSafeStory,
     STORY_ARC,
-    STORY_BRIEF,
     STORY_PROFILE,
-    STORY_SITUATION,
 } from "../testing/story-fixture";
 
 /**
@@ -28,8 +27,6 @@ import {
  * the tRPC caller with the job run inline. The database and storage are
  * asserted on directly for what the job stored, per the harness contract.
  */
-
-const TURN_KEY = "The conversation so far:";
 
 const CONFIRMED = {
     settings: {
@@ -89,30 +86,12 @@ describe("film generation job (FM5)", () => {
         return view.id;
     }
 
-    /** A Film telling, confirmed and ready to generate. */
+    /** A Film telling, forked from its Conversation, confirmed and ready. */
     async function confirmedFilm(
         childId: string,
         settings: Partial<typeof CONFIRMED.settings> = {},
     ) {
-        const started = await h.caller.film.start({ childId, kind: "short" });
-        h.ai.stubText(STORY_SITUATION, ALLOW);
-        h.ai.stubText(TURN_KEY, {
-            summary: STORY_BRIEF.summary,
-            notes: STORY_BRIEF.notes,
-            reply: "I have enough. Shall I plan it?",
-            enough: true,
-        });
-        await h.caller.film.converse({
-            childId,
-            conversationId: started.conversationId,
-            text: STORY_SITUATION,
-        });
-        await h.caller.story.plan({
-            childId,
-            kind: "short",
-            brief: STORY_BRIEF,
-            conversationId: started.conversationId,
-        });
+        const started = await forkedFilm(h, childId);
         await h.caller.film.confirmSettings({
             childId,
             conversationId: started.conversationId,

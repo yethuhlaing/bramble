@@ -13,7 +13,6 @@ import {
     seasonSchema,
     settingSchema,
     situationFrom,
-    situationSchema,
     skeletonKindSchema,
     type Blueprint,
 } from "@bramble/story";
@@ -22,9 +21,6 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import {
-    converseOnce,
-    converseTurn,
-    openThread,
     saveThread,
     threadOrThrow,
     type ConversationRow,
@@ -44,18 +40,20 @@ import {
 } from "./story";
 
 /**
- * The Film surface (ADR 0013): a second door, not a second product line.
+ * The Film surface (ADR 0013, amended): one Conversation, forked at the
+ * Blueprint.
  *
  * A Film is made from the same Profile, Character Sheet, Brief and Arc as a
  * Book, by the same Conversation (ADR 0010) and, from `story.plan`, the same
- * composer. What this router owns is what differs: a Film is configured
- * before and never edited after. So the Story and its thread exist from
- * `start`; the Guardian talks; the Blueprint shows every Story Setting plus
- * the Voice and the Ambience switch as explicit choices; `confirmSettings`
- * records them; `generate` refuses until it has, then freezes the Blueprint
- * and publishes. There is no Preview, no edit, no regenerate, no Revision
- * and no Finalise here, by design, and `story.ts` refuses a Film at each of
- * its own.
+ * composer. The Guardian talks through the Story router's converse
+ * procedures, reads the plan, and chooses Film on the Blueprint. What this
+ * router owns is what happens from there: `start` forks the thread into a
+ * Film and makes its draft Story; the Blueprint shows every Story Setting
+ * plus the Voice and the Ambience switch as explicit choices;
+ * `confirmSettings` records them; `generate` refuses until it has, then
+ * freezes the Blueprint and publishes. There is no Preview, no edit, no
+ * regenerate, no Revision and no Finalise here, by design, and `story.ts`
+ * refuses a Film at each of its own.
  *
  * Once made, a Film is a `film` row (FM6) that never changes: `getFilm`
  * reads it and `signedUrl` serves its mp4 by short-lived link, as an
@@ -277,18 +275,79 @@ async function renderFilmBlueprint(
 
 export const filmRouter = router({
     /**
-     * Opens a Film telling: a Conversation and the Story it will make, both
-     * of Form `film`, under this Child. The Story exists from here so the
-     * telling has an address and a status before anything is made; it
-     * stays `draft` until `generate`.
+     * The fork: an existing Conversation under this Child, talked and
+     * planned, becomes a Film telling. Sets the thread's Form to `film`,
+     * makes the draft Film Story and links the two. The Story stays `draft`
+     * until `generate`.
+     *
+     * Refused on a thread that is `started` or `routed`, that already holds
+     * a Story, or that has no Brief or Arc yet: a Film is planned before it
+     * is started. Idempotent on a thread already forked to a Film whose
+     * Story is still a draft, which is also what carries threads opened by
+     * the old Film door.
      *
      * Kind follows the Book's rule (ADR 0004): the free tier is the
      * complete short Film, which the render stamps; a full Film is the
      * one-off unlock.
      */
     start: childProcedure
-        .input(z.object({ kind: skeletonKindSchema }))
+        .input(
+            z.object({
+                conversationId: z.string().min(1),
+                kind: skeletonKindSchema,
+            }),
+        )
         .mutation(async ({ ctx, input }) => {
+            const thread = await threadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
+            if (thread.storyId) {
+                const existing = await getStoryOrThrow(
+                    ctx.db,
+                    thread.storyId,
+                    ctx.child.id,
+                );
+                if (
+                    thread.form === "film" &&
+                    existing.status === "draft" &&
+                    thread.status !== "routed"
+                ) {
+                    return { storyId: existing.id, conversationId: thread.id };
+                }
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This conversation already made a story. Start a new one to tell it again.",
+                });
+            }
+            if (thread.status === "routed") {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "This conversation was closed and routed to resources: no Film can be made from it",
+                });
+            }
+            if (thread.status === "started") {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message: "This conversation is already being made",
+                });
+            }
+            if (!thread.brief) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message:
+                        "Tell the story first: there is nothing to make a Film from yet",
+                });
+            }
+            if (!acceptStoredArc(thread.arc)) {
+                throw new TRPCError({
+                    code: "PRECONDITION_FAILED",
+                    message: "This Film has no plan yet",
+                });
+            }
             await assertKindAllowed(ctx, input.kind);
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
             // A Film cannot be drawn without the Hero's likeness any more
@@ -308,69 +367,11 @@ export const filmRouter = router({
             if (!row) {
                 throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
             }
-            const thread = await openThread(ctx.db, ctx.child.id, {
+            await saveThread(ctx.db, thread.id, {
                 form: "film",
+                storyId: row.id,
             });
-            await saveThread(ctx.db, thread.id, { storyId: row.id });
             return { storyId: row.id, conversationId: thread.id };
-        }),
-
-    /**
-     * One turn of the Film's Conversation: the shared module, the same
-     * thread, the same gate on every turn. Crisis Routing and moderation
-     * happen inside the turn, exactly as for a Book (ADR 0013: the absence
-     * of a Preview loosens nothing).
-     */
-    converse: childProcedure
-        .input(
-            z.object({
-                conversationId: z.string().min(1),
-                text: situationSchema,
-            }),
-        )
-        .mutation(async ({ ctx, input }) => {
-            const thread = await filmThreadOrThrow(
-                ctx.db,
-                ctx.child.id,
-                input.conversationId,
-            );
-            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
-            return converseOnce(
-                { db: ctx.db, ai: ctx.ai, requestId: ctx.requestId },
-                {
-                    childId: ctx.child.id,
-                    conversationId: thread.id,
-                    text: input.text,
-                    profile: engineProfileFrom(profile),
-                },
-            );
-        }),
-
-    /** The same turn, read as it is written. See `story.converseStream`. */
-    converseStream: childProcedure
-        .input(
-            z.object({
-                conversationId: z.string().min(1),
-                text: situationSchema,
-            }),
-        )
-        .subscription(async function* ({ ctx, input }) {
-            const thread = await filmThreadOrThrow(
-                ctx.db,
-                ctx.child.id,
-                input.conversationId,
-            );
-            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
-            yield* converseTurn(
-                { db: ctx.db, ai: ctx.ai, requestId: ctx.requestId },
-                {
-                    childId: ctx.child.id,
-                    conversationId: thread.id,
-                    text: input.text,
-                    profile: engineProfileFrom(profile),
-                    stream: true,
-                },
-            );
         }),
 
     /**

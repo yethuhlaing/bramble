@@ -83,7 +83,7 @@ export async function threadOrThrow(
 
 /**
  * Every thread of this Child's, most recently touched first; or only those
- * of one Form, so each door of the Home lists its own (ADR 0013).
+ * of one Form, for a caller that wants one. The Home's desk lists them all.
  */
 export async function listThreads(
     db: Database,
@@ -111,7 +111,10 @@ export async function openThread(
         scenarioId?: string | null;
         status?: ConversationStatus;
         transcript?: ConversationTurn[];
-        /** Which flow opened it (ADR 0013). The Book's, unless said. */
+        /**
+         * The Form it is becoming. `book` from birth (the column default);
+         * a thread becomes `film` only at the fork on the Blueprint.
+         */
         form?: StoryForm;
     } = {},
 ): Promise<ConversationRow> {
@@ -144,6 +147,8 @@ export async function saveThread(
         arc: unknown;
         scenarioId: string | null;
         storyId: string | null;
+        /** The Form chosen on the Blueprint; `film` for good at the fork. */
+        form: StoryForm;
         /** A Film's choices (ADR 0013): see the columns. */
         voice: string | null;
         ambience: boolean | null;
@@ -241,9 +246,9 @@ export async function* converseTurn(
         });
     }
     // Closed by the Story it made: a Book thread at `story.start`, a Film
-    // thread at `film.generate`. A Film thread carries its Story from
-    // `film.start` on (ADR 0013), so the Story's existence alone does not
-    // close it; the status does.
+    // thread at `film.generate`. A Film thread carries its draft Story from
+    // the fork on (ADR 0013), so the Story's existence alone does not close
+    // it; the status does.
     if (thread.status === "started") {
         throw new TRPCError({
             code: "PRECONDITION_FAILED",

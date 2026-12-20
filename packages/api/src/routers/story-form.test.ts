@@ -267,6 +267,53 @@ describe("Form on a Story and a Conversation (FM1)", () => {
         expect(thread.form).toBe("book");
     });
 
+    it("the Form chosen on the Blueprint is recorded without creating a Story, and read back", async () => {
+        const child = await createChild();
+        const conversationId = await seedConversation(h.db, child.id, {
+            said: "A telling, not yet decided.",
+        });
+        await h.caller.story.chooseForm({
+            childId: child.id,
+            conversationId,
+            form: "film",
+        });
+        const chosen = await h.caller.story.conversation({
+            childId: child.id,
+            conversationId,
+        });
+        expect(chosen.form).toBe("film");
+        expect(chosen.storyId).toBeNull();
+        expect(
+            await h.caller.story.listForChild({ childId: child.id }),
+        ).toHaveLength(0);
+
+        await h.caller.story.chooseForm({
+            childId: child.id,
+            conversationId,
+            form: "book",
+        });
+        const back = await h.caller.story.conversation({
+            childId: child.id,
+            conversationId,
+        });
+        expect(back.form).toBe("book");
+    });
+
+    it("the Form cannot be chosen on a started thread", async () => {
+        const child = await createChild();
+        const conversationId = await seedConversation(h.db, child.id, {
+            said: "A telling already made.",
+            status: "started",
+        });
+        await expect(
+            h.caller.story.chooseForm({
+                childId: child.id,
+                conversationId,
+                form: "film",
+            }),
+        ).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
     it("story.start refuses a Film Conversation: a thread is never handed to the other flow", async () => {
         const child = await createChild();
         const conversationId = await seedConversation(h.db, child.id, {

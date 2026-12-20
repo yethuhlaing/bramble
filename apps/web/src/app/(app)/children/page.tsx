@@ -12,12 +12,12 @@ export const metadata = {
 };
 
 /**
- * The cast.
+ * The cast: Profiles, and nothing else.
  *
- * The sidebar needs a page behind "Characters", and the Home's row of cards
- * is not it — that row is a prompt ("who is tonight's about?"), this is the
- * register. One card per Child, their Book tally underneath, and the way to
- * add another. Opening a card opens their profile in the builder.
+ * One card per Child, their Book tally underneath, and the way to add
+ * another. Opening a card opens their profile in the builder. Nothing here
+ * starts a telling: the Home asks who tonight is for, inside its Composer,
+ * and this page is the register.
  */
 async function loadCast(): Promise<{
     children: HomeChild[];
