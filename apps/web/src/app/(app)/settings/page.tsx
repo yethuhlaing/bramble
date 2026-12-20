@@ -8,7 +8,6 @@ import ChildDataRights, {
 import HouseholdAvoidPanel from "@/components/settings/household-avoid";
 import NotificationChoice from "@/components/settings/notification-choice";
 import ReaderTextSizeChoice from "@/components/settings/reader-text-size-choice";
-import ThemeChoice from "@/components/settings/theme-choice";
 import { DATA_PROMISES } from "@/copy";
 import { createCaller, requireSession } from "@/server/session";
 import { email } from "@/services";
@@ -66,19 +65,13 @@ export default async function SettingsPage() {
                     title="How it looks"
                     note="Kept on this device, not on your account."
                 >
-                    <div className="space-y-6">
-                        <div className="space-y-3">
-                            <h3 className="text-lg">Theme</h3>
-                            <ThemeChoice />
-                        </div>
-                        <div className="space-y-3">
-                            <h3 className="text-lg">Story text size</h3>
-                            <p className="text-muted-foreground text-sm">
-                                How big the words are in the book itself —
-                                nothing else changes size.
-                            </p>
-                            <ReaderTextSizeChoice />
-                        </div>
+                    <div className="space-y-3">
+                        <h3>Story text size</h3>
+                        <p className="text-ink-2">
+                            How big the words are in the book itself —
+                            nothing else changes size.
+                        </p>
+                        <ReaderTextSizeChoice />
                     </div>
                 </Section>
 

@@ -5,188 +5,93 @@
 @source "../**/*.{ts,tsx}";
 
 /*
- * The dark variant follows a class, not the operating system. The theme
- * is a choice a Guardian makes and we keep (Settings), and
- * `prefers-color-scheme` cannot be overridden by a choice. `next-themes`
- * puts `.dark` on <html>; `system` resolves to the same class.
- */
-@custom-variant dark (&:where(.dark, .dark *));
-
-/*
- * Bramble's design language: picture-book brights on warm paper.
+ * Bramble's design language: white page, near-black ink, one accent.
  *
- * The reader of this website is a *parent*, and the product makes picture
- * books — so the surface borrows the energy of a well-made children's brand:
- * warm cream paper, deep cocoa ink, and four crayon brights (orange, green,
- * blue, yellow) used in big confident fields. Headings are a friendly serif
- * (Fredoka); body is DM Sans; asides are the same face set in italic.
- *
- * Light is the default page. `.dark` is the same room at night: the paper
- * darkens to warm cocoa, the brights stay bright.
+ * Light only. The product is read by a parent at the end of the day, and
+ * the one thing it sells is a quiet, careful voice — so the surface is a
+ * plain sheet of paper with one green for emphasis, and nothing else.
  *
  * Palette tokens (use these, never raw hex):
- *   --cream   the page            --paper    a card laid on the page
- *   --ink     every line and word --ink-soft a lighter pass of the same pen
- *   --rule    a hairline on the page
- *   --coral   brand orange (the primary action)   --coral-soft its wash
- *   --sage    brand green                         --sage-soft  its wash
- *   --sky     brand blue                          --sky-soft   its wash
- *   --sun     brand yellow                        --sun-soft   its wash
- *   --cocoa   the dark band (stats bars, footers) --cocoa-foreground
+ *   --paper      cards, inputs, nav        --canvas       the page
+ *   --canvas-deep section bands, hover fills
+ *   --ink        headings, primary button  --ink-2  body  --ink-3  captions
+ *   --hairline   borders                   --hairline-2   dividers in cards
+ *   --sage       icons, dots, active, link hover
+ *   --sage-deep  text on sage-soft, focus ring
+ *   --sage-soft  highlight fill            --sage-mist    hero gradient start
  *
- * Fonts — TWO faces for the interface, one for the book. Five faces on one
- * screen read as a ransom note, so the voices are now carried by size,
- * weight and colour rather than by swapping typeface:
- *   --font-display  Fredoka    every heading, the wordmark, badges, buttons
- *   --font-sans     DM Sans    everything a parent reads or types
- *   --font-story    Andika     the story's own text (reader pages only) —
- *                              the letterforms children are taught to write
- *   --font-heading             alias of --font-display (kept for callers)
- *   --font-hand                alias of --font-sans; `.hand` is now an
- *                              italic aside, not a second handwriting face
+ * Accent budget: sage is an icon tint, one highlight card, a status dot, a
+ * focus ring or a hover on a text link. Never a button background, never
+ * body text.
+ *
+ * One typeface: Geist. Andika is the story's own face and is loaded only
+ * inside the reader.
  */
-
-:root,
-.light {
-    color-scheme: light;
-
-    /* The page, by day: near-white stock with the faintest warmth — no
-       yellow. Cards go pure white and lift off it on border + shadow. */
-    --cream: oklch(0.985 0.004 80);
-    --paper: oklch(1 0 0);
-    --ink: oklch(0.3 0.045 45);
-    --ink-soft: oklch(0.5 0.035 50);
-    --rule: oklch(0.91 0.008 75);
-
-    /* The crayon box. */
-    --coral: oklch(0.67 0.185 42);
-    --coral-soft: oklch(0.94 0.045 55);
-    --sage: oklch(0.6 0.12 152);
-    --sage-soft: oklch(0.94 0.045 150);
-    --sky: oklch(0.6 0.125 248);
-    --sky-soft: oklch(0.94 0.032 240);
-    --sun: oklch(0.86 0.145 90);
-    --sun-soft: oklch(0.96 0.06 95);
-
-    /* The dark band: cocoa, for stats bars and heavy footers. */
-    --cocoa: oklch(0.28 0.035 50);
-    --cocoa-foreground: oklch(0.97 0.012 85);
-
-    /* semantic tokens — shadcn names mapped onto the page above */
-    --background: var(--cream);
-    --foreground: var(--ink);
-    --card: var(--paper);
-    --card-foreground: var(--ink);
-    --popover: var(--paper);
-    --popover-foreground: var(--ink);
-    /* The primary action is the orange crayon: a solid, friendly pill. */
-    --primary: var(--coral);
-    --primary-foreground: oklch(0.995 0.004 90);
-    --secondary: oklch(0.955 0.006 75);
-    --secondary-foreground: var(--ink);
-    --muted: oklch(0.955 0.006 75);
-    --muted-foreground: var(--ink-soft);
-    --accent: oklch(0.945 0.008 70);
-    --accent-foreground: var(--ink);
-    --destructive: oklch(0.55 0.2 27);
-    --border: var(--rule);
-    --input: var(--rule);
-    --ring: var(--coral);
-    --chart-1: var(--coral);
-    --chart-2: var(--sage);
-    --chart-3: var(--sky);
-    --chart-4: var(--sun);
-    --chart-5: oklch(0.65 0.09 310);
-    --radius: 1.25rem;
-    --sidebar: var(--paper);
-    --sidebar-foreground: var(--ink);
-    --sidebar-primary: var(--coral);
-    --sidebar-primary-foreground: oklch(0.995 0.004 90);
-    --sidebar-accent: oklch(0.945 0.008 70);
-    --sidebar-accent-foreground: var(--ink);
-    --sidebar-border: var(--rule);
-    --sidebar-ring: var(--coral);
-}
-
-/*
- * The same room at night.
- *
- * The page darkens to warm cocoa and the ink inverts to cream — but the
- * crayons do not move. `--coral`, `--sage`, `--sky` and `--sun` are the
- * identical values they have by day, because they are a brand's colours and
- * because every white-on-crayon pairing in the product (a book tile, a solid
- * button) keeps exactly the contrast it was checked at. What flips is the
- * four `-soft` washes: by day they are a pale tint on cream, by night a deep
- * tint on cocoa, and both carry `--ink`, which has inverted with the page.
- *
- * The trait palette is deliberately NOT here. Skin, hair and eye colours are
- * a record of a real child (ADR 0005) and would be a different child in
- * another theme, so they are declared once and never overridden.
- */
-.dark {
-    color-scheme: dark;
-
-    /* The page, by night: the cocoa band's stock, used for the whole room. */
-    --cream: oklch(0.225 0.022 52);
-    --paper: oklch(0.272 0.024 52);
-    --ink: oklch(0.955 0.012 85);
-    --ink-soft: oklch(0.762 0.018 75);
-    --rule: oklch(0.375 0.022 55);
-
-    /* The crayon box, unchanged — see above. */
-    --coral: oklch(0.67 0.185 42);
-    --coral-soft: oklch(0.345 0.072 45);
-    --sage: oklch(0.6 0.12 152);
-    --sage-soft: oklch(0.325 0.055 150);
-    --sky: oklch(0.6 0.125 248);
-    --sky-soft: oklch(0.325 0.05 243);
-    --sun: oklch(0.86 0.145 90);
-    --sun-soft: oklch(0.36 0.062 90);
-
-    /* The band has to stay a band, so at night it goes deeper than the page
-       rather than lighter. */
-    --cocoa: oklch(0.165 0.02 52);
-    --cocoa-foreground: oklch(0.97 0.012 85);
-
-    --background: var(--cream);
-    --foreground: var(--ink);
-    --card: var(--paper);
-    --card-foreground: var(--ink);
-    --popover: var(--paper);
-    --popover-foreground: var(--ink);
-    --primary: var(--coral);
-    --primary-foreground: oklch(0.995 0.004 90);
-    --secondary: oklch(0.315 0.02 55);
-    --secondary-foreground: var(--ink);
-    --muted: oklch(0.315 0.02 55);
-    --muted-foreground: var(--ink-soft);
-    --accent: oklch(0.335 0.022 55);
-    --accent-foreground: var(--ink);
-    /* Lifted, because the light-mode red disappears into cocoa. */
-    --destructive: oklch(0.63 0.19 27);
-    --border: var(--rule);
-    --input: var(--rule);
-    --ring: var(--coral);
-    --chart-1: var(--coral);
-    --chart-2: var(--sage);
-    --chart-3: var(--sky);
-    --chart-4: var(--sun);
-    --chart-5: oklch(0.7 0.09 310);
-    --sidebar: oklch(0.248 0.023 52);
-    --sidebar-foreground: var(--ink);
-    --sidebar-primary: var(--coral);
-    --sidebar-primary-foreground: oklch(0.995 0.004 90);
-    --sidebar-accent: oklch(0.335 0.022 55);
-    --sidebar-accent-foreground: var(--ink);
-    --sidebar-border: var(--rule);
-    --sidebar-ring: var(--coral);
-}
 
 :root {
+    color-scheme: light;
+
+    /* Page */
+    --paper: oklch(1 0 0);
+    --canvas: oklch(0.985 0.002 100);
+    --canvas-deep: oklch(0.965 0.003 100);
+
+    /* Ink */
+    --ink: oklch(0.17 0.005 100);
+    --ink-2: oklch(0.42 0.006 100);
+    --ink-3: oklch(0.62 0.006 100);
+    --hairline: oklch(0.9 0.004 100);
+    --hairline-2: oklch(0.94 0.003 100);
+
+    /* Accent: sage */
+    --sage: oklch(0.6 0.1 152);
+    --sage-deep: oklch(0.46 0.09 152);
+    --sage-soft: oklch(0.95 0.025 152);
+    --sage-mist: oklch(0.975 0.012 152);
+
+    /* Status */
+    --danger: oklch(0.55 0.19 27);
+    --danger-soft: oklch(0.96 0.03 27);
+    --warn: oklch(0.75 0.14 80);
+    --warn-soft: oklch(0.97 0.04 90);
+
+    /* shadcn semantic mapping */
+    --background: var(--canvas);
+    --foreground: var(--ink);
+    --card: var(--paper);
+    --card-foreground: var(--ink);
+    --popover: var(--paper);
+    --popover-foreground: var(--ink);
+    --primary: var(--ink);
+    --primary-foreground: oklch(1 0 0);
+    --secondary: var(--canvas-deep);
+    --secondary-foreground: var(--ink);
+    --muted: var(--canvas-deep);
+    --muted-foreground: var(--ink-2);
+    --accent: var(--sage-soft);
+    --accent-foreground: var(--sage-deep);
+    --destructive: var(--danger);
+    --border: var(--hairline);
+    --input: var(--hairline);
+    --ring: var(--sage);
+    --radius: 1rem;
+    --sidebar: var(--paper);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--ink);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: var(--canvas-deep);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--hairline);
+    --sidebar-ring: var(--sage);
+    --chart-1: var(--sage);
+    --chart-2: var(--ink-2);
+    --chart-3: var(--ink-3);
+    --chart-4: var(--sage-deep);
+    --chart-5: var(--hairline);
+
     /* trait palette (W4) — the colours a Child's character is drawn from.
        ADR 0005: a likeness is declared, never photographed, so these are the
-       only source of skin, hair and eye colour in the preview. They are a
-       record of a real child and do not flip with the theme. */
+       only source of skin, hair and eye colour in the preview. */
     --skin-porcelain: oklch(0.93 0.025 60);
     --skin-light: oklch(0.87 0.045 62);
     --skin-olive: oklch(0.78 0.055 72);
@@ -213,42 +118,29 @@
     --motion-duration-slow: 480ms;
     --motion-ease-gentle: cubic-bezier(0.25, 0.8, 0.35, 1);
     --motion-ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-
-    /* the drawn line: one stroke weight for the whole product */
-    --stroke: 2px;
 }
 
 @theme inline {
-    --font-sans:
-        var(--font-dmsans, "DM Sans"), ui-sans-serif, system-ui, sans-serif;
-    --font-display:
-        var(--font-fredoka, Fredoka), ui-rounded, ui-sans-serif, system-ui,
-        sans-serif;
-    --font-heading:
-        var(--font-fredoka, Fredoka), ui-rounded, ui-sans-serif, system-ui,
-        sans-serif;
-    --font-story:
-        var(--font-andika, Andika), Verdana, ui-sans-serif, system-ui,
-        sans-serif;
-    --font-hand:
-        var(--font-dmsans, "DM Sans"), ui-sans-serif, system-ui, sans-serif;
-    --font-serif: "Iowan Old Style", Palatino, Georgia, serif;
-    --color-cream: var(--cream);
+    --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+    --font-story: var(--font-andika), Verdana, sans-serif;
+
     --color-paper: var(--paper);
+    --color-canvas: var(--canvas);
+    --color-canvas-deep: var(--canvas-deep);
     --color-ink: var(--ink);
-    --color-ink-soft: var(--ink-soft);
-    --color-rule: var(--rule);
-    --color-coral: var(--coral);
-    --color-coral-soft: var(--coral-soft);
-    --color-marker: var(--coral);
+    --color-ink-2: var(--ink-2);
+    --color-ink-3: var(--ink-3);
+    --color-hairline: var(--hairline);
+    --color-hairline-2: var(--hairline-2);
     --color-sage: var(--sage);
+    --color-sage-deep: var(--sage-deep);
     --color-sage-soft: var(--sage-soft);
-    --color-sky: var(--sky);
-    --color-sky-soft: var(--sky-soft);
-    --color-sun: var(--sun);
-    --color-sun-soft: var(--sun-soft);
-    --color-cocoa: var(--cocoa);
-    --color-cocoa-foreground: var(--cocoa-foreground);
+    --color-sage-mist: var(--sage-mist);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+    --color-warn: var(--warn);
+    --color-warn-soft: var(--warn-soft);
+
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -280,14 +172,6 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-xs: calc(var(--radius) - 14px);
-    --radius-sm: calc(var(--radius) - 10px);
-    --radius-md: calc(var(--radius) - 6px);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) + 6px);
-    --radius-2xl: calc(var(--radius) + 12px);
-    --radius-3xl: calc(var(--radius) + 20px);
-    --radius-4xl: calc(var(--radius) + 28px);
     --ease-gentle: var(--motion-ease-gentle);
     --ease-bounce: var(--motion-ease-bounce);
     --duration-fast: var(--motion-duration-fast);
@@ -295,273 +179,42 @@
     --duration-slow: var(--motion-duration-slow);
 }
 
-/*
- * The sticky top line on the public site. Declared here rather than in the
- * component because the hero has to subtract it to be exactly one screen
- * tall, and the two live in different files — one number, one place.
- */
-:root {
-    --landing-nav-h: 5rem;
-}
-
 @layer base {
     * {
         @apply border-border outline-ring/50;
     }
     body {
-        @apply bg-background text-foreground font-sans;
+        @apply bg-background text-foreground font-sans text-[15px] leading-6 antialiased;
     }
-    html {
-        @apply font-sans;
-    }
-    /* Fredoka carries every heading; weight separates the hero from the
-       working headings, so nothing has to change typeface to be heard. */
-    h1 {
-        @apply font-display font-semibold tracking-tight;
-    }
+    h1,
     h2,
-    h3,
-    h4 {
-        @apply font-display font-semibold tracking-tight;
+    h3 {
+        @apply font-light tracking-tight text-balance;
     }
-    button {
-        @apply font-display;
-    }
-}
-
-@layer components {
-    /* ------------------------------------------------------------ the line */
-
-    /* A visible edge, where one is wanted. Soft ink, never a hard outline. */
-    .sketch-line {
-        border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent);
-    }
-
-    /* A card is paper laid on the page: big friendly radius, a whisper of an
-       edge, and a soft lift instead of a drawn drop-shadow. */
-    .sketch-panel {
-        @apply bg-card text-card-foreground rounded-3xl;
-        border: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
-        box-shadow:
-            0 1px 2px color-mix(in oklab, var(--ink) 6%, transparent),
-            0 12px 32px -16px color-mix(in oklab, var(--ink) 18%, transparent);
-    }
-
-    /* Kept for callers; the new brand sits its cards straight. */
-    .sketch-pinned,
-    .sketch-pinned:nth-child(even) {
-        rotate: 0deg;
-    }
-
-    /* A quiet rule across the page. */
-    .sketch-rule {
-        border: 0;
-        border-top: 1px solid var(--rule);
-    }
-
-    /* -------------------------------------------------------- the buttons */
-
-    /*
-     * One button shape for the whole site, lifted from the drawn footer:
-     * a pill with a 2px ink outline and a *hard* offset shadow sitting
-     * under it, like a sticker pressed onto the page. Hover lifts and
-     * tilts it a degree, active presses it flat onto the paper.
-     *
-     * Nothing here is blurred on purpose — a blurred shadow reads as a UI
-     * control, and this is meant to read as something drawn.
-     *
-     * Two knobs, so a caller can recolour the pill without restating the
-     * geometry:
-     *   --btn-edge    the outline (default: the ink of the page)
-     *   --btn-shadow  the hard shadow under it (default: the same ink)
-     */
-    .sketch-btn {
-        @apply font-heading inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold;
-        --btn-edge: var(--ink);
-        --btn-shadow: var(--ink);
-        border: 2px solid var(--btn-edge);
-        letter-spacing: -0.01em;
-        box-shadow: 0 3px 0 var(--btn-shadow);
-        transition:
-            transform var(--motion-duration-fast) var(--motion-ease-bounce),
-            box-shadow var(--motion-duration-fast) var(--motion-ease-bounce),
-            background-color var(--motion-duration-fast)
-                var(--motion-ease-gentle);
-    }
-    .sketch-btn:hover {
-        transform: translateY(-2px) rotate(-1.2deg);
-        box-shadow: 0 5px 0 var(--btn-shadow);
-    }
-    .sketch-btn:active {
-        transform: translateY(2px);
-        box-shadow: 0 1px 0 var(--btn-shadow);
-        transition-duration: 60ms;
-    }
-
-    /* The one loud action on a screen. Cocoa ink with the orange crayon
-       stacked under it — the footer's solid button, exactly. */
-    .sketch-btn-solid {
-        background: var(--cocoa);
-        color: var(--cocoa-foreground);
-        --btn-edge: var(--ink);
-        --btn-shadow: var(--coral);
-    }
-
-    /* Honour the OS: no lift, no tilt, no press — only the colour moves. */
-    @media (prefers-reduced-motion: reduce) {
-        .sketch-btn,
-        .sketch-btn:hover,
-        .sketch-btn:active {
-            transform: none;
-            transition: background-color var(--motion-duration-fast)
-                var(--motion-ease-gentle);
-        }
-    }
-
-    /* -------------------------------------------------------- the margins */
-
-    /* Marginalia: an aside beside the thing it is about. It used to be a
-       second handwriting face; it is now the same face, set smaller and
-       italic, which says "aside" without adding a font to the page. */
-    .hand {
-        font-family: var(--font-hand);
-        @apply text-muted-foreground text-base leading-snug italic;
-    }
-
-    /* The small line above a title that says where you are. One size, one
-       weight, everywhere — it replaces the handwritten eyebrow. */
-    .eyebrow {
-        @apply font-display text-xs font-bold uppercase tracking-[0.18em];
-    }
-
-    /* A word underlined with one confident crayon stroke. */
-    .scratch-underline {
-        background-image: linear-gradient(to right, var(--coral), var(--coral));
-        background-repeat: no-repeat;
-        background-position: 0 92%;
-        background-size: 100% 0.14em;
-        padding-bottom: 0.08em;
-    }
-
-    /* Highlighter, for one phrase per page at most. */
-    .marker-highlight {
-        background-image: linear-gradient(
-            to right,
-            color-mix(in oklab, var(--sun) 55%, transparent),
-            color-mix(in oklab, var(--sun) 55%, transparent)
-        );
-        background-repeat: no-repeat;
-        background-position: 0 55%;
-        background-size: 100% 0.75em;
-    }
-
-    /* ---------------------------------------------------------- the paper */
-
-    /* The wobble for drawn art. Needs <InkDefs /> in the tree — without it
-       the filter is a no-op and the art renders clean, a fine fallback. */
-    .ink-rough {
-        filter: url(#ink-rough);
-    }
-    .ink-rough-soft {
-        filter: url(#ink-rough-soft);
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .ink-boil {
-            animation: none !important;
-        }
+    h3 {
+        @apply font-medium;
     }
 }
 
 @layer components {
-    /* ------------------------------------------------------- the workbench */
-
-    /*
-     * The signed-in app is a workbench: a sidebar of tabs, a thin top line,
-     * a wide page. Same palette as the marketing page, quieter voice.
-     */
-
-    /* A tab in the sidebar. Resting it is a word; hovered it picks up a wash;
-       selected it is a solid wash of the brand orange. */
-    .sketch-nav {
-        @apply relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold;
-        border: 1px solid transparent;
-        transition:
-            background-color var(--motion-duration-fast)
-                var(--motion-ease-gentle),
-            translate var(--motion-duration-fast) var(--motion-ease-bounce);
+    /* A floating card over imagery: frosted white, one soft shadow. */
+    .glass {
+        background: color-mix(in oklab, white 72%, transparent);
+        backdrop-filter: blur(18px) saturate(1.2);
+        border: 1px solid color-mix(in oklab, white 80%, transparent);
+        box-shadow: 0 24px 60px -30px oklch(0.17 0.005 100 / 0.25);
     }
-    .sketch-nav:hover {
-        background-color: color-mix(in oklab, var(--ink) 6%, transparent);
-    }
-    .sketch-nav[data-active="true"] {
-        background-color: var(--coral-soft);
-        color: var(--ink);
-    }
-    .sketch-nav[data-active="true"]:hover {
-        translate: 0 -1px;
-    }
-
-    /* A number on the page: card body, soft lift, sits straight. */
-    .sketch-tile {
-        @apply bg-card text-card-foreground rounded-2xl p-4;
-        border: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
-        box-shadow: 0 1px 2px color-mix(in oklab, var(--ink) 6%, transparent);
-    }
-
-    /* A row in a list. The hairline between rows does the separating. */
-    .sketch-row {
-        @apply flex items-center gap-4 rounded-xl px-3 py-3;
-        transition: background-color var(--motion-duration-fast)
-            var(--motion-ease-gentle);
-    }
-    .sketch-row:hover {
-        background-color: color-mix(in oklab, var(--ink) 5%, transparent);
-    }
-
-    /* ------------------------------------------------------------ the hop */
-
-    /* Pip's bounce when you poke it: one squash, one lift, one settle. */
-    @keyframes pip-hop {
-        0% {
-            translate: 0 0;
-            scale: 1 1;
-        }
-        18% {
-            translate: 0 2px;
-            scale: 1.06 0.92;
-        }
-        48% {
-            translate: 0 -12px;
-            scale: 0.95 1.07;
-        }
-        74% {
-            translate: 0 0;
-            scale: 1.04 0.95;
-        }
-        100% {
-            translate: 0 0;
-            scale: 1 1;
-        }
-    }
-    .pip-hop {
-        animation: pip-hop 620ms var(--motion-ease-bounce);
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .pip-hop {
-            animation: none !important;
-        }
+    .glass-dark {
+        background: color-mix(in oklab, oklch(0.17 0.005 100) 70%, transparent);
+        color: white;
+        backdrop-filter: blur(18px);
+        border: 1px solid color-mix(in oklab, white 12%, transparent);
     }
 
     /* ------------------------------------------------------- the waiting */
 
-    /*
-     * Three ways of saying "this is being made", and no spinners anywhere:
-     * a page not yet written breathes, a page being worked on has a light
-     * passing over it, and a page that just arrived pops into place.
-     */
-
-    /* A light passing over paper that is being worked on. */
-    @keyframes ink-shimmer {
+    /* A light passing over a page that is being worked on. */
+    @keyframes shimmer {
         0% {
             background-position: -140% 0;
         }
@@ -569,22 +222,22 @@
             background-position: 240% 0;
         }
     }
-    .ink-shimmer {
+    .shimmer {
         position: relative;
         overflow: hidden;
     }
-    .ink-shimmer::after {
+    .shimmer::after {
         content: "";
         position: absolute;
         inset: 0;
         background: linear-gradient(
             100deg,
             transparent 20%,
-            color-mix(in oklab, var(--sun) 40%, transparent) 50%,
+            var(--sage-soft) 50%,
             transparent 80%
         );
         background-size: 220% 100%;
-        animation: ink-shimmer 1.9s var(--motion-ease-gentle) infinite;
+        animation: shimmer 1.9s var(--motion-ease-gentle) infinite;
         /* The light reaches each line a beat apart: set --shimmer-delay on
            the element, since inline styles cannot address the pseudo. */
         animation-delay: var(--shimmer-delay, 0ms);
@@ -592,7 +245,7 @@
     }
 
     /* A slow breath, for everything still queued. */
-    @keyframes ink-breathe {
+    @keyframes breathe {
         0%,
         100% {
             opacity: 0.45;
@@ -601,34 +254,12 @@
             opacity: 0.9;
         }
     }
-    .ink-breathe {
-        animation: ink-breathe 2.6s var(--motion-ease-gentle) infinite;
-    }
-
-    /* A finished thing landing on the desk. */
-    @keyframes ink-pop {
-        0% {
-            scale: 0.6;
-            opacity: 0;
-            rotate: -8deg;
-        }
-        60% {
-            scale: 1.12;
-            opacity: 1;
-            rotate: 3deg;
-        }
-        100% {
-            scale: 1;
-            opacity: 1;
-            rotate: 0deg;
-        }
-    }
-    .ink-pop {
-        animation: ink-pop 420ms var(--motion-ease-bounce) backwards;
+    .breathe {
+        animation: breathe 2.6s var(--motion-ease-gentle) infinite;
     }
 
     /* A line of text arriving in a conversation. */
-    @keyframes ink-rise {
+    @keyframes rise {
         from {
             opacity: 0;
             translate: 0 8px;
@@ -638,59 +269,35 @@
             translate: 0 0;
         }
     }
-    .ink-rise {
-        animation: ink-rise var(--motion-duration-base)
-            var(--motion-ease-gentle) backwards;
+    .rise {
+        animation: rise var(--motion-duration-base) var(--motion-ease-gentle)
+            backwards;
     }
 
-    /* The pencil moving while a page is written. */
-    @keyframes ink-scribble {
+    /* The caret at the end of a line still being written. */
+    @keyframes caret {
         0%,
         100% {
-            rotate: -9deg;
-            translate: -1px 1px;
-        }
-        50% {
-            rotate: 9deg;
-            translate: 1px -1px;
-        }
-    }
-    .ink-scribble {
-        animation: ink-scribble 900ms var(--motion-ease-gentle) infinite;
-        transform-origin: 70% 80%;
-    }
-
-    /* Waiting dots that bounce rather than blink. */
-    @keyframes ink-dot {
-        0%,
-        70%,
-        100% {
-            translate: 0 0;
-            opacity: 0.35;
-        }
-        35% {
-            translate: 0 -5px;
             opacity: 1;
         }
+        50% {
+            opacity: 0;
+        }
     }
-    .ink-dot {
-        animation: ink-dot 1.1s var(--motion-ease-gentle) infinite;
+    .caret {
+        animation: caret 1s steps(1) infinite;
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .ink-shimmer::after,
-        .ink-breathe,
-        .ink-pop,
-        .ink-rise,
-        .ink-scribble,
-        .ink-dot {
+        .shimmer::after,
+        .breathe,
+        .rise,
+        .caret {
             animation: none !important;
         }
-        .ink-rise,
-        .ink-pop {
+        .rise {
             opacity: 1;
             translate: none;
-            scale: 1;
         }
     }
 
