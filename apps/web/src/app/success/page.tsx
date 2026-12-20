@@ -1,4 +1,7 @@
+import { Button } from "@bramble/ui/components/button";
 import Link from "next/link";
+
+import AuthShell from "@/components/auth-shell";
 
 /**
  * Where Polar's checkout returns (POLAR_SUCCESS_URL). It confirms nothing on
@@ -8,25 +11,21 @@ import Link from "next/link";
  */
 export default function SuccessPage() {
     return (
-        <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-4 px-6 py-16 text-center">
-            <h1 className="text-3xl">Thank you — that worked.</h1>
-            <p className="text-muted-foreground">
-                The full storybook is unlocked. One payment, nothing recurring.
-            </p>
-            <div className="flex flex-col items-center gap-3 pt-2">
-                <Link
-                    href="/home"
-                    className="rounded-full border-2 border-ink bg-primary px-7 py-3.5 font-semibold text-base text-primary-foreground shadow-[0_6px_0_0_var(--coral)]"
-                >
-                    Back to your storybook room
-                </Link>
+        <AuthShell
+            title="Thank you — that worked."
+            subtitle="The full storybook is unlocked. One payment, nothing recurring."
+            footer={
                 <Link
                     href="/account"
-                    className="font-display text-primary underline underline-offset-4"
+                    className="text-ink underline underline-offset-4 hover:text-sage"
                 >
                     See it on your account
                 </Link>
-            </div>
-        </main>
+            }
+        >
+            <Button size="lg" className="w-full" render={<Link href="/home" />}>
+                Back to your Home
+            </Button>
+        </AuthShell>
     );
 }

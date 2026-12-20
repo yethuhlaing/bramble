@@ -1,4 +1,5 @@
 import UnsubscribeForm from "@/components/account/unsubscribe-form";
+import AuthShell from "@/components/auth-shell";
 
 export const metadata = {
     title: "Stop these emails",
@@ -24,33 +25,22 @@ export default async function UnsubscribePage({
 }) {
     const { token } = await searchParams;
 
-    return (
-        <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center px-6 py-16">
-            <p className="text-coral font-display text-xl font-bold">Bramble</p>
-            <h1 className="mt-6 text-3xl">Stop these emails?</h1>
+    if (!token) {
+        return (
+            <AuthShell
+                title="Stop these emails?"
+                subtitle="This link is missing the part that says who it is for, so there is nothing we can turn off from here. Sign in and open Settings instead — the same switch is there."
+            />
+        );
+    }
 
-            {token ? (
-                <>
-                    <p className="text-muted-foreground mt-3 text-base">
-                        We&rsquo;ll stop telling you when a story has finished
-                        being drawn. Everything else stays exactly as it is —
-                        your account, your children, and every book you have
-                        made.
-                    </p>
-                    <p className="text-muted-foreground mt-3 text-base">
-                        You can turn it back on any time in Settings.
-                    </p>
-                    <div className="mt-8">
-                        <UnsubscribeForm token={token} />
-                    </div>
-                </>
-            ) : (
-                <p className="text-muted-foreground mt-3 text-base">
-                    This link is missing the part that says who it is for, so
-                    there is nothing we can turn off from here. Sign in and
-                    open Settings instead — the same switch is there.
-                </p>
-            )}
-        </main>
+    return (
+        <AuthShell
+            title="Stop these emails?"
+            subtitle="We’ll stop telling you when a story has finished being drawn. Everything else stays exactly as it is — your account, your children, and every book you have made."
+            footer="You can turn it back on any time in Settings."
+        >
+            <UnsubscribeForm token={token} />
+        </AuthShell>
     );
 }

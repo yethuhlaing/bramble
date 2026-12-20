@@ -74,7 +74,7 @@ export default function SignUpForm({
                     Already have an account?{" "}
                     <Link
                         href="/login"
-                        className="font-display text-primary underline underline-offset-4"
+                        className="text-ink underline underline-offset-4 hover:text-sage"
                     >
                         Sign in
                     </Link>
@@ -113,7 +113,7 @@ export default function SignUpForm({
                             {field.state.meta.errors.map((error) => (
                                 <p
                                     key={error?.message}
-                                    className="text-sm text-destructive"
+                                    className="type-small text-danger"
                                 >
                                     {error?.message}
                                 </p>
@@ -140,7 +140,7 @@ export default function SignUpForm({
                             {field.state.meta.errors.map((error) => (
                                 <p
                                     key={error?.message}
-                                    className="text-sm text-destructive"
+                                    className="type-small text-danger"
                                 >
                                     {error?.message}
                                 </p>
@@ -167,7 +167,7 @@ export default function SignUpForm({
                             {field.state.meta.errors.map((error) => (
                                 <p
                                     key={error?.message}
-                                    className="text-sm text-destructive"
+                                    className="type-small text-danger"
                                 >
                                     {error?.message}
                                 </p>
@@ -185,6 +185,7 @@ export default function SignUpForm({
                     {({ canSubmit, isSubmitting }) => (
                         <Button
                             type="submit"
+                            size="lg"
                             className="w-full"
                             disabled={!canSubmit || isSubmitting}
                         >
