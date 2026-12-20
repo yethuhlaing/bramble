@@ -1,10 +1,11 @@
-import { PlusMark } from "@bramble/ui/components/sketch/doodles";
+import { Minus, Plus } from "lucide-react";
+
+import { Section, SectionTitle } from "./section";
 
 /**
  * The questions a careful parent actually asks, answered with native
  * <details> — no client JS for an accordion. Answers are placeholders.
  */
-
 const FAQS = [
     {
         q: "Do you ever use my child's photo?",
@@ -30,33 +31,28 @@ const FAQS = [
 
 export function Faq() {
     return (
-        <section
-            id="faq"
-            className="mx-auto w-full max-w-3xl scroll-mt-24 px-5 py-12 md:px-8 md:py-16"
-        >
-            <div className="text-center">
-                <p className="eyebrow text-coral">Before you ask</p>
-                <h2 className="mt-2 text-4xl text-balance md:text-5xl">
-                    Questions, answered
-                </h2>
-            </div>
+        <Section id="faq">
+            <SectionTitle
+                label="Before you ask"
+                line1="Everything you might"
+                line2="want to know."
+            />
 
-            <div className="mt-10 space-y-4">
+            <div className="mx-auto mt-14 max-w-3xl">
                 {FAQS.map((item) => (
                     <details
                         key={item.q}
-                        className="sketch-panel group px-6 py-5"
+                        className="group border-b border-hairline py-5 open:-mx-5 open:rounded-2xl open:border-transparent open:bg-sage-soft open:px-5"
                     >
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-medium text-ink [&::-webkit-details-marker]:hidden">
                             {item.q}
-                            <PlusMark className="text-coral size-5 shrink-0 transition-transform group-open:rotate-45" />
+                            <Plus className="size-4 shrink-0 text-ink-3 group-open:hidden" />
+                            <Minus className="hidden size-4 shrink-0 text-sage-deep group-open:block" />
                         </summary>
-                        <p className="text-muted-foreground mt-3 text-sm text-pretty">
-                            {item.a}
-                        </p>
+                        <p className="mt-3 max-w-prose text-ink-2">{item.a}</p>
                     </details>
                 ))}
             </div>
-        </section>
+        </Section>
     );
 }

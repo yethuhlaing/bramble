@@ -1,14 +1,18 @@
-import Link from "next/link";
+"use client";
 
-import { Wordmark } from "@/components/chrome/wordmark";
+import { BrambleLogo } from "@bramble/ui/components/brand/logo";
+import { Button } from "@bramble/ui/components/button";
+import { Menu, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
 /**
- * The public site's top line: wordmark left, anchors centre, door right.
- * Sticky, so "Get started" never scrolls away from a convinced parent.
+ * The public site's top line: anchors left, lockup centre, door right.
+ * Sticky, so "Start a story" never scrolls away from a convinced Guardian.
  *
- * A parent who is already signed in gets a different door: offering them
- * "Get started" on a product they have bought is the one thing this line
- * must not do.
+ * A Guardian who is already signed in gets a different door: offering them
+ * the start on a product they already use is the one thing this line must
+ * not do.
  */
 const LINKS = [
     { href: "#how", label: "How it works" },
@@ -17,53 +21,104 @@ const LINKS = [
 ] as const;
 
 export function LandingNav({ signedIn = false }: { signedIn?: boolean }) {
-    return (
-        <header className="bg-background/85 sticky top-0 z-40 backdrop-blur-md">
-            {/* Its height is pinned to the token the hero subtracts, so the
-                first screen is the viewport exactly — see globals.css. */}
-            <div className="mx-auto flex h-[var(--landing-nav-h)] w-full max-w-6xl items-center gap-6 px-5 md:px-8">
-                <Link href="/" aria-label="Bramble home">
-                    <Wordmark className="text-2xl" />
-                </Link>
+    const [scrolled, setScrolled] = useState(false);
+    const [open, setOpen] = useState(false);
 
-                <nav className="mx-auto hidden items-center gap-7 md:flex">
+    useEffect(() => {
+        const onScroll = () => setScrolled(window.scrollY > 8);
+        onScroll();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => window.removeEventListener("scroll", onScroll);
+    }, []);
+
+    return (
+        <header
+            className={`sticky top-0 z-40 border-b bg-canvas/80 backdrop-blur-md transition-colors ${
+                scrolled ? "border-hairline" : "border-transparent"
+            }`}
+        >
+            <div className="mx-auto grid h-16 w-full max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center px-5 md:px-8">
+                <nav className="hidden items-center gap-2 md:flex">
                     {LINKS.map((link) => (
-                        <a
+                        <Button
                             key={link.href}
-                            href={link.href}
-                            className="hover:text-coral text-sm font-semibold transition-colors"
+                            variant="outline"
+                            size="sm"
+                            render={<a href={link.href} />}
                         >
                             {link.label}
-                        </a>
+                        </Button>
                     ))}
                 </nav>
+                <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={open ? "Close the menu" : "Open the menu"}
+                    aria-expanded={open}
+                    onClick={() => setOpen((was) => !was)}
+                    className="md:hidden"
+                >
+                    {open ? <X /> : <Menu />}
+                </Button>
 
-                <div className="ml-auto flex items-center gap-2 md:ml-0">
+                <Link
+                    href="/"
+                    aria-label="Bramble home"
+                    className="rounded-md px-1 outline-hidden focus-visible:ring-2 focus-visible:ring-sage"
+                >
+                    <BrambleLogo />
+                </Link>
+
+                <div className="flex items-center justify-end gap-2">
                     {signedIn ? (
-                        <Link
-                            href="/home"
-                            className="sketch-btn sketch-btn-solid"
-                        >
-                            Your Home
-                        </Link>
+                        <Button size="sm" render={<Link href="/home" />}>
+                            Your home
+                        </Button>
                     ) : (
                         <>
-                            <Link
-                                href="/login"
-                                className="hover:text-coral hidden px-2 text-sm font-semibold transition-colors sm:block"
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="hidden sm:inline-flex"
+                                render={<Link href="/login" />}
                             >
                                 Sign in
-                            </Link>
-                            <Link
-                                href="/register"
-                                className="sketch-btn sketch-btn-solid"
-                            >
-                                Get started
-                            </Link>
+                            </Button>
+                            <Button size="sm" render={<Link href="/home" />}>
+                                Start a story
+                            </Button>
                         </>
                     )}
                 </div>
             </div>
+
+            {open ? (
+                <nav className="border-t border-hairline bg-paper px-5 py-3 md:hidden">
+                    <ul className="flex flex-col">
+                        {LINKS.map((link) => (
+                            <li key={link.href}>
+                                <a
+                                    href={link.href}
+                                    onClick={() => setOpen(false)}
+                                    className="block py-2.5 text-[15px] font-medium text-ink"
+                                >
+                                    {link.label}
+                                </a>
+                            </li>
+                        ))}
+                        {signedIn ? null : (
+                            <li>
+                                <Link
+                                    href="/login"
+                                    className="block py-2.5 text-[15px] font-medium text-ink-2"
+                                >
+                                    Sign in
+                                </Link>
+                            </li>
+                        )}
+                    </ul>
+                </nav>
+            ) : null}
         </header>
     );
 }

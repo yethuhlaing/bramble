@@ -1,14 +1,14 @@
-import { TickMark } from "@bramble/ui/components/sketch/doodles";
+import { Button } from "@bramble/ui/components/button";
+import { Check } from "lucide-react";
 import Link from "next/link";
+
+import { Section, SectionTitle } from "./section";
 
 /**
  * Two honest cards: try it free, then one payment for the full storybook.
  * Mirrors the actual Polar setup (one-time payment, nothing recurring).
- * The free card carries the solid button: it is the zero-friction door,
- * and the paid card still stands out on its coral border and badge.
  * Prices and feature lists are placeholders.
  */
-
 const PLANS = [
     {
         name: "First story",
@@ -40,61 +40,48 @@ const PLANS = [
 
 export function Pricing() {
     return (
-        <section
-            id="pricing"
-            className="mx-auto w-full max-w-5xl scroll-mt-24 px-5 py-12 md:px-8 md:py-16"
-        >
-            <div className="mx-auto max-w-2xl text-center">
-                <p className="eyebrow text-coral">Simple on purpose</p>
-                <h2 className="mt-2 text-4xl text-balance md:text-5xl">
-                    One price, no subscription
-                </h2>
-            </div>
+        <Section id="pricing">
+            <SectionTitle
+                label="Simple on purpose"
+                line1="One price,"
+                line2="no subscription."
+            />
 
-            <div className="mt-10 grid gap-5 md:grid-cols-2">
+            <div className="mx-auto mt-14 grid max-w-4xl gap-4 md:grid-cols-2">
                 {PLANS.map((plan) => (
                     <article
                         key={plan.name}
-                        className={`sketch-panel relative flex flex-col p-8 ${
-                            plan.highlight ? "border-coral border-2" : ""
+                        className={`flex flex-col rounded-2xl border bg-paper p-6 md:p-8 ${
+                            plan.highlight ? "border-ink" : "border-hairline"
                         }`}
                     >
-                        {plan.highlight ? (
-                            <span className="bg-coral absolute -top-3.5 right-8 rounded-full px-4 py-1 text-xs font-bold text-white">
-                                Most loved
-                            </span>
-                        ) : null}
-                        <h3 className="text-xl">{plan.name}</h3>
-                        <p className="mt-3">
-                            <span className="font-display text-5xl font-bold">
-                                {plan.price}
-                            </span>
-                        </p>
-                        <p className="text-muted-foreground mt-1 text-sm">
+                        <h3 className="type-h3">{plan.name}</h3>
+                        <p className="type-h1 mt-4">{plan.price}</p>
+                        <p className="type-small mt-1 text-ink-3">
                             {plan.cadence}
                         </p>
-                        <ul className="mt-6 flex-1 space-y-3">
-                            {plan.features.map((f) => (
+                        <ul className="mt-6 flex flex-1 flex-col gap-3">
+                            {plan.features.map((feature) => (
                                 <li
-                                    key={f}
-                                    className="flex items-start gap-2.5 text-sm"
+                                    key={feature}
+                                    className="flex items-start gap-2.5 text-[14px] text-ink-2"
                                 >
-                                    <TickMark className="text-sage mt-0.5 size-4 shrink-0" />
-                                    {f}
+                                    <Check className="mt-0.5 size-4 shrink-0 text-sage" />
+                                    {feature}
                                 </li>
                             ))}
                         </ul>
-                        <Link
-                            href="/register"
-                            className={`sketch-btn mt-8 w-full ${
-                                plan.highlight ? "bg-card" : "sketch-btn-solid"
-                            }`}
+                        <Button
+                            size="lg"
+                            variant={plan.highlight ? "primary" : "outline"}
+                            className="mt-8 w-full"
+                            render={<Link href="/register" />}
                         >
                             {plan.cta}
-                        </Link>
+                        </Button>
                     </article>
                 ))}
             </div>
-        </section>
+        </Section>
     );
 }
