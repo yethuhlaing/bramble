@@ -1,27 +1,18 @@
 "use client";
 
-import { CrossMark, PanelMark } from "@bramble/ui/components/sketch/doodles";
+import { BrambleLogo, BrambleMark } from "@bramble/ui/components/brand/logo";
+import { Button } from "@bramble/ui/components/button";
+import { PanelLeft, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { isActive, NAV, type NavItem } from "@/components/chrome/nav";
-import { Wordmark } from "@/components/chrome/wordmark";
+import { FOOT_NAV, isActive, NAV, type NavItem } from "@/components/chrome/nav";
 
 /**
- * The left-hand strip of the workbench.
+ * The left-hand rail of the workbench: the lockup at the top, the three
+ * sections under it, Settings and Account at the foot.
  *
- * It is drawn as the tabbed edge of a sketchbook: the wordmark at the top
- * and the four sections as tabs under it, the selected one pressed onto the
- * page with the marker showing beneath it. That is the whole rail.
- *
- * It used to hold seven things. Under the four tabs sat a stamped "New
- * story" button pointing at the same route as the "Make" tab a few pixels
- * above it, and under that a second list for Settings and Account — both of
- * which the topbar already carried. Four doors, seven handles. A rail is a
- * map of the product, and Settings is not a part of the product; it is a
- * drawer in the account, and that is where it lives now.
- *
- * Collapsed, it keeps the marks and drops the words. The state lives in the
+ * Collapsed, it keeps the icons and drops the words. The state lives in the
  * shell above so the topbar's fold button and this can agree, and so a page
  * navigation never resets it.
  */
@@ -47,38 +38,40 @@ export function AppSidebar({
     return (
         <nav
             aria-label="Sections"
-            className={`bg-sidebar flex h-full flex-col ${
-                lean ? "w-[5.25rem] px-2.5" : "w-[16.5rem] px-4"
-            } border-rule shrink-0 border-r border-dashed py-5 transition-[width] duration-200`}
+            className={`flex h-full shrink-0 flex-col border-r border-hairline bg-paper py-4 transition-[width] duration-200 ${
+                lean ? "w-[72px] px-3" : "w-[248px] px-4"
+            }`}
         >
-            <div className="flex items-center gap-2">
+            <div
+                className={`flex items-center ${lean ? "flex-col gap-2" : "gap-2"}`}
+            >
                 <Link
                     href="/home"
                     aria-label="Bramble home"
                     onClick={onNavigate}
-                    className="focus-visible:ring-ring min-w-0 rounded-sm px-1 outline-hidden focus-visible:ring-2"
+                    className="group/logo min-w-0 rounded-md px-1 outline-hidden focus-visible:ring-2 focus-visible:ring-sage"
                 >
                     {lean ? (
-                        <span className="font-display ink-rough-soft block text-2xl leading-none">
-                            B
-                        </span>
+                        <BrambleMark className="size-6 text-ink transition-colors group-hover/logo:text-sage" />
                     ) : (
-                        <Wordmark className="text-lg" />
+                        <BrambleLogo />
                     )}
                 </Link>
 
                 {isDrawer ? (
-                    <button
-                        type="button"
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
                         onClick={onClose}
                         aria-label="Close the menu"
-                        className="sketch-btn ml-auto size-10 rounded-full p-0"
+                        className="ml-auto"
                     >
-                        <CrossMark className="size-5" />
-                    </button>
+                        <X />
+                    </Button>
                 ) : (
-                    <button
-                        type="button"
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
                         onClick={onToggle}
                         aria-label={
                             collapsed
@@ -86,17 +79,14 @@ export function AppSidebar({
                                 : "Fold the sidebar away"
                         }
                         aria-expanded={!collapsed}
-                        title={collapsed ? "Open" : "Fold away"}
-                        className={`text-muted-foreground hover:text-foreground hidden cursor-pointer rounded-md p-1.5 transition-colors md:block ${
-                            lean ? "mx-auto mt-2" : "ml-auto"
-                        }`}
+                        className={lean ? "" : "ml-auto"}
                     >
-                        <PanelMark className="size-5" />
-                    </button>
+                        <PanelLeft />
+                    </Button>
                 )}
             </div>
 
-            <ul className={`mt-7 space-y-1.5 ${lean ? "" : "px-0.5"}`}>
+            <ul className="mt-6 space-y-1">
                 {NAV.map((item) => (
                     <li key={item.href}>
                         <NavLink
@@ -109,21 +99,25 @@ export function AppSidebar({
                 ))}
             </ul>
 
+            <ul className="mt-auto space-y-1">
+                {FOOT_NAV.map((item) => (
+                    <li key={item.href}>
+                        <NavLink
+                            item={item}
+                            pathname={pathname}
+                            lean={lean}
+                            onNavigate={onNavigate}
+                        />
+                    </li>
+                ))}
+            </ul>
         </nav>
     );
 }
 
 /**
- * One row of the rail, at either width.
- *
- * Collapsed it keeps the mark and drops the words — but the label still has
- * to reach a screen reader, so it goes to `sr-only` rather than disappearing,
- * and to `title` so a mouse can find out what it is.
- *
- * The label is the whole row. Each item used to carry its `note` underneath
- * ("where you left off", "about four minutes"), which made a four-door rail
- * eight lines of prose — a paragraph where a map should be. The notes are
- * still on the items; they are a tooltip now, not furniture.
+ * One row of the rail, at either width. The active cue is one filled black
+ * square behind the icon; the text stays ink.
  */
 function NavLink({
     item,
@@ -142,24 +136,23 @@ function NavLink({
         <Link
             href={item.href}
             onClick={onNavigate}
-            data-active={active}
             aria-current={active ? "page" : undefined}
-            title={lean ? `${item.label} — ${item.note}` : item.note}
-            className={`sketch-nav group ${lean ? "justify-center px-0 py-3" : ""}`}
+            title={lean ? item.label : item.note}
+            className={`flex h-10 items-center gap-3 rounded-xl text-[14px] font-medium outline-hidden transition-colors hover:bg-canvas-deep hover:text-ink focus-visible:ring-2 focus-visible:ring-sage ${
+                active ? "text-ink" : "text-ink-2"
+            } ${lean ? "justify-center px-0" : "px-1.5"}`}
         >
-            <item.Mark
-                className={`ink-rough-soft size-5 shrink-0 ${
-                    active
-                        ? item.tone
-                        : `${item.tone} opacity-60 transition-opacity group-hover:opacity-100`
+            <span
+                className={`grid size-7 shrink-0 place-items-center rounded-lg ${
+                    active ? "bg-ink text-white" : ""
                 }`}
-            />
+            >
+                <item.Icon className="size-5" />
+            </span>
             {lean ? (
                 <span className="sr-only">{item.label}</span>
             ) : (
-                <span className="min-w-0 flex-1 truncate leading-tight">
-                    {item.label}
-                </span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
             )}
         </Link>
     );
