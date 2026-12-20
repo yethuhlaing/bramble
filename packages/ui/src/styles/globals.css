@@ -194,6 +194,10 @@
     h3 {
         @apply font-medium;
     }
+    /* Lucide, one weight everywhere. */
+    .lucide {
+        stroke-width: 1.75;
+    }
 }
 
 @layer components {

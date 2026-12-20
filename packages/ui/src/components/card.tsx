@@ -1,17 +1,29 @@
 import { cn } from "@bramble/ui/lib/utils";
 import * as React from "react";
 
+/*
+ * A card is paper laid on the page: a hairline edge and no shadow at rest.
+ * `tone` swaps the fill — canvas for a quiet panel, sage for the one
+ * highlight on a page, dark for a band.
+ */
+const TONES = {
+    paper: "border-hairline bg-paper",
+    canvas: "border-transparent bg-canvas-deep",
+    sage: "border-transparent bg-sage-soft",
+    dark: "border-transparent bg-ink text-white",
+} as const;
+
 function Card({
     className,
-    size = "default",
+    tone = "paper",
     ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: React.ComponentProps<"div"> & { tone?: keyof typeof TONES }) {
     return (
         <div
             data-slot="card"
-            data-size={size}
             className={cn(
-                "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-xs/relaxed text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-none *:[img:last-child]:rounded-none",
+                "flex flex-col gap-4 rounded-2xl border p-5 md:p-6",
+                TONES[tone],
                 className,
             )}
             {...props}
@@ -23,59 +35,34 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
             data-slot="card-header"
-            className={cn(
-                "group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-none px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
-                className,
-            )}
+            className={cn("flex flex-col gap-1", className)}
             {...props}
         />
     );
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+function CardTitle({ className, ...props }: React.ComponentProps<"h3">) {
     return (
-        <div
+        <h3
             data-slot="card-title"
-            className={cn(
-                "cn-font-heading text-sm font-medium group-data-[size=sm]/card:text-sm",
-                className,
-            )}
+            className={cn("text-[18px] leading-[26px]", className)}
             {...props}
         />
     );
 }
 
-function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
+function CardDescription({ className, ...props }: React.ComponentProps<"p">) {
     return (
-        <div
+        <p
             data-slot="card-description"
-            className={cn("text-xs/relaxed text-muted-foreground", className)}
-            {...props}
-        />
-    );
-}
-
-function CardAction({ className, ...props }: React.ComponentProps<"div">) {
-    return (
-        <div
-            data-slot="card-action"
-            className={cn(
-                "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
-                className,
-            )}
+            className={cn("text-ink-2", className)}
             {...props}
         />
     );
 }
 
 function CardContent({ className, ...props }: React.ComponentProps<"div">) {
-    return (
-        <div
-            data-slot="card-content"
-            className={cn("px-(--card-spacing)", className)}
-            {...props}
-        />
-    );
+    return <div data-slot="card-content" className={className} {...props} />;
 }
 
 function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
@@ -83,7 +70,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
         <div
             data-slot="card-footer"
             className={cn(
-                "flex items-center rounded-lg border-t p-(--card-spacing)",
+                "flex items-center gap-2 border-t border-hairline-2 pt-4",
                 className,
             )}
             {...props}
@@ -91,12 +78,4 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-export {
-    Card,
-    CardHeader,
-    CardFooter,
-    CardTitle,
-    CardAction,
-    CardDescription,
-    CardContent,
-};
+export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent };
