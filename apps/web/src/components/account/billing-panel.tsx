@@ -2,13 +2,15 @@
 
 import type { Tier } from "@bramble/api/tier";
 import { Button } from "@bramble/ui/components/button";
+import { Dot, Tag } from "@bramble/ui/components/tag";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { SettingsRow } from "@/components/settings/settings-layout";
 import { authClient } from "@/lib/auth-client";
 
 /**
- * The billing surface. It owns no entitlement logic: the `tier` comes from
+ * The plan row of the account screen. It owns no entitlement logic: the `tier` comes from
  * S12's own reader on the server, and the two buttons are the Polar plugin's
  * own endpoints (`/checkout`, `/customer/portal`), both of which navigate away
  * to Polar and come back through POLAR_SUCCESS_URL. Because the tier is read
@@ -37,58 +39,60 @@ export default function BillingPanel({ tier }: { tier: Tier }) {
 
     if (tier === "paid") {
         return (
-            <div className="space-y-4">
-                <p>
-                    <span className="font-medium">
-                        You have the full storybook.
-                    </span>{" "}
-                    One payment, already made. Full-length books, every
-                    scenario, no watermark, and a generous allowance for redoing
-                    a page you don&rsquo;t like.
-                </p>
-                <p className="text-ink-2">
-                    There is no subscription to cancel — nothing will be charged
-                    again. Your receipt and payment details live with Polar, our
-                    payment provider.
-                </p>
-                <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                        leaveFor("portal", () => authClient.customer.portal())
-                    }
-                >
-                    {busy ? "Opening…" : "View receipt and payment details"}
-                </Button>
-            </div>
+            <SettingsRow
+                label={
+                    <span className="flex items-center gap-2">
+                        Full storybook
+                        <Tag>
+                            <Dot tone="sage" />
+                            Active
+                        </Tag>
+                    </span>
+                }
+                description="One-time payment. No subscription, nothing more to pay."
+                control={
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                            leaveFor("portal", () =>
+                                authClient.customer.portal(),
+                            )
+                        }
+                    >
+                        {busy ? "Opening…" : "Billing & receipts"}
+                    </Button>
+                }
+            />
         );
     }
 
     return (
-        <div className="space-y-4">
-            <p>
-                <span className="font-medium">
-                    You&rsquo;re on the free storybook.
-                </span>{" "}
-                You can make short books — six pages, fully illustrated, yours
-                to keep and reread. They carry a small &ldquo;free
-                preview&rdquo; mark.
-            </p>
-            <p className="text-ink-2">
-                Unlocking is a single payment, not a subscription. It opens
-                full-length books, every scenario, books without the mark, and a
-                much larger allowance for redoing a page.
-            </p>
-            <Button
-                disabled={busy}
-                onClick={() =>
-                    leaveFor("checkout", () =>
-                        authClient.checkout({ slug: "pro" }),
-                    )
-                }
-            >
-                {busy ? "Opening…" : "Unlock the full storybook"}
-            </Button>
-        </div>
+        <SettingsRow
+            label={
+                <span className="flex items-center gap-2">
+                    Free
+                    <Tag>
+                        <Dot tone="ink" />
+                        Current plan
+                    </Tag>
+                </span>
+            }
+            description="Six-page books with a small preview mark. Upgrade once for full-length books, every scenario and no mark."
+            control={
+                <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                        leaveFor("checkout", () =>
+                            authClient.checkout({ slug: "pro" }),
+                        )
+                    }
+                >
+                    {busy ? "Opening…" : "Upgrade"}
+                </Button>
+            }
+        />
     );
 }

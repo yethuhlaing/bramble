@@ -116,8 +116,10 @@ export function AppSidebar({
 }
 
 /**
- * One row of the rail, at either width. The active cue is one filled black
- * square behind the icon; the text stays ink.
+ * One row of the rail, at either width. Hover and the active page give the
+ * icon a soft duotone tint inside its ink outline — no background block
+ * behind it. Active also weighs the label up a step so the cue does not rest
+ * on the icon alone.
  */
 function NavLink({
     item,
@@ -137,17 +139,18 @@ function NavLink({
             href={item.href}
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
-            title={lean ? item.label : item.note}
-            className={`flex h-10 items-center gap-3 rounded-xl text-[14px] font-medium outline-hidden transition-colors hover:bg-canvas-deep hover:text-ink focus-visible:ring-2 focus-visible:ring-sage ${
-                active ? "text-ink" : "text-ink-2"
+            title={lean ? item.label : undefined}
+            className={`group/nav flex h-10 items-center gap-3 rounded-xl text-[14px] outline-hidden transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-sage ${
+                active ? "font-semibold text-ink" : "font-medium text-ink-2"
             } ${lean ? "justify-center px-0" : "px-1.5"}`}
         >
-            <span
-                className={`grid size-7 shrink-0 place-items-center rounded-lg ${
-                    active ? "bg-ink text-white" : ""
-                }`}
-            >
-                <item.Icon className="size-5" />
+            <span className="grid size-7 shrink-0 place-items-center">
+                <item.Icon
+                    aria-hidden
+                    className={`size-5 transition-colors ${
+                        active ? "fill-ink/15" : "group-hover/nav:fill-ink/10"
+                    } ${item.hole ?? ""}`}
+                />
             </span>
             {lean ? (
                 <span className="sr-only">{item.label}</span>

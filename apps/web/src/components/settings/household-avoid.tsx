@@ -15,16 +15,10 @@ export type HouseholdAvoid = {
 };
 
 /**
- * The household's standing avoid lists (ADR 0011).
- *
- * The same `WordList` the profile builder uses for a Child's own lists,
- * because they are the same kind of answer asked at a different level — and
- * a Guardian who has filled one in should recognise this immediately.
- *
- * The screen is explicit that these *add* to each child's own rather than
- * replacing them, because the opposite reading is the obvious one and it is
- * the one that would get a Guardian to delete a child's entry believing it
- * was covered here.
+ * The household's standing avoid lists (ADR 0011), as rows of a
+ * `SettingsSection`. The same `WordList` the profile builder uses for a
+ * Child's own lists. The section's description says these *add* to each
+ * child's own lists rather than replacing them.
  */
 export default function HouseholdAvoidPanel({
     initial,
@@ -39,7 +33,7 @@ export default function HouseholdAvoidPanel({
         trpc.preferences.setHouseholdAvoid.mutationOptions({
             onSuccess: () => {
                 setSaved(draft);
-                toast.success("Saved. This applies to every story from now.");
+                toast.success("Content filters saved.");
             },
             onError: () =>
                 toast.error("That didn't save. Try again in a moment."),
@@ -49,45 +43,42 @@ export default function HouseholdAvoidPanel({
     const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
 
     return (
-        <div className="space-y-5">
-            <p className="text-ink-2">
-                These apply to every child on your account, now and in future.
-                They are <strong>added to</strong> each child&rsquo;s own list
-                rather than replacing it, so anything you have already put on a
-                child&rsquo;s profile still stands.
-            </p>
+        <>
+            <div className="px-5 py-4">
+                <WordList
+                    label="Topics to avoid"
+                    placeholder="hospitals"
+                    values={draft.alwaysAvoidTopics}
+                    suggestions={COMMON_TOPICS_TO_AVOID}
+                    onChange={(alwaysAvoidTopics) =>
+                        setDraft({ ...draft, alwaysAvoidTopics })
+                    }
+                />
+            </div>
 
-            <WordList
-                label="Subjects we never want in a story"
-                placeholder="hospitals"
-                values={draft.alwaysAvoidTopics}
-                suggestions={COMMON_TOPICS_TO_AVOID}
-                onChange={(alwaysAvoidTopics) =>
-                    setDraft({ ...draft, alwaysAvoidTopics })
-                }
-            />
+            <div className="px-5 py-4">
+                <WordList
+                    label="Words to avoid"
+                    placeholder="naughty"
+                    values={draft.alwaysAvoidWords}
+                    onChange={(alwaysAvoidWords) =>
+                        setDraft({ ...draft, alwaysAvoidWords })
+                    }
+                />
+            </div>
 
-            <WordList
-                label="Words we never use"
-                help="Sometimes it's one particular word, whoever the story is for."
-                placeholder="naughty"
-                values={draft.alwaysAvoidWords}
-                onChange={(alwaysAvoidWords) =>
-                    setDraft({ ...draft, alwaysAvoidWords })
-                }
-            />
-
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center justify-end gap-3 px-5 py-3">
+                {dirty && !save.isPending ? (
+                    <p className="type-small text-ink-3">Unsaved changes</p>
+                ) : null}
                 <Button
+                    size="sm"
                     disabled={!dirty || save.isPending}
                     onClick={() => save.mutate(draft)}
                 >
                     {save.isPending ? "Saving…" : "Save"}
                 </Button>
-                {dirty && !save.isPending ? (
-                    <p className="type-small text-ink-3">Not saved yet.</p>
-                ) : null}
             </div>
-        </div>
+        </>
     );
 }

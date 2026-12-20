@@ -20,6 +20,7 @@ export default function SignOutButton() {
     return (
         <Button
             variant="outline"
+            size="sm"
             disabled={signingOut}
             onClick={async () => {
                 setSigningOut(true);

@@ -1,9 +1,9 @@
 import {
-    CircleUser,
     House,
     LibraryBig,
     type LucideIcon,
-    Settings2,
+    Settings,
+    UserRound,
     Users,
 } from "lucide-react";
 import type { Route } from "next";
@@ -31,6 +31,13 @@ export type NavItem = {
     /** The tooltip under the label in the sidebar. */
     note: string;
     Icon: LucideIcon;
+    /**
+     * Classes that keep an inner detail visible once the icon is tinted on
+     * hover or when active — the House's door, the gear's centre — by
+     * painting that part in the paper colour. Static strings so Tailwind
+     * can see them.
+     */
+    hole?: string;
     /** Path prefixes that light this item up. */
     match: string[];
 };
@@ -41,6 +48,7 @@ export const NAV: readonly NavItem[] = [
         label: "Home",
         note: "say what's going on",
         Icon: House,
+        hole: "[&>path:first-child]:fill-paper",
         match: ["/home"],
     },
     {
@@ -99,14 +107,15 @@ export const FOOT_NAV: readonly NavItem[] = [
         href: "/settings" as Route,
         label: "Settings",
         note: "how this works for you",
-        Icon: Settings2,
+        Icon: Settings,
+        hole: "[&>circle]:fill-paper",
         match: ["/settings"],
     },
     {
         href: "/account" as Route,
         label: "Account",
         note: "what you pay for",
-        Icon: CircleUser,
+        Icon: UserRound,
         match: ["/account"],
     },
 ] as const;

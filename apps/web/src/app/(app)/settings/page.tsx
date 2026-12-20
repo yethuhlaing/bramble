@@ -1,7 +1,3 @@
-import { Card } from "@bramble/ui/components/card";
-import type { Route } from "next";
-import Link from "next/link";
-
 import { PageHeading, PageShell } from "@/components/chrome/page";
 import ChildDataRights, {
     type ChildDataSummary,
@@ -9,7 +5,7 @@ import ChildDataRights, {
 import HouseholdAvoidPanel from "@/components/settings/household-avoid";
 import NotificationChoice from "@/components/settings/notification-choice";
 import ReaderTextSizeChoice from "@/components/settings/reader-text-size-choice";
-import { DATA_PROMISES } from "@/copy";
+import { SettingsSection } from "@/components/settings/settings-layout";
 import { createCaller, requireSession } from "@/server/session";
 import { email } from "@/services";
 
@@ -18,17 +14,10 @@ export const metadata = {
 };
 
 /**
- * Settings — the choices a Guardian makes about how the product behaves.
- *
- * Split out of the account screen, which had grown three unrelated jobs. The
- * distinction that decides what lands here is not "advanced versus simple",
- * it is *who the setting is about*: `/account` is about the person and their
- * payment; this is about the work. What we hold about a child and how to
- * delete it is the clearest case — that is a standing promise about data, not
- * account administration, and it was buried under a billing panel.
- *
- * Four sections, in the order they matter: what we will never write, what we
- * will send, how the book looks, and what we hold.
+ * Settings — how the product behaves for this Guardian. `/account` is about
+ * the person and their payment; this is about the work and the children's
+ * data. Every section is the same row grammar (`SettingsSection`), and the
+ * long-form data promises live on the marketing and privacy pages, not here.
  */
 export default async function SettingsPage() {
     const session = await requireSession();
@@ -37,15 +26,14 @@ export default async function SettingsPage() {
     return (
         <PageShell width="prose">
             <PageHeading
-                kicker="Settings"
                 title="Settings"
-                note="What we never write, what we send, how it looks, and what we hold."
+                note="Content filters, notifications and your children's data."
             />
 
-            <div className="space-y-6">
-                <Section
-                    title="What we never write"
-                    note="Household rules, applied to every child."
+            <div className="space-y-10">
+                <SettingsSection
+                    title="Content filters"
+                    description="Applies to every child, on top of their own lists."
                 >
                     <HouseholdAvoidPanel
                         initial={{
@@ -53,106 +41,36 @@ export default async function SettingsPage() {
                             alwaysAvoidWords: preferences.alwaysAvoidWords,
                         }}
                     />
-                </Section>
+                </SettingsSection>
 
-                <Section title="Email" note="There is one.">
+                <SettingsSection title="Notifications">
                     <NotificationChoice
                         initial={preferences.notifyStoryReady}
                         deliverable={email.enabled}
                     />
-                </Section>
+                </SettingsSection>
 
-                <Section
-                    title="How it looks"
-                    note="Kept on this device, not on your account."
+                <SettingsSection
+                    title="Reading"
+                    description="Saved on this device."
                 >
-                    <div className="space-y-3">
-                        <h3>Story text size</h3>
-                        <p className="text-ink-2">
-                            How big the words are in the book itself — nothing
-                            else changes size.
-                        </p>
-                        <ReaderTextSizeChoice />
-                    </div>
-                </Section>
+                    <ReaderTextSizeChoice />
+                </SettingsSection>
 
-                <Section
-                    title="What we hold, and how to be rid of it"
-                    note="Per child, and complete."
+                <SettingsSection
+                    title="Children's data"
+                    description="Never used to train AI. No photos, ever. Delete any time."
                 >
-                    <ul className="space-y-3">
-                        {[
-                            DATA_PROMISES.noPhotos,
-                            DATA_PROMISES.noTraining,
-                            DATA_PROMISES.oneClickDelete,
-                        ].map((promise) => (
-                            <li
-                                key={promise}
-                                className="rounded-2xl bg-sage-soft px-4 py-3 text-sage-deep"
-                            >
-                                {promise}
-                            </li>
-                        ))}
-                    </ul>
-
-                    <p className="text-ink-2">
-                        Everything we keep about a child, we keep because you
-                        typed it: their name and how to say it, their age band
-                        and reading level, pronouns, how they look, the pets and
-                        comfort objects and family around them, the words your
-                        family uses for things, what you typed about what they
-                        are facing, and the topics you told us to stay away
-                        from. From that we make stories, books and
-                        illustrations, and we count how many times each book has
-                        been read. That is the whole list.
-                    </p>
-                    <p className="text-ink-2">
-                        Deletion is per child, and it is complete: the profile
-                        and every version of it, every story and book, and every
-                        illustration — removed from our database and from
-                        storage, with no copy kept. To close your whole account
-                        instead, that is in{" "}
-                        <Link
-                            href={"/account" as Route}
-                            className="font-medium text-ink underline underline-offset-4 hover:text-sage"
-                        >
-                            your account
-                        </Link>
-                        .
-                    </p>
-
                     <ChildDataRights children={children} />
-                </Section>
+                </SettingsSection>
             </div>
         </PageShell>
     );
 }
 
-function Section({
-    title,
-    note,
-    children,
-}: {
-    title: string;
-    note: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <Card>
-            <div>
-                <h2 className="type-h2">{title}</h2>
-                <p className="type-small mt-1 text-ink-3">{note}</p>
-            </div>
-            {children}
-        </Card>
-    );
-}
-
 /**
  * Neither read is allowed to take the screen down with it. The preferences
- * have real defaults (nothing avoided, the one email on), and a Guardian who
- * cannot reach the database still needs to be able to read the promises —
- * they are the part of this page that is a commitment rather than a control.
+ * have real defaults (nothing avoided, the one email on).
  */
 async function load(session: Awaited<ReturnType<typeof requireSession>>) {
     const fallback = {

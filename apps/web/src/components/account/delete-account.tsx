@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { SettingsRow } from "@/components/settings/settings-layout";
 import { authClient } from "@/lib/auth-client";
 import { useTRPC } from "@/utils/trpc";
 
@@ -50,7 +51,7 @@ export default function DeleteAccount({
                 // before leaving, so the next request does not arrive with a
                 // session pointing at a user who no longer exists.
                 await authClient.signOut().catch(() => {});
-                toast.success("Your account is closed. Thanks for trying us.");
+                toast.success("Your account was deleted.");
                 router.push("/");
                 router.refresh();
             },
@@ -64,90 +65,104 @@ export default function DeleteAccount({
 
     const matches = typed.trim().toLowerCase() === email.toLowerCase();
 
-    if (!confirming) {
-        return (
-            <Button variant="danger" onClick={() => setConfirming(true)}>
-                Close my account
-            </Button>
-        );
+    function cancel() {
+        setConfirming(false);
+        setTyped("");
     }
 
     return (
-        <div
-            role="group"
-            aria-labelledby={`${confirmId}-heading`}
-            className="rounded-2xl bg-danger-soft p-4"
+        <SettingsRow
+            label="Delete account"
+            description="Permanently delete your account and your children's data."
+            control={
+                confirming ? null : (
+                    <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setConfirming(true)}
+                    >
+                        Delete account
+                    </Button>
+                )
+            }
         >
-            <p id={`${confirmId}-heading`} className="type-h3 text-danger">
-                Close this account for good?
-            </p>
-
-            <ul className="type-small mt-2 space-y-1.5 text-ink-2">
-                <li>
-                    {childCount === 0
-                        ? "There are no children on your account, so there is nothing to delete with it."
-                        : `${childCount === 1 ? "The one child" : `All ${childCount} children`} only you look after will be deleted — the profile, every story and book, every illustration, from our database and from storage.`}
-                </li>
-                {sharedCount > 0 ? (
-                    <li>
-                        {sharedCount === 1
-                            ? "One child is also looked after by somebody else, so they stay — with their stories and books. You are simply removed from them."
-                            : `${sharedCount} children are also looked after by somebody else, so they stay — with their stories and books. You are simply removed from them.`}
-                    </li>
-                ) : null}
-                {paid ? (
-                    <li>
-                        Your unlock was a single payment, so there is no
-                        subscription left running and nothing further will be
-                        charged. The receipt stays with Polar, our payment
-                        provider —{" "}
-                        <strong>
-                            take a copy from the billing portal above first
-                        </strong>
-                        , because you will not be able to reach it from here
-                        afterwards.
-                    </li>
-                ) : null}
-                <li>
-                    It happens straight away and{" "}
-                    <strong>it cannot be undone</strong>. We keep no copy and no
-                    backup you could ask us to restore from.
-                </li>
-            </ul>
-
-            <div className="mt-4 space-y-2">
-                <Label htmlFor={confirmId}>
-                    Type <strong>{email}</strong> to confirm
-                </Label>
-                <Input
-                    id={confirmId}
-                    autoComplete="off"
-                    inputMode="email"
-                    value={typed}
-                    onChange={(event) => setTyped(event.target.value)}
-                    className="max-w-sm"
-                />
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-3">
-                <Button
-                    variant="danger"
-                    disabled={!matches || close.isPending}
-                    onClick={() => close.mutate()}
+            {confirming ? (
+                <div
+                    role="group"
+                    aria-labelledby={`${confirmId}-heading`}
+                    className="space-y-3 rounded-xl bg-danger-soft p-4"
                 >
-                    {close.isPending ? "Closing…" : "Close my account for good"}
-                </Button>
-                <Button
-                    variant="outline"
-                    disabled={close.isPending}
-                    onClick={() => {
-                        setConfirming(false);
-                        setTyped("");
-                    }}
-                >
-                    Keep my account
-                </Button>
-            </div>
-        </div>
+                    <p
+                        id={`${confirmId}-heading`}
+                        className="text-[14px] font-medium text-danger"
+                    >
+                        This can&rsquo;t be undone.
+                    </p>
+
+                    <ul className="type-small list-disc space-y-1 pl-5 text-ink-2">
+                        {childCount > 0 ? (
+                            <li>
+                                {childCount === 1
+                                    ? "1 child"
+                                    : `${childCount} children`}{" "}
+                                and all their stories, books and illustrations
+                                will be deleted.
+                            </li>
+                        ) : null}
+                        {sharedCount > 0 ? (
+                            <li>
+                                {sharedCount === 1
+                                    ? "1 child is"
+                                    : `${sharedCount} children are`}{" "}
+                                shared with another guardian and will stay with
+                                them.
+                            </li>
+                        ) : null}
+                        {paid ? (
+                            <li>
+                                Download your receipt from{" "}
+                                <strong>Billing &amp; receipts</strong> first —
+                                you won&rsquo;t be able to reach it afterwards.
+                            </li>
+                        ) : null}
+                    </ul>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor={confirmId}>
+                            Type <strong>{email}</strong> to confirm
+                        </Label>
+                        <Input
+                            id={confirmId}
+                            autoComplete="off"
+                            inputMode="email"
+                            value={typed}
+                            onChange={(event) => setTyped(event.target.value)}
+                            className="max-w-sm"
+                        />
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            variant="danger"
+                            size="sm"
+                            disabled={!matches || close.isPending}
+                            onClick={() => close.mutate()}
+                        >
+                            {close.isPending
+                                ? "Deleting…"
+                                : "Delete account forever"}
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={close.isPending}
+                            onClick={cancel}
+                        >
+                            Cancel
+                        </Button>
+                    </div>
+                </div>
+            ) : null}
+        </SettingsRow>
     );
 }
