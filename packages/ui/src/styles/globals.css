@@ -201,6 +201,50 @@
 }
 
 @layer components {
+    /* The type scale. Headings are light; only numerals in stat tiles are 600. */
+    .type-display {
+        font-size: 44px;
+        line-height: 48px;
+        letter-spacing: -0.03em;
+        font-weight: 300;
+    }
+    .type-h1 {
+        font-size: 34px;
+        line-height: 38px;
+        letter-spacing: -0.025em;
+        font-weight: 300;
+    }
+    @media (min-width: 768px) {
+        .type-display {
+            font-size: 64px;
+            line-height: 68px;
+        }
+        .type-h1 {
+            font-size: 44px;
+            line-height: 48px;
+        }
+    }
+    .type-h2 {
+        font-size: 28px;
+        line-height: 34px;
+        letter-spacing: -0.02em;
+        font-weight: 300;
+    }
+    .type-h3 {
+        font-size: 18px;
+        line-height: 26px;
+        letter-spacing: -0.01em;
+        font-weight: 500;
+    }
+    .type-body-lg {
+        font-size: 18px;
+        line-height: 28px;
+    }
+    .type-small {
+        font-size: 13px;
+        line-height: 20px;
+    }
+
     /* A floating card over imagery: frosted white, one soft shadow. */
     .glass {
         background: color-mix(in oklab, white 72%, transparent);

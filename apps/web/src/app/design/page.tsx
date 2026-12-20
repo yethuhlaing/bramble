@@ -31,7 +31,7 @@ export default function DesignPage() {
     return (
         <main className="mx-auto max-w-6xl px-5 py-12 md:px-8">
             <LabelText>Design</LabelText>
-            <h1 className="mt-2 text-[44px] leading-[48px] tracking-[-0.025em]">
+            <h1 className="type-h1 mt-2">
                 Bramble,
                 <br />
                 <span className="text-ink-3">piece by piece.</span>
@@ -81,23 +81,23 @@ export default function DesignPage() {
 
             <Section title="Type">
                 <div className="flex flex-col gap-6">
-                    <p className="text-[64px] leading-[68px] tracking-[-0.03em]">
+                    <p className="type-display">
                         Display 64
                     </p>
-                    <h1 className="text-[44px] leading-[48px] tracking-[-0.025em]">
+                    <h1 className="type-h1">
                         Heading one 44
                     </h1>
-                    <h2 className="text-[28px] leading-[34px]">
+                    <h2 className="type-h2">
                         Heading two 28
                     </h2>
-                    <h3 className="text-[18px] leading-[26px]">
+                    <h3 className="type-h3">
                         Heading three 18
                     </h3>
-                    <p className="text-[18px] leading-7 text-ink-2">
+                    <p className="type-body-lg text-ink-2">
                         Body large 18. Tell Bramble what happened this week.
                     </p>
                     <p>Body 15. The default app text, and the chat.</p>
-                    <p className="text-[13px] leading-5 text-ink-3">
+                    <p className="type-small text-ink-3">
                         Small 13. Captions and meta.
                     </p>
                     <LabelText>Label 12</LabelText>
@@ -281,7 +281,7 @@ function Section({
     return (
         <section className="mt-16">
             <div className="mb-6 flex items-baseline gap-4">
-                <h2 className="text-[28px] leading-[34px]">{title}</h2>
+                <h2 className="type-h2">{title}</h2>
                 <hr className="flex-1 border-hairline" />
             </div>
             {children}

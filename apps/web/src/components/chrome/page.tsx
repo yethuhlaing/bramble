@@ -51,7 +51,7 @@ export function PageHeading({
             <div className="min-w-0">
                 {kicker ? <LabelText>{kicker}</LabelText> : null}
                 <h1
-                    className={`text-[34px] leading-[38px] tracking-[-0.025em] md:text-[44px] md:leading-[48px] ${kicker ? "mt-3" : ""}`}
+                    className={`type-h1 ${kicker ? "mt-3" : ""}`}
                 >
                     {title}
                 </h1>
@@ -80,7 +80,7 @@ export function SectionHeading({
 }) {
     return (
         <div className="mb-5 flex items-baseline gap-4">
-            <h2 className="text-[28px] leading-[34px]">{title}</h2>
+            <h2 className="type-h2">{title}</h2>
             <hr className="flex-1 border-hairline" />
             {action}
         </div>

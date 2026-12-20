@@ -66,7 +66,7 @@ export function AppTopbar({
                             />
                         </>
                     ) : null}
-                    <h3 className="truncate text-[18px] leading-[26px]">
+                    <h3 className="type-h3 truncate">
                         {title}
                     </h3>
                 </div>
