@@ -400,7 +400,7 @@ export function PictureBookReader({
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
             onWheel={onWheel}
-            className={`relative flex h-full min-h-0 w-full flex-1 touch-pan-y flex-col overflow-hidden bg-cream outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${className ?? ""}`}
+            className={`relative flex h-full min-h-0 w-full flex-1 touch-pan-y flex-col overflow-hidden bg-canvas outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${className ?? ""}`}
         >
             <span id={labelId} className="sr-only">
                 {title ?? "Untitled story"}
@@ -855,9 +855,9 @@ function Art({
     if (!url) {
         return (
             <div
-                className={`${className ?? ""} ink-shimmer flex items-center justify-center bg-secondary`}
+                className={`${className ?? ""} shimmer flex items-center justify-center bg-secondary`}
             >
-                <span className="ink-breathe font-semibold text-sm text-muted-foreground">
+                <span className="breathe font-semibold text-sm text-muted-foreground">
                     {fallback === "cover"
                         ? "The cover is still being drawn"
                         : "This picture is still being drawn"}

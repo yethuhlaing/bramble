@@ -1,28 +1,54 @@
-import { MoonMark, SunMark } from "@bramble/ui/components/sketch/doodles";
+import { Button } from "@bramble/ui/components/button";
+import { Tag } from "@bramble/ui/components/tag";
+import Link from "next/link";
 
-import { HeroStory } from "./hero-story";
+import { HeroBand } from "./hero-band";
 
 /**
- * The opening screen. The product *is* the hero: a short promise, one
- * field, one door, and then the open book, wide, so the first screen
- * shows what a parent gets rather than describing it.
- *
- * The one trick: the field takes a child's name and the headline and the
- * book rewrite live (<HeroStory/>). Everything else is kept quiet so the
- * name is the only thing that moves — a single coral accent, one solid
- * button, cards sitting straight.
- *
- * It is not pinned to one screen. The book is deliberately tall enough to
- * dip below the fold on a laptop: a page cut mid-book is an invitation to
- * scroll, which is what the rest of the page is for.
+ * The opening screen: the promise, two doors, then the band with the
+ * conversation in it. Nothing here calls the model; any click on the chat
+ * goes to the Home.
  */
 export function Hero() {
     return (
-        <section className="relative mx-auto w-full max-w-6xl overflow-x-clip px-5 pt-10 pb-20 md:px-8 lg:pt-14 lg:pb-24">
-            <SunMark className="text-sun ink-rough-soft absolute top-16 left-[3%] hidden size-10 rotate-12 xl:block" />
-            <MoonMark className="text-sage ink-rough-soft absolute top-10 right-[3%] hidden size-8 -rotate-12 xl:block" />
+        <section className="mx-auto w-full max-w-[1200px] px-5 pt-14 md:px-8">
+            <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">
+                <h1 className="type-display">
+                    Bedtime stories,
+                    <br />
+                    <span className="text-ink-3">written for your child.</span>
+                </h1>
+                <p className="type-body-lg max-w-xl text-ink-2">
+                    Tell Bramble what happened this week. It asks a question or
+                    two, then writes and illustrates a picture book with your
+                    child in it by name. You read every page first.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                    <Button size="xl" render={<Link href="/home" />}>
+                        Start a story
+                    </Button>
+                    <Button
+                        size="xl"
+                        variant="outline"
+                        render={<a href="#how" />}
+                    >
+                        See how it works
+                    </Button>
+                </div>
+                <p className="type-small text-ink-3">
+                    First story free · no card needed
+                </p>
+            </div>
 
-            <HeroStory />
+            <div className="mt-10">
+                <HeroBand />
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                <Tag>Ages 2–8</Tag>
+                <Tag>Read before it is shown</Tag>
+                <Tag>No photos of your child, ever</Tag>
+            </div>
         </section>
     );
 }

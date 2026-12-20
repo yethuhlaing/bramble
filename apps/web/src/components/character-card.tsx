@@ -2,6 +2,8 @@ import {
     CharacterPortrait,
     portraitTone,
 } from "@bramble/ui/components/brand/character-portrait";
+import { Button } from "@bramble/ui/components/button";
+import { Card } from "@bramble/ui/components/card";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -10,23 +12,18 @@ import type { HomeChild } from "@/types/home";
 /**
  * The character card — one Child, drawn, as a link.
  *
- * The Home and the Library both render it, because these cards are the only
- * Child switcher the product has: a Guardian who learns "Rosa is this face"
- * on the Home should meet the same face above the shelf.
+ * The Kids page and the Library both render it, because these cards are the
+ * only Child switcher the product has: a Guardian who learns "Rosa is this
+ * face" on one should meet the same face above the shelf.
  *
- *   `scene` — a card pinned to the Home's page, portrait beside the name.
+ *   `scene` — a card in the Kids grid, portrait beside the name.
  *   `chip`  — a compact row of the same cards, used as the Library's shelf
  *             switcher, where one of them is the shelf you are looking at.
- *
- * Both are drawn objects: ink outline, flat ink shadow, a pencil caption.
- * The earlier version staggered the scene cards up and down the row to make
- * them feel "placed in the room"; the room is gone and the stagger went with
- * it. A parent scanning for a name wants a row, pinned slightly crooked.
  */
 
 export const HOTSPOT =
-    "group block rounded-lg outline-hidden transition duration-base ease-gentle " +
-    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 " +
+    "group block rounded-xl outline-hidden " +
+    "focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 " +
     "focus-visible:ring-offset-background";
 
 export function bookCountLabel(count: number): string {
@@ -51,19 +48,7 @@ export function CharacterCard({
     /** `chip` only: this is the shelf currently on screen. */
     selected?: boolean;
 }) {
-    const portrait = (
-        <CharacterPortrait
-            tone={portraitTone(child.id)}
-            aria-hidden
-            role={undefined}
-            aria-label={undefined}
-            className={
-                variant === "scene"
-                    ? "ink-rough-soft size-16 shrink-0"
-                    : "ink-rough-soft size-11 shrink-0"
-            }
-        />
-    );
+    const tone = portraitTone(child.id);
 
     if (variant === "chip") {
         return (
@@ -71,44 +56,51 @@ export function CharacterCard({
                 href={href}
                 aria-label={ariaLabel}
                 aria-current={selected ? "page" : undefined}
-                className={`${HOTSPOT} hover:-translate-y-0.5 active:translate-y-0`}
+                className={`${HOTSPOT} rounded-full`}
             >
                 <span
-                    className={`sketch-panel flex items-center gap-3 rounded-full px-4 py-2 ${
+                    className={`flex h-10 items-center gap-2 rounded-full border px-1.5 pr-4 text-[13px] font-medium transition-colors ${
                         selected
-                            ? "bg-secondary"
-                            : "opacity-80 group-hover:opacity-100"
+                            ? "border-ink bg-ink text-white"
+                            : "border-hairline bg-paper text-ink-2 hover:bg-canvas-deep"
                     }`}
                 >
-                    {portrait}
-                    <span>
-                        <span className="font-semibold block text-sm leading-tight">
-                            {child.name}
-                        </span>
-                        <span className="hand block text-base leading-tight">
-                            {caption}
-                        </span>
-                    </span>
+                    <CharacterPortrait
+                        tone={tone}
+                        aria-hidden
+                        role={undefined}
+                        aria-label={undefined}
+                        className="size-7 shrink-0"
+                    />
+                    {child.name}
                 </span>
             </Link>
         );
     }
 
     return (
-        <Link
-            href={href}
-            aria-label={ariaLabel}
-            className={`${HOTSPOT} sketch-pinned hover:-translate-y-1 hover:rotate-0 active:translate-y-0`}
-        >
-            <div className="sketch-panel flex h-full items-center gap-4 px-4 py-4">
-                {portrait}
-                <div className="min-w-0">
-                    <p className="font-display truncate text-lg leading-tight">
-                        {child.name}
-                    </p>
-                    <p className="hand leading-tight">{caption}</p>
-                </div>
+        <Card className="flex-row items-center gap-4">
+            <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-sage-soft">
+                <CharacterPortrait
+                    tone={tone}
+                    aria-hidden
+                    role={undefined}
+                    aria-label={undefined}
+                    className="size-12"
+                />
+            </span>
+            <div className="min-w-0 flex-1">
+                <h3 className="type-h3 truncate">{child.name}</h3>
+                <p className="type-small text-ink-3">{caption}</p>
             </div>
-        </Link>
+            <Button
+                variant="ghost"
+                size="sm"
+                aria-label={ariaLabel}
+                render={<Link href={href} />}
+            >
+                Edit
+            </Button>
+        </Card>
     );
 }

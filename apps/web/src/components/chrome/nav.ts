@@ -1,10 +1,11 @@
 import {
-    DoorMark,
-    FaceMark,
-    GearMark,
-    HouseMark,
-    ShelfMark,
-} from "@bramble/ui/components/sketch/doodles";
+    CircleUser,
+    House,
+    LibraryBig,
+    type LucideIcon,
+    Settings2,
+    Users,
+} from "lucide-react";
 import type { Route } from "next";
 
 /**
@@ -27,12 +28,9 @@ import type { Route } from "next";
 export type NavItem = {
     href: Route;
     label: string;
-    /** The pencil note under the label in the sidebar. */
+    /** The tooltip under the label in the sidebar. */
     note: string;
-    Mark: typeof HouseMark;
-    /** The crayon this tab's mark is coloured with — the footer wordmark's
-     *  letter colours, cycling coral, sun, sage, sky. */
-    tone: string;
+    Icon: LucideIcon;
     /** Path prefixes that light this item up. */
     match: string[];
 };
@@ -42,24 +40,21 @@ export const NAV: readonly NavItem[] = [
         href: "/home" as Route,
         label: "Home",
         note: "say what's going on",
-        Mark: HouseMark,
-        tone: "text-coral",
+        Icon: House,
         match: ["/home"],
     },
     {
         href: "/library" as Route,
         label: "Library",
         note: "everything you've made",
-        Mark: ShelfMark,
-        tone: "text-sage",
+        Icon: LibraryBig,
         match: ["/library"],
     },
     {
         href: "/children" as Route,
         label: "Kids",
         note: "who you're making it for",
-        Mark: FaceMark,
-        tone: "text-sky",
+        Icon: Users,
         match: ["/children"],
     },
 ] as const;
@@ -104,16 +99,14 @@ export const FOOT_NAV: readonly NavItem[] = [
         href: "/settings" as Route,
         label: "Settings",
         note: "how this works for you",
-        Mark: GearMark,
-        tone: "text-sage",
+        Icon: Settings2,
         match: ["/settings"],
     },
     {
         href: "/account" as Route,
         label: "Account",
         note: "what you pay for",
-        Mark: DoorMark,
-        tone: "text-muted-foreground",
+        Icon: CircleUser,
         match: ["/account"],
     },
 ] as const;

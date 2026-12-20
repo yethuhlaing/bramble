@@ -1,27 +1,29 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
+import { Input } from "@bramble/ui/components/input";
+import { Tag } from "@bramble/ui/components/tag";
+import { X } from "lucide-react";
 import { useState } from "react";
 
 /**
- * The hand-feel of the builder (W4): big drawn things to point at, on a
- * phone, with the thumb. No labelled input grid, no dropdowns.
+ * The hand-feel of the builder (W4): big things to point at, on a phone,
+ * with the thumb. No labelled input grid, no dropdowns.
  *
  * Every picker below is a real radio group or a real toggle, so the whole
  * flow is keyboard- and screen-reader-navigable without a wizard framework.
  */
 
 const PICKABLE =
-    "group relative flex cursor-pointer flex-col items-center gap-2 rounded-xl sketch-line p-3 text-center " +
-    "transition duration-fast ease-gentle outline-hidden " +
-    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
-    "hover:-translate-y-0.5 active:translate-y-0";
+    "group relative flex cursor-pointer flex-col items-center gap-2 rounded-2xl border p-3 text-center " +
+    "transition-colors outline-hidden " +
+    "focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/* Chosen is a crayon wash, not a heavier outline: the sun soft fills the
-   card, and a soft lift sets it off the page. */
+/* Chosen is the one filled card; the rest are paper. */
 function chosenClasses(chosen: boolean): string {
     return chosen
-        ? "bg-sun-soft text-ink shadow-[0_12px_32px_-16px_color-mix(in_oklab,var(--ink)_18%,transparent)]"
-        : "bg-card";
+        ? "border-ink bg-ink text-white"
+        : "border-hairline bg-paper hover:bg-canvas-deep";
 }
 
 /** One picture-and-a-word answer inside a radio group. */
@@ -47,11 +49,15 @@ export function OptionCard({
             className={`${PICKABLE} ${chosenClasses(chosen)}`}
         >
             {children}
-            <span className="font-semibold text-base leading-tight">
+            <span className="text-[14px] leading-tight font-medium">
                 {label}
             </span>
             {hint ? (
-                <span className="text-xs text-muted-foreground">{hint}</span>
+                <span
+                    className={`type-small ${chosen ? "text-white/70" : "text-ink-3"}`}
+                >
+                    {hint}
+                </span>
             ) : null}
         </button>
     );
@@ -71,10 +77,8 @@ export function SwatchRow({
 }) {
     return (
         <div role="radiogroup" aria-label={legend}>
-            <p className="mb-2 font-semibold text-sm text-muted-foreground">
-                {legend}
-            </p>
-            <div className="flex flex-wrap gap-2.5">
+            <p className="type-small mb-2 font-medium text-ink-2">{legend}</p>
+            <div className="flex flex-wrap gap-3">
                 {options.map((option) => {
                     const chosen = option.value === value;
                     return (
@@ -87,11 +91,11 @@ export function SwatchRow({
                             title={option.label}
                             onClick={() => onChange(option.value)}
                             className={
-                                "sketch-line size-12 rounded-full outline-hidden transition duration-fast ease-gentle " +
-                                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
+                                "size-8 rounded-full border border-hairline outline-hidden transition-shadow " +
+                                "focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 " +
                                 (chosen
-                                    ? "scale-110 shadow-[0_0_0_3px_var(--paper),0_0_0_5px_var(--coral)]"
-                                    : "hover:scale-105")
+                                    ? "ring-2 ring-ink ring-offset-2 ring-offset-background"
+                                    : "")
                             }
                             style={{ backgroundColor: option.colour }}
                         />
@@ -118,16 +122,11 @@ export function ToggleChip({
             role="switch"
             aria-checked={on}
             onClick={onToggle}
-            className={
-                "sketch-line rounded-full px-4 py-2.5 font-semibold text-base transition duration-fast ease-gentle outline-hidden " +
-                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
-                (on
-                    ? "bg-sage-soft text-ink"
-                    : "bg-card text-muted-foreground")
-            }
+            className="rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2"
         >
-            {on ? "✓ " : ""}
-            {label}
+            <Tag selected={on} className="h-9 cursor-pointer px-4 text-[14px]">
+                {label}
+            </Tag>
         </button>
     );
 }
@@ -163,12 +162,10 @@ export function WordList({
 
     return (
         <div className="space-y-2">
-            <label htmlFor={inputId} className="block font-semibold text-base">
+            <label htmlFor={inputId} className="block font-medium">
                 {label}
             </label>
-            {help ? (
-                <p className="text-sm text-muted-foreground">{help}</p>
-            ) : null}
+            {help ? <p className="type-small text-ink-3">{help}</p> : null}
 
             {values.length > 0 ? (
                 <ul className="flex flex-wrap gap-2">
@@ -180,9 +177,12 @@ export function WordList({
                                     onChange(values.filter((v) => v !== value))
                                 }
                                 aria-label={`Remove ${value}`}
-                                className="sketch-line rounded-full bg-sky-soft px-3 py-1.5 text-sm text-ink outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                                className="rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-sage"
                             >
-                                {value} <span aria-hidden>×</span>
+                                <Tag className="cursor-pointer hover:bg-canvas-deep">
+                                    {value}
+                                    <X className="size-3" aria-hidden />
+                                </Tag>
                             </button>
                         </li>
                     ))}
@@ -190,7 +190,7 @@ export function WordList({
             ) : null}
 
             <div className="flex gap-2">
-                <input
+                <Input
                     id={inputId}
                     value={entry}
                     placeholder={placeholder}
@@ -201,15 +201,15 @@ export function WordList({
                             add(entry);
                         }
                     }}
-                    className="sketch-line min-w-0 flex-1 rounded-2xl bg-card px-4 py-2.5 outline-hidden focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ring"
                 />
-                <button
-                    type="button"
+                <Button
+                    variant="outline"
+                    size="lg"
+                    className="h-11"
                     onClick={() => add(entry)}
-                    className="sketch-btn bg-card px-5 py-2.5 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     Add
-                </button>
+                </Button>
             </div>
 
             {suggestions && suggestions.length > 0 ? (
@@ -221,9 +221,11 @@ export function WordList({
                                 key={suggestion}
                                 type="button"
                                 onClick={() => add(suggestion)}
-                                className="rounded-full border border-dashed border-rule px-3 py-1.5 text-sm text-muted-foreground outline-hidden hover:border-ink hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
+                                className="rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-sage"
                             >
-                                + {suggestion}
+                                <Tag className="cursor-pointer border-dashed text-ink-3 hover:text-ink">
+                                    + {suggestion}
+                                </Tag>
                             </button>
                         ))}
                 </div>
@@ -252,21 +254,18 @@ export function TextAnswer({
 
     return (
         <div className="space-y-2">
-            <label htmlFor={id} className="block font-semibold text-base">
+            <label htmlFor={id} className="block font-medium">
                 {label}
             </label>
-            <input
+            <Input
                 id={id}
                 value={value}
                 placeholder={placeholder}
                 /* One question per screen, so the answer box *is* the screen. */
                 autoFocus={autoFocus}
                 onChange={(event) => onChange(event.target.value)}
-                className="sketch-line w-full rounded-2xl bg-card px-4 py-3 text-lg outline-hidden focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ring"
             />
-            {hint ? (
-                <p className="text-sm text-muted-foreground">{hint}</p>
-            ) : null}
+            {hint ? <p className="type-small text-ink-3">{hint}</p> : null}
         </div>
     );
 }

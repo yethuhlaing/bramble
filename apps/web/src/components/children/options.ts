@@ -98,7 +98,11 @@ export type AppearanceMarkKey = (typeof APPEARANCE_MARKS)[number]["key"];
 export const AGE_BAND_OPTIONS = [
     { value: "2-4", label: "2 to 4", hint: "Short stories, big pictures." },
     { value: "5-7", label: "5 to 7", hint: "A little plot, still read aloud." },
-    { value: "8-10", label: "8 to 10", hint: "Longer stories they read alone." },
+    {
+        value: "8-10",
+        label: "8 to 10",
+        hint: "Longer stories they read alone.",
+    },
 ] as const;
 
 export const READING_LEVEL_OPTIONS = [

@@ -31,7 +31,7 @@ export default async function ReadBookPage({
 
     if (!edition) {
         return (
-            <main className="min-h-svh bg-cream">
+            <main className="min-h-svh bg-canvas">
                 <div className="mx-auto w-full max-w-5xl px-5 py-8 md:px-10">
                     <BackToShelf childId={childId} />
                     <div className="mt-8">
@@ -43,7 +43,7 @@ export default async function ReadBookPage({
     }
 
     return (
-        <main className="relative h-svh overflow-hidden bg-cream">
+        <main className="relative h-svh overflow-hidden bg-canvas">
             <RecordReread childId={childId} bookId={bookId} />
             {/*
                 The reader is full-bleed by design (the art IS the page), so
@@ -58,7 +58,7 @@ export default async function ReadBookPage({
                 <DownloadPdfButton
                     childId={childId}
                     bookId={bookId}
-                    className="rounded-full border-2 border-ink bg-paper/90 px-4 py-2 font-semibold text-sm text-ink shadow-[0_3px_0_0_var(--ink)] disabled:opacity-60"
+                    className="glass text-ink"
                 />
             </div>
             <PictureBookReader

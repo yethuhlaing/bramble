@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,10 +18,9 @@ export default function SignOutButton() {
     const [signingOut, setSigningOut] = useState(false);
 
     return (
-        <button
-            type="button"
+        <Button
+            variant="outline"
             disabled={signingOut}
-            className="sketch-btn bg-card disabled:pointer-events-none disabled:opacity-50"
             onClick={async () => {
                 setSigningOut(true);
                 await authClient.signOut({
@@ -41,6 +41,6 @@ export default function SignOutButton() {
             }}
         >
             {signingOut ? "Signing out…" : "Sign out"}
-        </button>
+        </Button>
     );
 }

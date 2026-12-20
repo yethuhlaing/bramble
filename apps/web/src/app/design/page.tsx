@@ -1,104 +1,275 @@
+"use client";
+
+import { BrambleLogo, BrambleMark } from "@bramble/ui/components/brand/logo";
 import { Button } from "@bramble/ui/components/button";
 import {
-    EmptyChildrenScene,
-    EmptyGeneratingScene,
-    EmptyLibraryScene,
-} from "@bramble/ui/components/brand/empty-states";
-import {
-    CharacterPortrait,
-    PORTRAIT_TONES,
-} from "@bramble/ui/components/brand/character-portrait";
-import { ChildCharacter } from "@bramble/ui/components/brand/child-character";
-import {
-    FAMILY_STRUCTURE_ILLUSTRATIONS,
-    FamilyStructureScene,
-} from "@bramble/ui/components/brand/family-structures";
-import { Mascot } from "@bramble/ui/components/brand/mascot";
-import {
-    ChoiceMark,
-    NoMark,
-    YesMark,
-} from "@bramble/ui/components/brand/choice-marks";
-import { ScenarioCover } from "@bramble/ui/components/brand/scenario-cover";
-import {
-    COMFORT_ICONS,
-    PET_ICONS,
-    WorldIcon,
-} from "@bramble/ui/components/brand/world-icons";
-import {
     Card,
-    CardContent,
+    CardDescription,
     CardHeader,
     CardTitle,
 } from "@bramble/ui/components/card";
+import { Checkbox } from "@bramble/ui/components/checkbox";
+import { Composer } from "@bramble/ui/components/composer";
+import { Empty } from "@bramble/ui/components/empty";
 import { Input } from "@bramble/ui/components/input";
-import {
-    ArrowMark,
-    BookMark,
-    DoorMark,
-    MoonMark,
-    PlusMark,
-    RingMark,
-    ShelfMark,
-    SparkMark,
-    Squiggle,
-    StarMark,
-    SunMark,
-    TickMark,
-} from "@bramble/ui/components/sketch/doodles";
+import { LabelText } from "@bramble/ui/components/label-text";
+import { Message } from "@bramble/ui/components/message";
+import { Skeleton } from "@bramble/ui/components/skeleton";
+import { StatRing } from "@bramble/ui/components/stat-ring";
+import { Dot, Tag } from "@bramble/ui/components/tag";
+import { Textarea } from "@bramble/ui/components/textarea";
+import { BookOpen, Plus } from "lucide-react";
+import { useState } from "react";
 
+/**
+ * The component gallery: every token and primitive on one screen, so the
+ * rebrand can be reviewed in one scroll. Not linked from anywhere.
+ */
+export default function DesignPage() {
+    const [draft, setDraft] = useState("");
 
-/** Mirrors SCENARIO_CATEGORIES; the cover art is drawn per category (W5). */
-const SCENARIO_COVER_CATEGORIES = [
-    "family-changes",
-    "fears",
-    "body-and-health",
-    "behaviour",
-    "school-and-social",
-    "loss-and-grief",
-] as const;
+    return (
+        <main className="mx-auto max-w-6xl px-5 py-12 md:px-8">
+            <LabelText>Design</LabelText>
+            <h1 className="type-h1 mt-2">
+                Bramble,
+                <br />
+                <span className="text-ink-3">piece by piece.</span>
+            </h1>
 
-const swatches = [
-    { name: "cream", varName: "--cream", className: "bg-cream" },
-    { name: "paper", varName: "--paper", className: "bg-paper" },
-    { name: "ink", varName: "--ink", className: "bg-ink" },
-    { name: "ink-soft", varName: "--ink-soft", className: "bg-ink-soft" },
-    { name: "coral", varName: "--coral", className: "bg-coral" },
-    { name: "coral-soft", varName: "--coral-soft", className: "bg-coral-soft" },
-    { name: "sage", varName: "--sage", className: "bg-sage" },
-    { name: "sage-soft", varName: "--sage-soft", className: "bg-sage-soft" },
-    { name: "sky", varName: "--sky", className: "bg-sky" },
-    { name: "sky-soft", varName: "--sky-soft", className: "bg-sky-soft" },
-] as const;
+            <Section title="Logo">
+                <div className="flex flex-wrap items-center gap-10">
+                    <BrambleLogo />
+                    <BrambleMark className="size-7" />
+                    <BrambleMark className="size-10" />
+                    <BrambleMark className="size-4" />
+                    <BrambleMark className="size-10 text-sage" />
+                </div>
+            </Section>
 
-const semantic = [
-    "background",
-    "foreground",
-    "card",
-    "primary",
-    "secondary",
-    "accent",
-    "muted",
-    "muted-foreground",
-    "border",
-    "ring",
-    "destructive",
-] as const;
+            <Section title="Colour">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+                    {[
+                        "paper",
+                        "canvas",
+                        "canvas-deep",
+                        "hairline",
+                        "ink",
+                        "ink-2",
+                        "ink-3",
+                        "sage",
+                        "sage-deep",
+                        "sage-soft",
+                        "sage-mist",
+                        "danger",
+                        "danger-soft",
+                        "warn",
+                        "warn-soft",
+                    ].map((name) => (
+                        <div key={name} className="flex flex-col gap-1.5">
+                            <div
+                                className="aspect-[4/3] rounded-xl border border-hairline"
+                                style={{ background: `var(--${name})` }}
+                            />
+                            <span className="text-[13px] text-ink-2">
+                                {name}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            </Section>
 
-const radii = [
-    { name: "xs", className: "rounded-xs" },
-    { name: "sm", className: "rounded-sm" },
-    { name: "md", className: "rounded-md" },
-    { name: "lg", className: "rounded-lg" },
-    { name: "xl", className: "rounded-xl" },
-    { name: "2xl", className: "rounded-2xl" },
-] as const;
+            <Section title="Type">
+                <div className="flex flex-col gap-6">
+                    <p className="type-display">
+                        Display 64
+                    </p>
+                    <h1 className="type-h1">
+                        Heading one 44
+                    </h1>
+                    <h2 className="type-h2">
+                        Heading two 28
+                    </h2>
+                    <h3 className="type-h3">
+                        Heading three 18
+                    </h3>
+                    <p className="type-body-lg text-ink-2">
+                        Body large 18. Tell Bramble what happened this week.
+                    </p>
+                    <p>Body 15. The default app text, and the chat.</p>
+                    <p className="type-small text-ink-3">
+                        Small 13. Captions and meta.
+                    </p>
+                    <LabelText>Label 12</LabelText>
+                </div>
+            </Section>
 
-const motion = [
-    { name: "fast + gentle", className: "duration-fast ease-gentle" },
-    { name: "base + gentle", className: "duration-base ease-gentle" },
-    { name: "slow + bounce", className: "duration-slow ease-bounce" },
-] as const;
+            <Section title="Button">
+                <div className="flex flex-col gap-4">
+                    {(["sm", "md", "lg", "xl"] as const).map((size) => (
+                        <div
+                            key={size}
+                            className="flex flex-wrap items-center gap-3"
+                        >
+                            <Button size={size}>Primary</Button>
+                            <Button size={size} variant="outline">
+                                Outline
+                            </Button>
+                            <Button size={size} variant="ghost">
+                                Ghost
+                            </Button>
+                            <Button size={size} variant="soft">
+                                Soft
+                            </Button>
+                            <Button size={size} variant="danger">
+                                Danger
+                            </Button>
+                            <Button size={size} variant="link">
+                                Link
+                            </Button>
+                            <Button size={size} disabled>
+                                Disabled
+                            </Button>
+                        </div>
+                    ))}
+                    <div className="flex items-center gap-3">
+                        <Button size="icon" aria-label="Add">
+                            <Plus />
+                        </Button>
+                        <Button
+                            size="icon-sm"
+                            variant="outline"
+                            aria-label="Add"
+                        >
+                            <Plus />
+                        </Button>
+                    </div>
+                </div>
+            </Section>
+
+            <Section title="Input">
+                <div className="flex max-w-md flex-col gap-3">
+                    <Input placeholder="Your email" />
+                    <Input placeholder="Wrong" aria-invalid />
+                    <Textarea placeholder="A few lines…" />
+                    <label className="flex items-center gap-2 text-[14px]">
+                        <Checkbox defaultChecked /> Remember me
+                    </label>
+                </div>
+            </Section>
+
+            <Section title="Card">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {(["paper", "canvas", "sage", "dark"] as const).map(
+                        (tone) => (
+                            <Card key={tone} tone={tone}>
+                                <CardHeader>
+                                    <CardTitle>{tone}</CardTitle>
+                                    <CardDescription
+                                        className={
+                                            tone === "dark"
+                                                ? "text-white/70"
+                                                : undefined
+                                        }
+                                    >
+                                        A card laid on the page.
+                                    </CardDescription>
+                                </CardHeader>
+                            </Card>
+                        ),
+                    )}
+                </div>
+            </Section>
+
+            <Section title="Tag">
+                <div className="flex flex-wrap items-center gap-2">
+                    <Tag>How it works</Tag>
+                    <Tag>
+                        <Dot /> Ready
+                    </Tag>
+                    <Tag>
+                        <Dot tone="ink" /> Draft
+                    </Tag>
+                    <Tag>
+                        <Dot tone="warn" /> Generating
+                    </Tag>
+                    <Tag selected>Mila · 5</Tag>
+                </div>
+            </Section>
+
+            <Section title="Stat ring">
+                <div className="flex flex-wrap items-end gap-10">
+                    <StatRing
+                        value={94}
+                        label="%"
+                        captions={["approved", "first time"]}
+                    />
+                    <StatRing value={7} size="sm" captions={["read", "this month"]} />
+                </div>
+            </Section>
+
+            <Section title="Message">
+                <div className="flex max-w-2xl flex-col gap-5">
+                    <Message role="guardian" time="21:04">
+                        Mila starts a new school on Monday and keeps saying she
+                        won&rsquo;t know anyone.
+                    </Message>
+                    <Message role="agent" time="21:04">
+                        That is a big week. Is there one thing she is looking
+                        forward to, even a little?
+                    </Message>
+                    <Message role="agent" streaming>
+                        Then that is where the story starts
+                    </Message>
+                </div>
+            </Section>
+
+            <Section title="Composer">
+                <div className="flex max-w-2xl flex-col gap-6">
+                    <Composer
+                        value={draft}
+                        onChange={setDraft}
+                        placeholder="Tell Bramble what is going on…"
+                        chips={
+                            <>
+                                <Tag selected>Mila · 5</Tag>
+                                <Tag>Theo · 3</Tag>
+                            </>
+                        }
+                        tools={
+                            <Button size="sm" variant="ghost">
+                                Templates
+                            </Button>
+                        }
+                    />
+                    <Composer
+                        value=""
+                        interactive={false}
+                        placeholder="Static, as the hero shows it"
+                    />
+                </div>
+            </Section>
+
+            <Section title="Empty and skeleton">
+                <div className="grid gap-4 md:grid-cols-2">
+                    <Empty
+                        icon={<BookOpen />}
+                        title="No books yet"
+                        action={<Button variant="outline">Start a story</Button>}
+                    >
+                        The first one takes about four minutes.
+                    </Empty>
+                    <div className="flex flex-col gap-3">
+                        <Skeleton className="h-6 w-2/3" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-5/6" />
+                        <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
+                    </div>
+                </div>
+            </Section>
+        </main>
+    );
+}
 
 function Section({
     title,
@@ -108,393 +279,12 @@ function Section({
     children: React.ReactNode;
 }) {
     return (
-        <section className="space-y-4">
-            <h2 className="text-2xl">{title}</h2>
+        <section className="mt-16">
+            <div className="mb-6 flex items-baseline gap-4">
+                <h2 className="type-h2">{title}</h2>
+                <hr className="flex-1 border-hairline" />
+            </div>
             {children}
         </section>
-    );
-}
-
-export default function DesignPage() {
-    return (
-        <main className="mx-auto max-w-5xl space-y-12 overflow-y-auto p-8">
-            <header className="space-y-2">
-                <h1 className="text-4xl">Design language</h1>
-                <p className="text-muted-foreground max-w-2xl">
-                    A sketchbook, not a storybook. The reader of this website is
-                    a parent, so the surface is ink on paper: one stroke weight,
-                    one marker, pencil in the margins. Night is the default
-                    page; the switch turns it over. Everything below uses
-                    tokens, no raw hex.
-                </p>
-            </header>
-
-            <Section title="Brand palette">
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                    {swatches.map((s) => (
-                        <div key={s.name} className="space-y-1">
-                            <div
-                                className={`h-16 rounded-lg border ${s.className}`}
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                {s.name}{" "}
-                                <code className="text-[10px]">{s.varName}</code>
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </Section>
-
-            <Section title="Semantic tokens">
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {semantic.map((name) => (
-                        <div key={name} className="space-y-1">
-                            <div
-                                className="h-12 rounded-lg border"
-                                style={{ background: `var(--${name})` }}
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                --{name}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </Section>
-
-            <Section title="Type scale">
-                <div className="space-y-2">
-                    <p className="font-display text-4xl">
-                        Display 4xl — Fredoka
-                    </p>
-                    <p className="font-display text-2xl">
-                        Display 2xl — for section headings
-                    </p>
-                    <p className="text-base">
-                        Body base — DM Sans, for short parent-facing copy that
-                        stays easy to read.
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                        Body sm muted — supporting notes and hints.
-                    </p>
-                </div>
-            </Section>
-
-            <Section title="Radii">
-                <div className="flex flex-wrap items-end gap-4">
-                    {radii.map((r) => (
-                        <div key={r.name} className="space-y-1 text-center">
-                            <div
-                                className={`size-20 border-2 bg-paper ${r.className}`}
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                {r.className}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </Section>
-
-            <Section title="Motion">
-                <div className="flex flex-wrap gap-4">
-                    {motion.map((m) => (
-                        <div
-                            key={m.name}
-                            className={`group flex h-24 w-40 items-end rounded-lg border bg-paper p-3 transition-transform hover:-translate-y-2 ${m.className}`}
-                        >
-                            <p className="text-xs text-muted-foreground">
-                                {m.name} (hover)
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </Section>
-
-            <Section title="Components on tokens">
-                <div className="flex flex-wrap items-center gap-3">
-                    <Button>Primary</Button>
-                    <Button variant="secondary">Secondary</Button>
-                    <Button variant="outline">Outline</Button>
-                    <Button variant="destructive">Destructive</Button>
-                    <Input className="max-w-48" placeholder="Child's name..." />
-                </div>
-                <Card className="max-w-sm">
-                    <CardHeader>
-                        <CardTitle>A storybook card</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        Cream paper, ink text, generous corners.
-                    </CardContent>
-                </Card>
-            </Section>
-
-            <Section title="The pen">
-                <p className="text-muted-foreground max-w-2xl text-sm">
-                    One stroke weight (<code>--stroke</code>), one ink colour,
-                    and a flat ink drop for a shadow — never a blur, because a
-                    blur is a screen effect and not a pen one.
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                    <button
-                        type="button"
-                        className="sketch-btn sketch-btn-solid gap-2"
-                    >
-                        <BookMark className="size-5" />
-                        Stamped action
-                    </button>
-                    <button type="button" className="sketch-btn gap-2">
-                        <ShelfMark className="size-5" />
-                        Drawn action
-                    </button>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="sketch-panel p-5">
-                        <h3 className="text-xl">A panel</h3>
-                        <p className="hand">paper laid on the page</p>
-                    </div>
-                    <div className="sketch-panel sketch-pinned p-5">
-                        <h3 className="text-xl">Pinned</h3>
-                        <p className="hand">a little crooked, on purpose</p>
-                    </div>
-                    <div className="space-y-3 p-5">
-                        <p>
-                            A word{" "}
-                            <span className="scratch-underline">scratched</span>{" "}
-                            under, and one{" "}
-                            <span className="marker-highlight">
-                                run through
-                            </span>{" "}
-                            with the marker.
-                        </p>
-                        <hr className="sketch-rule" />
-                        <p className="hand">and a note in the margin</p>
-                    </div>
-                </div>
-                <div className="space-y-2">
-                    <Squiggle className="text-ink h-3 w-full" />
-                    <p className="text-muted-foreground text-xs">
-                        Squiggle — the rule a hand can actually draw
-                    </p>
-                </div>
-            </Section>
-
-            <Section title="The marks">
-                <p className="text-muted-foreground max-w-2xl text-sm">
-                    Every icon in the product is drawn here, on a 24-unit grid
-                    in <code>currentColor</code>. No icon-set glyphs: one Lucide
-                    arrow beside a hand-drawn card and the page stops being a
-                    drawing.
-                </p>
-                <div className="flex flex-wrap items-center gap-5">
-                    {(
-                        [
-                            ["book", BookMark],
-                            ["shelf", ShelfMark],
-                            ["door", DoorMark],
-                            ["plus", PlusMark],
-                            ["arrow", ArrowMark],
-                            ["tick", TickMark],
-                            ["star", StarMark],
-                            ["spark", SparkMark],
-                            ["moon", MoonMark],
-                            ["sun", SunMark],
-                        ] as const
-                    ).map(([name, Mark]) => (
-                        <div key={name} className="space-y-1 text-center">
-                            <Mark className="size-8" />
-                            <p className="text-muted-foreground text-xs">
-                                {name}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-                <div className="relative inline-block px-6 py-3">
-                    <span className="font-display text-2xl">ringed</span>
-                    <RingMark className="text-coral absolute inset-0 size-full" />
-                </div>
-            </Section>
-
-            <Section title="Mascot — Pip the fox cub">
-                <div className="flex items-end gap-6">
-                    <Mascot className="size-40" />
-                    <Mascot className="size-24" />
-                    <Mascot className="size-12" />
-                </div>
-            </Section>
-
-            <Section title="Empty states">
-                <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="space-y-1">
-                        <EmptyChildrenScene className="w-full rounded-xl border bg-paper" />
-                        <p className="text-xs text-muted-foreground">
-                            No Children yet
-                        </p>
-                    </div>
-                    <div className="space-y-1">
-                        <EmptyLibraryScene className="w-full rounded-xl border bg-paper" />
-                        <p className="text-xs text-muted-foreground">
-                            Empty Library
-                        </p>
-                    </div>
-                    <div className="space-y-1">
-                        <EmptyGeneratingScene className="w-full rounded-xl border bg-paper" />
-                        <p className="text-xs text-muted-foreground">
-                            Nothing generating
-                        </p>
-                    </div>
-                </div>
-            </Section>
-
-            <Section title="Scenario covers (W5)">
-                <div className="grid gap-4 sm:grid-cols-3">
-                    {SCENARIO_COVER_CATEGORIES.map((category) => (
-                        <div key={category} className="space-y-1">
-                            <ScenarioCover
-                                category={category}
-                                className="w-full rounded-xl border"
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                {category}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </Section>
-
-            <Section title="Intake answer marks (W5)">
-                <div className="flex flex-wrap items-center gap-3">
-                    {Array.from({ length: 8 }, (_, index) => (
-                        <ChoiceMark
-                            key={index}
-                            index={index}
-                            className="size-12"
-                        />
-                    ))}
-                    <YesMark className="size-12" />
-                    <NoMark className="size-12" />
-                </div>
-            </Section>
-
-            <Section title="Character portraits (Home cards, W3/W4)">
-                <div className="flex flex-wrap gap-4">
-                    {PORTRAIT_TONES.map((tone) => (
-                        <div key={tone} className="space-y-1">
-                            <CharacterPortrait
-                                tone={tone}
-                                className="size-28 rounded-xl border bg-paper"
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                {tone}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </Section>
-
-            <Section title="Character preview traits (profile builder, W4)">
-                <div className="flex flex-wrap gap-4">
-                    {[
-                        {
-                            label: "straight, long",
-                            props: {
-                                hairTexture: "straight" as const,
-                                hairLength: "long" as const,
-                                skinColour: "var(--skin-porcelain)",
-                                hairColour: "var(--hair-blonde)",
-                                eyeColour: "var(--eye-blue)",
-                            },
-                        },
-                        {
-                            label: "coily, short + glasses",
-                            props: {
-                                hairTexture: "coily" as const,
-                                hairLength: "short" as const,
-                                skinColour: "var(--skin-deep)",
-                                hairColour: "var(--hair-black)",
-                                eyeColour: "var(--eye-brown)",
-                                glasses: true,
-                            },
-                        },
-                        {
-                            label: "curly, shoulder + freckles",
-                            props: {
-                                hairTexture: "curly" as const,
-                                hairLength: "shoulder" as const,
-                                skinColour: "var(--skin-tan)",
-                                hairColour: "var(--hair-auburn)",
-                                eyeColour: "var(--eye-green)",
-                                freckles: true,
-                            },
-                        },
-                        {
-                            label: "wheelchair + hearing aid",
-                            props: {
-                                hairTexture: "wavy" as const,
-                                hairLength: "short" as const,
-                                skinColour: "var(--skin-olive)",
-                                hairColour: "var(--hair-brown)",
-                                eyeColour: "var(--eye-hazel)",
-                                wheelchair: true,
-                                hearingAid: true,
-                            },
-                        },
-                        {
-                            label: "prosthetic + feeding tube",
-                            props: {
-                                hairTexture: "straight" as const,
-                                hairLength: "shoulder" as const,
-                                skinColour: "var(--skin-brown)",
-                                hairColour: "var(--hair-dark-brown)",
-                                eyeColour: "var(--eye-grey)",
-                                prosthetic: true,
-                                feedingTube: true,
-                                birthmark: true,
-                            },
-                        },
-                    ].map((sample) => (
-                        <div key={sample.label} className="space-y-1">
-                            <ChildCharacter
-                                {...sample.props}
-                                className="size-32 rounded-xl border bg-paper"
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                {sample.label}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </Section>
-
-            <Section title="Family Structure (ADR 0001 — none is a default)">
-                <div className="grid gap-4 sm:grid-cols-3">
-                    {FAMILY_STRUCTURE_ILLUSTRATIONS.map((structure) => (
-                        <div key={structure} className="space-y-1">
-                            <FamilyStructureScene
-                                structure={structure}
-                                className="w-full rounded-xl border bg-paper"
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                {structure}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </Section>
-
-            <Section title="World icons (pets and comfort objects, W4)">
-                <div className="flex flex-wrap gap-4">
-                    {[...PET_ICONS, ...COMFORT_ICONS].map((name) => (
-                        <div key={name} className="space-y-1">
-                            <WorldIcon
-                                name={name}
-                                className="size-20 rounded-xl border bg-paper"
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                {name}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </Section>
-        </main>
     );
 }

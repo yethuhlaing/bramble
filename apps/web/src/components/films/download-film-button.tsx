@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
 import { toast } from "sonner";
 
 /**
@@ -27,16 +28,14 @@ export default function DownloadFilmButton({
     };
 
     return (
-        <button
-            type="button"
+        <Button
+            variant="ghost"
+            size="sm"
             onClick={open}
             disabled={!url}
-            className={
-                className ??
-                "sketch-btn bg-card px-4 py-2 text-sm outline-hidden disabled:pointer-events-none disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
-            }
+            className={className}
         >
             {label}
-        </button>
+        </Button>
     );
 }

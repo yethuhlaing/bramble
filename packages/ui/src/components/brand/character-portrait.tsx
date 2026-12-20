@@ -6,11 +6,16 @@ import type * as React from "react";
  * photographs out of the product, and the real Hero art is generated from
  * declared traits, not drawn here.
  *
- * `tone` picks the flat fill from the brand palette so two Children sitting
- * next to each other read as two characters. Same style contract as the
- * mascot: ink outlines, stroke width 4 on a 200-unit viewBox, flat fills.
+ * `tone` picks the flat fill from the palette so two Children sitting next
+ * to each other read as two characters: ink outlines, stroke width 4 on a
+ * 200-unit viewBox, flat fills.
  */
-export const PORTRAIT_TONES = ["coral", "sage", "sky"] as const;
+export const PORTRAIT_TONES = ["sage", "ink"] as const;
+
+const FILLS: Record<PortraitTone, { fill: string; soft: string }> = {
+    sage: { fill: "var(--sage)", soft: "var(--sage-soft)" },
+    ink: { fill: "var(--ink-2)", soft: "var(--canvas-deep)" },
+};
 
 export type PortraitTone = (typeof PORTRAIT_TONES)[number];
 
@@ -24,11 +29,10 @@ export function portraitTone(seed: string): PortraitTone {
 }
 
 export function CharacterPortrait({
-    tone = "coral",
+    tone = "sage",
     ...props
 }: React.ComponentProps<"svg"> & { tone?: PortraitTone }) {
-    const fill = `var(--${tone})`;
-    const soft = `var(--${tone}-soft)`;
+    const { fill, soft } = FILLS[tone];
 
     return (
         <svg
@@ -43,10 +47,7 @@ export function CharacterPortrait({
             {...props}
         >
             {/* shoulders */}
-            <path
-                d="M44 200 Q46 150 100 142 Q154 150 156 200 Z"
-                fill={fill}
-            />
+            <path d="M44 200 Q46 150 100 142 Q154 150 156 200 Z" fill={fill} />
             <path d="M100 142 v30" strokeWidth={3} />
             {/* head */}
             <circle cx="100" cy="88" r="48" fill="var(--paper)" />

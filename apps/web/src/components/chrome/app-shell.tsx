@@ -19,10 +19,6 @@ const FOLD_KEY = "bramble:sidebar-folded";
  * navigation, a fixed place for "where am I", and the width to actually put
  * a shelf of books on screen.
  *
- * The drawing did not go anywhere. The strip is a sketchbook's tabbed edge,
- * the rules are dashed, every mark is the same pen as the landing page, and
- * Pip lives at the foot of the sidebar. What changed is the geometry.
- *
  * This component owns exactly two pieces of state — is the drawer open, is
  * the strip folded — and nothing else. The fold is remembered per browser;
  * a read that throws (private mode, blocked storage) simply means unfolded.
@@ -95,9 +91,9 @@ export function AppShell({
                         type="button"
                         aria-label="Close the menu"
                         onClick={closeDrawer}
-                        className="absolute inset-0 bg-[color-mix(in_oklab,var(--ink)_55%,transparent)]"
+                        className="absolute inset-0 bg-ink/40"
                     />
-                    <div className="absolute inset-y-0 left-0 w-[17rem] max-w-[85vw] shadow-[12px_0_40px_-12px_color-mix(in_oklab,var(--ink)_45%,transparent)]">
+                    <div className="absolute inset-y-0 left-0 w-[248px] max-w-[85vw] shadow-[24px_0_60px_-30px_oklch(0.17_0.005_100/0.35)]">
                         <AppSidebar
                             variant="drawer"
                             collapsed={false}

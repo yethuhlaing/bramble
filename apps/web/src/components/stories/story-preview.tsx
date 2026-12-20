@@ -1,6 +1,7 @@
 "use client";
 
 import type { Format, TextPlacement } from "@bramble/story";
+import { Button } from "@bramble/ui/components/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -205,14 +206,16 @@ function Panel({ children }: { children: React.ReactNode }) {
     return (
         <aside
             aria-label="The desk: change this page, keep talking, finalise"
-            className={`flex shrink-0 flex-col border-t-2 border-ink/15 bg-background transition-[height] duration-base ease-gentle lg:h-auto lg:w-[400px] lg:border-t-0 lg:border-l-2 ${
+            className={`flex shrink-0 flex-col border-t border-hairline bg-paper transition-[height] duration-base ease-gentle lg:h-auto lg:w-[400px] lg:border-t-0 lg:border-l ${
                 tall ? "h-[78svh]" : "h-[42svh]"
             }`}
         >
             {/* The handle: tap or drag to give the desk more room. */}
             <button
                 type="button"
-                aria-label={tall ? "Show more of the book" : "Show more of the desk"}
+                aria-label={
+                    tall ? "Show more of the book" : "Show more of the desk"
+                }
                 aria-expanded={tall}
                 onClick={() => setTall((was) => !was)}
                 onPointerDown={(event) => {
@@ -228,18 +231,12 @@ function Panel({ children }: { children: React.ReactNode }) {
                 }}
                 className="flex h-6 w-full shrink-0 touch-none items-center justify-center lg:hidden"
             >
-                <span className="h-1.5 w-12 rounded-full bg-ink/25" />
+                <span className="h-1 w-10 rounded-full bg-hairline" />
             </button>
             {children}
         </aside>
     );
 }
-
-/* The quiet pills on the desk: outline buttons in the soft sketch system. */
-const QUIET =
-    "sketch-btn bg-card px-3.5 py-2 text-sm outline-hidden " +
-    "disabled:pointer-events-none disabled:opacity-50 " +
-    "focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * What can be done to the page that is open: new words from the writer, a
@@ -266,14 +263,14 @@ function PageDesk({
     return (
         <section
             aria-label="This page"
-            className="flex flex-col gap-3 border-b-2 border-dashed border-ink/15 px-5 pt-3 pb-4"
+            className="flex flex-col gap-3 border-b border-hairline-2 px-5 pt-3 pb-4"
         >
             <div className="flex items-baseline justify-between gap-3">
-                <h2 className="font-display text-lg leading-none">
+                <h2 className="type-h3">
                     {page ? `Page ${page.pageNumber} of ${total}` : "The cover"}
                 </h2>
                 {page ? (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="type-small text-ink-3">
                         Tap the words on the page to change them
                     </span>
                 ) : null}
@@ -282,32 +279,32 @@ function PageDesk({
             {page ? (
                 <>
                     <div className="flex flex-wrap gap-2">
-                        <button
-                            type="button"
+                        <Button
+                            variant="outline"
+                            size="sm"
                             onClick={onRewrite}
                             disabled={busy}
-                            className={QUIET}
                         >
                             Write it differently
-                        </button>
-                        <button
-                            type="button"
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
                             onClick={onRedraw}
                             disabled={busy}
-                            className={QUIET}
                         >
                             Draw it again
-                        </button>
+                        </Button>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs text-muted-foreground">
+                        <span className="type-small text-ink-3">
                             Words on the
                         </span>
                         <div
                             role="radiogroup"
                             aria-label="Where the words sit on this page"
-                            className="flex rounded-full border-2 border-ink/20 p-0.5"
+                            className="flex rounded-full bg-canvas-deep p-1"
                         >
                             {(["bottom", "top"] as const).map((option) => (
                                 <button
@@ -317,13 +314,12 @@ function PageDesk({
                                     aria-checked={placement === option}
                                     disabled={busy}
                                     onClick={() =>
-                                        placement !== option &&
-                                        onPlace(option)
+                                        placement !== option && onPlace(option)
                                     }
-                                    className={`rounded-full px-3 py-1 font-semibold text-xs transition duration-fast ease-gentle disabled:opacity-50 ${
+                                    className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors disabled:opacity-50 ${
                                         placement === option
-                                            ? "bg-ink text-paper"
-                                            : "text-ink hover:bg-secondary"
+                                            ? "bg-paper text-ink shadow-sm"
+                                            : "text-ink-2 hover:text-ink"
                                     }`}
                                 >
                                     {option}
@@ -331,18 +327,18 @@ function PageDesk({
                             ))}
                         </div>
                         {placement === "top" ? (
-                            <span className="basis-full text-xs text-muted-foreground">
-                                The picture was drawn with its quiet band at
-                                the bottom. &ldquo;Draw it again&rdquo; asks
-                                for one with room at the top.
+                            <span className="type-small basis-full text-ink-3">
+                                The picture was drawn with its quiet band at the
+                                bottom. &ldquo;Draw it again&rdquo; asks for one
+                                with room at the top.
                             </span>
                         ) : null}
                     </div>
                 </>
             ) : (
-                <p className="text-sm text-muted-foreground">
-                    Turn the page to change its words or its picture. The
-                    title is set over the cover, never painted in.
+                <p className="type-small text-ink-2">
+                    Turn the page to change its words or its picture. The title
+                    is set over the cover, never painted in.
                 </p>
             )}
         </section>
@@ -364,20 +360,20 @@ function FinaliseFoot({
     onFinalise: () => void;
 }) {
     return (
-        <footer className="flex shrink-0 flex-col gap-2 border-t-2 border-dashed border-ink/15 px-5 py-4">
-            <button
-                type="button"
+        <footer className="glass flex shrink-0 flex-col gap-2 border-t border-hairline px-5 py-4">
+            <Button
+                size="lg"
+                className="w-full"
                 onClick={onFinalise}
                 disabled={busy}
-                className="sketch-btn sketch-btn-solid w-full px-6 py-3.5 text-base outline-hidden disabled:pointer-events-none disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
             >
                 {busy
                     ? "Binding it…"
                     : title
                       ? `Finalise “${title}”`
                       : "Finalise this Book"}
-            </button>
-            <p className="text-center text-xs text-muted-foreground">
+            </Button>
+            <p className="type-small text-center text-ink-3">
                 It becomes a Book: the words and pictures stay exactly as you
                 have read them.
             </p>

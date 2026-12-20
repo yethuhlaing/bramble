@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronMark, MenuMark } from "@bramble/ui/components/sketch/doodles";
+import { Button } from "@bramble/ui/components/button";
+import { ChevronRight, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -12,10 +13,8 @@ import { activeItem, pageTitle } from "@/components/chrome/nav";
  *
  * It answers one question — where am I — and holds the one control that
  * belongs to the whole app rather than to any page: the avatar, and behind
- * it Settings and Account. There used to be a gear beside it going to the
- * first of those, and the sidebar listed both again; one door each now. On a
- * small screen it also carries the menu button, because the sidebar is a
- * drawer down there.
+ * it Settings and Account. On a small screen it also carries the menu
+ * button, because the sidebar is a drawer down there.
  *
  * The crumb is computed from the path, not passed down, so no page can
  * forget to set it and no page can set it wrong.
@@ -40,35 +39,36 @@ export function AppTopbar({
         title !== section?.label;
 
     return (
-        <header className="border-rule bg-background/85 sticky top-0 z-30 border-b border-dashed backdrop-blur-[3px]">
-            <div className="flex h-16 items-center gap-3 px-4 md:px-7">
-                <button
-                    type="button"
+        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/80 backdrop-blur">
+            <div className="flex h-14 items-center gap-3 px-4 md:px-7">
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={onOpenMenu}
                     aria-label="Open the menu"
-                    className="sketch-btn size-11 rounded-full p-0 md:hidden"
+                    className="md:hidden"
                 >
-                    <MenuMark className="size-5" />
-                </button>
+                    <Menu />
+                </Button>
 
                 <div className="flex min-w-0 items-center gap-1.5">
                     {deep && section ? (
                         <>
                             <Link
                                 href={section.href}
-                                className="text-muted-foreground hover:text-coral hidden text-sm font-semibold transition-colors sm:inline"
+                                className="hidden text-[13px] text-ink-3 transition-colors hover:text-ink sm:inline"
                             >
                                 {section.label}
                             </Link>
-                            <ChevronMark
-                                className="text-rule hidden size-4 shrink-0 sm:block"
+                            <ChevronRight
+                                className="hidden size-3.5 shrink-0 text-ink-3 sm:block"
                                 aria-hidden="true"
                             />
                         </>
                     ) : null}
-                    <h2 className="font-display truncate text-lg leading-none tracking-tight">
+                    <h3 className="type-h3 truncate">
                         {title}
-                    </h2>
+                    </h3>
                 </div>
 
                 <div className="ml-auto flex items-center gap-2.5">

@@ -1,3 +1,4 @@
+import { Button } from "@bramble/ui/components/button";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -49,23 +50,18 @@ export default async function FilmPage({
         return (
             <PageShell>
                 <PageHeading
-                    kicker="Made, and on the shelf —"
+                    kicker="Film"
                     title={title}
-                    actions={
-                        <DownloadFilmButton
-                            url={page.url}
-                            className="sketch-btn bg-card px-4 py-2 text-sm outline-hidden disabled:pointer-events-none disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
-                        />
-                    }
+                    actions={<DownloadFilmButton url={page.url} />}
                 />
                 <FilmPlayer film={page.film} url={page.url} />
-                <p className="text-muted-foreground mt-6 text-center text-sm">
+                <p className="type-small mt-6 text-center text-ink-3">
                     {page.film.watermark
                         ? "This is the free film, complete and watermarked. Unlocking takes the mark off."
                         : "Yours to keep and to send."}{" "}
                     <Link
                         href={`/library/${childId}`}
-                        className="hand underline underline-offset-4 decoration-ink/25"
+                        className="text-ink underline-offset-4 hover:underline"
                     >
                         Back to the shelf
                     </Link>
@@ -122,19 +118,16 @@ function OnItsWay({
 }) {
     return (
         <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-5 px-6 py-16 text-center">
-            <h1 className="text-balance text-3xl">
+            <h1 className="type-h1">
                 {title ? `${title} is made` : "The film is made"}
             </h1>
-            <p className="text-muted-foreground max-w-md">
+            <p className="max-w-md text-ink-2">
                 It is being put on the shelf. Come back in a moment and it will
                 play here.
             </p>
-            <Link
-                href={`/library/${childId}`}
-                className="sketch-btn sketch-btn-solid px-7 py-3.5 text-base"
-            >
+            <Button size="lg" render={<Link href={`/library/${childId}`} />}>
                 Go to the shelf
-            </Link>
+            </Button>
         </main>
     );
 }

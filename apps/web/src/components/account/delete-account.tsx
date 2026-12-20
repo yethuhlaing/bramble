@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
 import { Input } from "@bramble/ui/components/input";
 import { Label } from "@bramble/ui/components/label";
 import { useMutation } from "@tanstack/react-query";
@@ -65,13 +66,9 @@ export default function DeleteAccount({
 
     if (!confirming) {
         return (
-            <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                className="sketch-btn border-destructive/30 bg-destructive/10 text-destructive"
-            >
+            <Button variant="danger" onClick={() => setConfirming(true)}>
                 Close my account
-            </button>
+            </Button>
         );
     }
 
@@ -79,16 +76,13 @@ export default function DeleteAccount({
         <div
             role="group"
             aria-labelledby={`${confirmId}-heading`}
-            className="border-destructive/30 bg-destructive/5 rounded-2xl border p-4"
+            className="rounded-2xl bg-danger-soft p-4"
         >
-            <p
-                id={`${confirmId}-heading`}
-                className="font-display text-destructive text-lg"
-            >
+            <p id={`${confirmId}-heading`} className="type-h3 text-danger">
                 Close this account for good?
             </p>
 
-            <ul className="mt-2 space-y-1.5 text-sm">
+            <ul className="type-small mt-2 space-y-1.5 text-ink-2">
                 <li>
                     {childCount === 0
                         ? "There are no children on your account, so there is nothing to delete with it."
@@ -106,9 +100,12 @@ export default function DeleteAccount({
                         Your unlock was a single payment, so there is no
                         subscription left running and nothing further will be
                         charged. The receipt stays with Polar, our payment
-                        provider — <strong>take a copy from the billing
-                        portal above first</strong>, because you will not be
-                        able to reach it from here afterwards.
+                        provider —{" "}
+                        <strong>
+                            take a copy from the billing portal above first
+                        </strong>
+                        , because you will not be able to reach it from here
+                        afterwards.
                     </li>
                 ) : null}
                 <li>
@@ -133,25 +130,23 @@ export default function DeleteAccount({
             </div>
 
             <div className="mt-4 flex flex-wrap gap-3">
-                <button
-                    type="button"
+                <Button
+                    variant="danger"
                     disabled={!matches || close.isPending}
                     onClick={() => close.mutate()}
-                    className="sketch-btn bg-destructive text-white disabled:pointer-events-none disabled:opacity-50"
                 >
                     {close.isPending ? "Closing…" : "Close my account for good"}
-                </button>
-                <button
-                    type="button"
+                </Button>
+                <Button
+                    variant="outline"
                     disabled={close.isPending}
                     onClick={() => {
                         setConfirming(false);
                         setTyped("");
                     }}
-                    className="sketch-btn bg-card disabled:pointer-events-none disabled:opacity-50"
                 >
                     Keep my account
-                </button>
+                </Button>
             </div>
         </div>
     );

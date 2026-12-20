@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
 import { useState } from "react";
 
 /**
@@ -14,7 +15,7 @@ export default function UnsubscribeForm({ token }: { token: string }) {
 
     if (state === "done") {
         return (
-            <p className="bg-sage-soft text-ink rounded-2xl px-4 py-3 text-base">
+            <p className="rounded-2xl bg-sage-soft px-4 py-3 text-sage-deep">
                 Done — we won&rsquo;t email you when a story finishes. Your
                 stories and books are untouched.
             </p>
@@ -23,8 +24,10 @@ export default function UnsubscribeForm({ token }: { token: string }) {
 
     return (
         <div className="space-y-3">
-            <button
+            <Button
                 type="button"
+                size="lg"
+                className="w-full"
                 disabled={state === "working"}
                 onClick={async () => {
                     setState("working");
@@ -38,13 +41,12 @@ export default function UnsubscribeForm({ token }: { token: string }) {
                         setState("failed");
                     }
                 }}
-                className="sketch-btn sketch-btn-solid h-12 px-6 text-base disabled:pointer-events-none disabled:opacity-50"
             >
                 {state === "working" ? "Stopping…" : "Stop these emails"}
-            </button>
+            </Button>
 
             {state === "failed" ? (
-                <p className="text-destructive text-sm">
+                <p className="type-small text-danger">
                     That didn&rsquo;t go through. Try again, or turn it off in
                     Settings once you&rsquo;re signed in.
                 </p>

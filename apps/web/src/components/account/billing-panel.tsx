@@ -1,6 +1,7 @@
 "use client";
 
 import type { Tier } from "@bramble/api/tier";
+import { Button } from "@bramble/ui/components/button";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -37,60 +38,57 @@ export default function BillingPanel({ tier }: { tier: Tier }) {
     if (tier === "paid") {
         return (
             <div className="space-y-4">
-                <p className="text-base">
-                    <span className="font-display text-lg">
+                <p>
+                    <span className="font-medium">
                         You have the full storybook.
                     </span>{" "}
                     One payment, already made. Full-length books, every
                     scenario, no watermark, and a generous allowance for redoing
                     a page you don&rsquo;t like.
                 </p>
-                <p className="text-muted-foreground">
+                <p className="text-ink-2">
                     There is no subscription to cancel — nothing will be charged
                     again. Your receipt and payment details live with Polar, our
                     payment provider.
                 </p>
-                <button
-                    type="button"
+                <Button
+                    variant="outline"
                     disabled={busy}
                     onClick={() =>
                         leaveFor("portal", () => authClient.customer.portal())
                     }
-                    className="sketch-btn bg-card disabled:pointer-events-none disabled:opacity-50"
                 >
                     {busy ? "Opening…" : "View receipt and payment details"}
-                </button>
+                </Button>
             </div>
         );
     }
 
     return (
         <div className="space-y-4">
-            <p className="text-base">
-                <span className="font-display text-lg">
+            <p>
+                <span className="font-medium">
                     You&rsquo;re on the free storybook.
                 </span>{" "}
                 You can make short books — six pages, fully illustrated, yours
                 to keep and reread. They carry a small &ldquo;free
                 preview&rdquo; mark.
             </p>
-            <p className="text-muted-foreground">
+            <p className="text-ink-2">
                 Unlocking is a single payment, not a subscription. It opens
                 full-length books, every scenario, books without the mark, and a
                 much larger allowance for redoing a page.
             </p>
-            <button
-                type="button"
+            <Button
                 disabled={busy}
                 onClick={() =>
                     leaveFor("checkout", () =>
                         authClient.checkout({ slug: "pro" }),
                     )
                 }
-                className="sketch-btn sketch-btn-solid disabled:pointer-events-none disabled:opacity-50"
             >
                 {busy ? "Opening…" : "Unlock the full storybook"}
-            </button>
+            </Button>
         </div>
     );
 }

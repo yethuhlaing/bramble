@@ -1,5 +1,8 @@
-import { EmptyLibraryScene } from "@bramble/ui/components/brand/empty-states";
-import { FilmMark } from "@bramble/ui/components/sketch/doodles";
+import { Button } from "@bramble/ui/components/button";
+import { Card } from "@bramble/ui/components/card";
+import { Empty } from "@bramble/ui/components/empty";
+import { Tag } from "@bramble/ui/components/tag";
+import { Film, LibraryBig } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -15,18 +18,17 @@ import {
     PageHeading,
     PageShell,
     SectionHeading,
-    SquiggleWord,
 } from "@/components/chrome/page";
 import type { Shelf, ShelfBook } from "@/server/library";
 import type { ShelfItem } from "@/types/films";
 
 /**
- * The Library (W6): a drawn bookshelf, never a list and never a table.
+ * The Library (W6): a shelf, never a list and never a table.
  *
- * Every Book is a cover standing on a plank, left to right in the order it
- * was made — the Series as a Child would see it on a real shelf. The strip
- * scrolls horizontally, which is what makes it work on a phone: the shelf
- * does not become a column of rows, it stays a shelf you push along.
+ * Every Book is a cover standing in the order it was made — the Series as a
+ * Child would see it on a real shelf. The row scrolls horizontally, which is
+ * what makes it work on a phone: the shelf does not become a column of
+ * rows, it stays a shelf you push along.
  *
  * A Film stands beside the Books in the order it was made (ADR 0013), as a
  * frame of its own Format with a film mark on it, so one Child's things
@@ -34,14 +36,10 @@ import type { ShelfItem } from "@/types/films";
  *
  * Switching Children switches shelves. The switcher is the character cards
  * (`@/components/character-card`) in their compact `chip` variant — the
- * same drawn faces as the Kids page, so "Rosa" means the same thing in both
+ * same faces as the Kids page, so "Rosa" means the same thing in both
  * rooms. "Read again" sits under the shelf: the Home is for starting, the
  * Library is for finding.
  */
-
-/** Cover grounds for Books with no Cover art yet — cycled along the shelf. */
-const COVER_TONES = ["bg-coral-soft", "bg-sage-soft", "bg-sky-soft"] as const;
-
 export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
     const { child, children, books, items, bookCounts } = shelf;
     const films = items.filter((item) => item.kind === "film").length;
@@ -49,19 +47,8 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
     return (
         <PageShell>
             <PageHeading
-                kicker="The ones they keep asking for —"
-                title={
-                    child ? (
-                        <>
-                            <SquiggleWord>{child.name}&rsquo;s</SquiggleWord>{" "}
-                            shelf
-                        </>
-                    ) : (
-                        <>
-                            The <SquiggleWord>Library</SquiggleWord>
-                        </>
-                    )
-                }
+                kicker="Library"
+                title={child ? `${child.name}’s shelf` : "The Library"}
                 note={
                     items.length === 0
                         ? "Nothing on this shelf yet."
@@ -75,7 +62,7 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
 
             {children.length > 1 ? (
                 <nav aria-label="Choose a shelf" className="mb-6">
-                    <ul className="flex flex-wrap gap-3">
+                    <ul className="flex flex-wrap gap-2">
                         {children.map((other) => (
                             <li key={other.id}>
                                 <CharacterCard
@@ -108,9 +95,8 @@ export default function LibraryShelf({ shelf }: { shelf: Shelf }) {
 
 /**
  * "Read again": the Books this Child already comes back to, most-read
- * first. It used to sit on the Home; the things a Child asks for belong
- * where the Books are. Nothing is drawn until something has been read twice
- * or more, because a list of one-read books is the shelf above, again.
+ * first. Nothing is drawn until something has been read twice or more,
+ * because a list of one-read books is the shelf above, again.
  */
 function ReadAgain({
     books,
@@ -127,20 +113,17 @@ function ReadAgain({
 
     return (
         <section className="mt-12">
-            <SectionHeading
-                kicker="The ones they keep asking for."
-                title="Read again"
-            />
-            <ul className="flex flex-col gap-2">
+            <SectionHeading title="Read again" />
+            <ul className="flex flex-col gap-1">
                 {favourites.map((book) => (
                     <li key={book.id}>
                         <Link
                             href={`/library/${childId}/${book.id}`}
-                            className="sketch-row -mx-2 px-2"
+                            className="flex items-center gap-4 rounded-xl px-3 py-2.5 transition-colors hover:bg-canvas-deep"
                         >
                             <span
                                 aria-hidden
-                                className="sketch-line bg-sage-soft relative block h-12 w-9 shrink-0 overflow-hidden rounded-l-[2px] rounded-r-md"
+                                className="block h-12 w-9 shrink-0 overflow-hidden rounded-md bg-canvas-deep"
                             >
                                 {book.coverUrl ? (
                                     // eslint-disable-next-line @next/next/no-img-element
@@ -152,10 +135,10 @@ function ReadAgain({
                                 ) : null}
                             </span>
                             <span className="min-w-0 flex-1">
-                                <span className="block truncate text-sm font-semibold">
+                                <span className="type-h3 block truncate">
                                     {book.title ?? "Untitled story"}
                                 </span>
-                                <span className="text-muted-foreground block text-xs leading-tight">
+                                <span className="type-small block text-ink-3">
                                     read {book.rereadCount}×
                                 </span>
                             </span>
@@ -167,57 +150,30 @@ function ReadAgain({
     );
 }
 
-/** The plank and everything standing on it. */
+/** The shelf and everything standing on it. */
 function Shelves({ items, childId }: { items: ShelfItem[]; childId: string }) {
-    // A Book's cover tone follows its place among the Books, so a Film
-    // standing between two of them changes no Book's colour.
-    let books = 0;
     return (
-        <section
-            aria-label="Bookshelf"
-            className="-mx-5 overflow-x-auto overscroll-x-contain px-5 md:-mx-7 md:px-7"
-        >
-            <div className="inline-flex min-w-full flex-col">
-                <ol className="flex snap-x items-end gap-5 pt-6">
-                    {items.map((item) => (
-                        <li
-                            key={`${item.kind}-${item.id}`}
-                            className="snap-start"
-                        >
-                            {item.kind === "film" ? (
-                                <FilmOnShelf film={item} childId={childId} />
-                            ) : (
-                                <BookOnShelf
-                                    book={item}
-                                    childId={childId}
-                                    index={books++}
-                                />
-                            )}
-                        </li>
-                    ))}
-                </ol>
-                {/* The plank: drawn once, as wide as the Books standing on it.
-                    Cocoa, like the landing page's dark band — a warm wooden
-                    shelf rather than an inked outline. */}
-                <div
-                    aria-hidden
-                    className="bg-cocoa mt-0 h-4 rounded-b-xl shadow-[0_14px_28px_-16px_color-mix(in_oklab,var(--ink)_45%,transparent)]"
-                />
-            </div>
-        </section>
+        <Card tone="canvas" className="overflow-x-auto overscroll-x-contain">
+            <ol
+                aria-label="Bookshelf"
+                className="flex snap-x items-start gap-5"
+            >
+                {items.map((item) => (
+                    <li key={`${item.kind}-${item.id}`} className="snap-start">
+                        {item.kind === "film" ? (
+                            <FilmOnShelf film={item} childId={childId} />
+                        ) : (
+                            <BookOnShelf book={item} childId={childId} />
+                        )}
+                    </li>
+                ))}
+            </ol>
+        </Card>
     );
 }
 
 /** One Book: a cover standing up, with its Cover art if it has any. */
-function BookOnShelf({
-    book,
-    childId,
-    index,
-}: {
-    book: ShelfBook;
-    childId: string;
-    index: number;
-}) {
+function BookOnShelf({ book, childId }: { book: ShelfBook; childId: string }) {
     const title = book.title ?? "Untitled story";
     const reads =
         book.rereadCount === 0
@@ -225,15 +181,13 @@ function BookOnShelf({
             : `read ${book.rereadCount} ${book.rereadCount === 1 ? "time" : "times"}`;
 
     return (
-        <div className="flex w-36 shrink-0 flex-col items-center md:w-44">
+        <div className="flex w-36 shrink-0 flex-col items-start md:w-44">
             <Link
                 href={`/library/${childId}/${book.id}`}
                 aria-label={`Open “${title}” — ${reads}`}
-                className={`${HOTSPOT} w-full hover:-translate-y-2 active:translate-y-0`}
+                className={`${HOTSPOT} w-full`}
             >
-                <span
-                    className={`sketch-line relative block h-52 w-full overflow-hidden rounded-l-sm rounded-r-xl shadow-[0_14px_28px_-14px_color-mix(in_oklab,var(--ink)_35%,transparent)] md:h-64 ${COVER_TONES[index % COVER_TONES.length]}`}
-                >
+                <span className="block aspect-[3/4] w-full overflow-hidden rounded-xl bg-paper">
                     {book.coverUrl ? (
                         // Signed, short-lived R2 URLs (S13): no loader, no proxy.
                         // eslint-disable-next-line @next/next/no-img-element
@@ -243,24 +197,15 @@ function BookOnShelf({
                             className="h-full w-full object-cover"
                         />
                     ) : null}
-                    {/* The spine: the edge a Book shows when it stands up. */}
-                    <span
-                        aria-hidden
-                        className="bg-ink/10 absolute inset-y-0 left-0 w-3"
-                    />
-                    <span className="bg-paper/90 text-ink absolute inset-x-0 bottom-0 px-2 py-1.5 pl-4 text-center text-sm leading-tight font-semibold backdrop-blur-[2px]">
-                        {title}
-                    </span>
                 </span>
-                <span className="mt-2 block text-center text-xs text-muted-foreground">
-                    {reads}
-                </span>
+                <span className="type-h3 mt-3 block truncate">{title}</span>
+                <span className="type-small block text-ink-3">{reads}</span>
             </Link>
             {/* Nobody reads on the web; the PDF is the Book they keep. */}
             <DownloadPdfButton
                 childId={childId}
                 bookId={book.id}
-                className="hand mt-1 cursor-pointer text-sm underline decoration-ink/25 underline-offset-4 disabled:opacity-60"
+                className="mt-2 -ml-3.5"
             />
         </div>
     );
@@ -281,68 +226,59 @@ function FilmOnShelf({
     const portrait = film.format === "portrait";
     return (
         <div
-            className={`flex shrink-0 flex-col items-center ${
+            className={`flex shrink-0 flex-col items-start ${
                 portrait ? "w-36 md:w-44" : "w-52 md:w-64"
             }`}
         >
             <Link
                 href={`/films/${film.id}?child=${childId}` as Route}
                 aria-label={`Watch “${title}” — ${durationLabel(film.durationSeconds)}`}
-                className={`${HOTSPOT} w-full hover:-translate-y-2 active:translate-y-0`}
+                className={`${HOTSPOT} w-full`}
             >
                 <span
-                    className="sketch-line bg-ink relative block w-full overflow-hidden rounded-xl shadow-[0_14px_28px_-14px_color-mix(in_oklab,var(--ink)_35%,transparent)]"
+                    className="relative block w-full overflow-hidden rounded-xl bg-ink"
                     style={{ aspectRatio: filmAspect(film.format) }}
                 >
                     <span className="absolute inset-0 flex items-center justify-center">
-                        <span className="bg-paper/90 text-ink flex size-12 items-center justify-center rounded-full">
-                            <FilmMark className="size-6" aria-hidden />
+                        <span className="flex size-12 items-center justify-center rounded-full bg-paper/90 text-ink">
+                            <Film className="size-5" aria-hidden />
                         </span>
                     </span>
-                    <span className="bg-paper/90 text-ink absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-widest uppercase">
-                        Film
-                    </span>
-                    <span className="bg-paper/90 text-ink absolute inset-x-0 bottom-0 px-2 py-1.5 text-center text-sm leading-tight font-semibold backdrop-blur-[2px]">
-                        {title}
-                    </span>
+                    <Tag className="absolute top-2 left-2 h-6">Film</Tag>
                 </span>
-                <span className="mt-2 block text-center text-xs text-muted-foreground">
+                <span className="type-h3 mt-3 block truncate">{title}</span>
+                <span className="type-small block text-ink-3">
                     {durationLabel(film.durationSeconds)}
                     {film.watermark ? " · free preview" : ""}
                 </span>
             </Link>
-            <DownloadFilmButton
-                url={film.url}
-                className="hand mt-1 cursor-pointer text-sm underline decoration-ink/25 underline-offset-4 disabled:opacity-60"
-            />
+            <DownloadFilmButton url={film.url} className="mt-2 -ml-3.5" />
         </div>
     );
 }
 
-/** No Books yet: W1's drawn empty shelf, inviting the first story. */
+/** No Books yet: the empty shelf, inviting the first story. */
 function EmptyShelf({ childName }: { childName: string | null }) {
     return (
-        <div className="mt-10 flex flex-col items-center gap-6 text-center">
-            <EmptyLibraryScene
-                aria-hidden
-                role={undefined}
-                aria-label={undefined}
-                className="h-auto w-full max-w-sm"
-            />
-            <div className="max-w-md">
-                <h2 className="text-2xl">The shelf is empty</h2>
-                <p className="mt-1 text-muted-foreground">
+        <Empty
+            icon={<LibraryBig />}
+            title="The shelf is empty"
+            action={
+                <Button
+                    variant="outline"
+                    render={
+                        <Link href={childName ? "/home" : "/children/new"} />
+                    }
+                >
                     {childName
-                        ? `Make ${childName}'s first story and it will stand right here.`
-                        : "Make a first story and it will stand right here."}
-                </p>
-            </div>
-            <Link
-                href={childName ? "/home" : "/children/new"}
-                className="sketch-btn sketch-btn-solid px-7 py-3.5 text-base"
-            >
-                {childName ? "Make the first story" : "Make the first profile"}
-            </Link>
-        </div>
+                        ? "Make the first story"
+                        : "Make the first profile"}
+                </Button>
+            }
+        >
+            {childName
+                ? `Make ${childName}'s first story and it will stand right here.`
+                : "Make a first story and it will stand right here."}
+        </Empty>
     );
 }

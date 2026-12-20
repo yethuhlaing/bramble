@@ -1,4 +1,6 @@
 import { resolveTier, type Tier } from "@bramble/api/tier";
+import { Card } from "@bramble/ui/components/card";
+import { Dot, Tag } from "@bramble/ui/components/tag";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -38,33 +40,33 @@ export default async function AccountPage() {
     return (
         <PageShell width="prose">
             <PageHeading
-                kicker="The quiet room —"
+                kicker="Account"
                 title="Account"
                 note="Who you are, what you paid for, and how to leave."
             />
 
             <div className="space-y-6">
                 <Section title="You">
-                    <p className="text-base">
+                    <p>
                         Signed in as{" "}
-                        <span className="font-display">
+                        <span className="font-medium">
                             {session.user.email}
                         </span>
                         .
                     </p>
-                    <p className="text-muted-foreground">
+                    <p className="text-ink-2">
                         A child&rsquo;s name, traits and stories are edited on
                         their own profile, under{" "}
                         <Link
                             href={"/children" as Route}
-                            className="scratch-underline font-semibold"
+                            className="font-medium text-ink underline underline-offset-4 hover:text-sage"
                         >
                             your kids
                         </Link>
                         . What we hold about them, and how to delete it, is in{" "}
                         <Link
                             href={"/settings" as Route}
-                            className="scratch-underline font-semibold"
+                            className="font-medium text-ink underline underline-offset-4 hover:text-sage"
                         >
                             settings
                         </Link>
@@ -75,12 +77,21 @@ export default async function AccountPage() {
                     </div>
                 </Section>
 
-                <Section title="What you’ve unlocked">
+                <Section
+                    title="What you’ve unlocked"
+                    tone="sage"
+                    tag={
+                        <Tag>
+                            <Dot tone={tier === "paid" ? "sage" : "ink"} />
+                            {tier === "paid" ? "Full storybook" : "Free"}
+                        </Tag>
+                    }
+                >
                     <BillingPanel tier={tier} />
                 </Section>
 
                 <Section title="Leaving">
-                    <p className="text-muted-foreground">
+                    <p className="text-ink-2">
                         Closing your account removes you and takes the children
                         only you look after with you — their profiles, stories,
                         books and illustrations, from our database and from
@@ -102,16 +113,23 @@ export default async function AccountPage() {
 
 function Section({
     title,
+    tone = "paper",
+    tag,
     children,
 }: {
     title: string;
+    tone?: "paper" | "sage";
+    tag?: React.ReactNode;
     children: React.ReactNode;
 }) {
     return (
-        <section className="sketch-panel space-y-4 px-5 py-6 md:px-7 md:py-7">
-            <h2 className="text-2xl">{title}</h2>
+        <Card tone={tone}>
+            <div className="flex items-center justify-between gap-3">
+                <h2 className="type-h2">{title}</h2>
+                {tag}
+            </div>
             {children}
-        </section>
+        </Card>
     );
 }
 

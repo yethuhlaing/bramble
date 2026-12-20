@@ -25,7 +25,7 @@ import { FOOT_NAV } from "@/components/chrome/nav";
  * on hover is answered by opening it.
  *
  * The width is set here rather than inherited: the popup anchors to its
- * trigger, and the trigger is a 44px circle.
+ * trigger, and the trigger is a 32px circle.
  */
 export function AccountMenu({ email }: { email: string }) {
     const initial = email.trim().slice(0, 1).toUpperCase() || "?";
@@ -34,26 +34,25 @@ export function AccountMenu({ email }: { email: string }) {
         <DropdownMenu>
             <DropdownMenuTrigger
                 aria-label={`Account — signed in as ${email}`}
-                className="bg-primary text-primary-foreground font-display focus-visible:ring-ring grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-sm shadow-[0_6px_18px_-8px_color-mix(in_oklab,var(--coral)_65%,transparent)] outline-hidden transition-transform hover:-translate-y-0.5 focus-visible:ring-2"
+                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-[13px] font-medium text-white outline-hidden focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2"
             >
                 {initial}
             </DropdownMenuTrigger>
             <DropdownMenuContent
                 align="end"
                 sideOffset={8}
-                className="w-60 p-1"
+                className="w-60"
             >
-                <p className="text-muted-foreground truncate px-2 py-2 text-xs">
+                <p className="truncate px-2.5 py-2 text-[13px] text-ink-3">
                     {email}
                 </p>
                 <DropdownMenuSeparator />
                 {FOOT_NAV.map((item) => (
                     <DropdownMenuItem
                         key={item.href}
-                        className="cursor-pointer text-sm"
                         render={<Link href={item.href} />}
                     >
-                        <item.Mark className={`size-4 shrink-0 ${item.tone}`} />
+                        <item.Icon className="size-4 shrink-0 text-ink-3" />
                         {item.label}
                     </DropdownMenuItem>
                 ))}

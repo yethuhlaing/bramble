@@ -65,13 +65,13 @@ export default function SignInForm({
     return (
         <AuthShell
             title="Welcome back"
-            subtitle="Pip kept your stories warm."
+            subtitle="Your Library is where you left it."
             footer={
                 <>
                     Need an account?{" "}
                     <Link
                         href="/register"
-                        className="font-display text-primary underline underline-offset-4"
+                        className="text-ink underline underline-offset-4 hover:text-sage"
                     >
                         Sign up
                     </Link>
@@ -111,7 +111,7 @@ export default function SignInForm({
                             {field.state.meta.errors.map((error) => (
                                 <p
                                     key={error?.message}
-                                    className="text-sm text-destructive"
+                                    className="type-small text-danger"
                                 >
                                     {error?.message}
                                 </p>
@@ -138,7 +138,7 @@ export default function SignInForm({
                             {field.state.meta.errors.map((error) => (
                                 <p
                                     key={error?.message}
-                                    className="text-sm text-destructive"
+                                    className="type-small text-danger"
                                 >
                                     {error?.message}
                                 </p>
@@ -156,6 +156,7 @@ export default function SignInForm({
                     {({ canSubmit, isSubmitting }) => (
                         <Button
                             type="submit"
+                            size="lg"
                             className="w-full"
                             disabled={!canSubmit || isSubmitting}
                         >

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -49,7 +50,7 @@ export default function HouseholdAvoidPanel({
 
     return (
         <div className="space-y-5">
-            <p className="text-muted-foreground">
+            <p className="text-ink-2">
                 These apply to every child on your account, now and in future.
                 They are <strong>added to</strong> each child&rsquo;s own list
                 rather than replacing it, so anything you have already put on a
@@ -77,18 +78,14 @@ export default function HouseholdAvoidPanel({
             />
 
             <div className="flex flex-wrap items-center gap-4">
-                <button
-                    type="button"
+                <Button
                     disabled={!dirty || save.isPending}
                     onClick={() => save.mutate(draft)}
-                    className="sketch-btn sketch-btn-solid disabled:pointer-events-none disabled:opacity-50"
                 >
                     {save.isPending ? "Saving…" : "Save"}
-                </button>
+                </Button>
                 {dirty && !save.isPending ? (
-                    <p className="text-muted-foreground text-sm">
-                        Not saved yet.
-                    </p>
+                    <p className="type-small text-ink-3">Not saved yet.</p>
                 ) : null}
             </div>
         </div>

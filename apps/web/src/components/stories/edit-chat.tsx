@@ -1,6 +1,7 @@
 "use client";
 
-import { Mascot } from "@bramble/ui/components/brand/mascot";
+import { Composer } from "@bramble/ui/components/composer";
+import { Message } from "@bramble/ui/components/message";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -21,10 +22,9 @@ import { useTRPC } from "@/utils/trpc";
  * A turn that changes nothing (a question back, an explanation of what a
  * change would redo) just lands in the thread.
  *
- * This is one section of the Preview's side panel, always open: it used to
- * be a floating button that opened a sheet over the book, and a Guardian
- * reading page four with a thought about it should not have to go and
- * find the place to say it. It fills whatever height its parent gives it.
+ * This is one section of the Preview's side panel, always open: a Guardian
+ * reading page four with a thought about it should not have to go and find
+ * the place to say it. It fills whatever height its parent gives it.
  */
 export default function EditChat({
     childId,
@@ -108,17 +108,16 @@ export default function EditChat({
             className="flex min-h-0 flex-1 flex-col"
         >
             <header className="px-5 pt-4 pb-2">
-                <p className="eyebrow text-coral">Keep talking</p>
-                <h2 className="text-lg">What should be different?</h2>
+                <h2 className="type-h3">What should be different?</h2>
             </header>
 
             <div
                 ref={scrollRef}
                 aria-live="polite"
-                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 py-3"
+                className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-3"
             >
                 {transcript.length === 0 && !pending ? (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="type-small text-ink-3">
                         Say it the way you would to a friend: &ldquo;page two is
                         a bit scary&rdquo;, &ldquo;add a bit with the
                         dog&rdquo;, &ldquo;make it a wide book, at
@@ -126,85 +125,39 @@ export default function EditChat({
                     </p>
                 ) : null}
                 {transcript.map((turn, index) => (
-                    <Line key={index} role={turn.role} text={turn.text} />
+                    <Message key={index} role={turn.role}>
+                        {turn.text}
+                    </Message>
                 ))}
-                {pending ? <Line role="guardian" text={pending} /> : null}
+                {pending ? (
+                    <Message role="guardian" fresh>
+                        {pending}
+                    </Message>
+                ) : null}
                 {say.isPending ? (
-                    <p className="flex items-center gap-1.5 self-start rounded-[1.2rem] rounded-bl-md bg-card px-4 py-3 sketch-line">
-                        <span className="sr-only">Thinking</span>
-                        {[0, 1, 2].map((dot) => (
-                            <span
-                                key={dot}
-                                aria-hidden
-                                className="ink-dot size-2 rounded-full bg-ink/50"
-                                style={{ animationDelay: `${dot * 160}ms` }}
-                            />
-                        ))}
-                    </p>
+                    <Message role="agent" streaming fresh>
+                        {""}
+                    </Message>
                 ) : null}
             </div>
 
-            <form
-                className="flex flex-col gap-2 px-5 pt-2 pb-3"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    send();
-                }}
-            >
-                <div className="sketch-panel flex items-end gap-2 p-2">
-                    <textarea
-                        value={draft}
-                        rows={2}
-                        maxLength={600}
-                        disabled={say.isPending}
-                        aria-label={`What to change in ${childName}'s story`}
-                        placeholder="Make page three gentler…"
-                        onChange={(event) => setDraft(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter" && !event.shiftKey) {
-                                event.preventDefault();
-                                send();
-                            }
-                        }}
-                        className="w-full flex-1 resize-none bg-transparent px-2 py-1.5 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70 disabled:opacity-60"
-                    />
-                    <button
-                        type="submit"
-                        disabled={draft.trim().length < 2 || say.isPending}
-                        className="sketch-btn sketch-btn-solid shrink-0 px-4 py-2 text-sm disabled:opacity-60"
-                    >
-                        Send
-                    </button>
-                </div>
-                <span className="text-xs text-muted-foreground">
+            <div className="flex flex-col gap-2 px-5 pt-2 pb-3">
+                <Composer
+                    value={draft}
+                    onChange={setDraft}
+                    onSubmit={send}
+                    rows={2}
+                    maxLength={600}
+                    disabled={say.isPending}
+                    aria-label={`What to change in ${childName}'s story`}
+                    placeholder="Make page three gentler…"
+                />
+                <span className="type-small text-ink-3">
                     Changing the mood rewrites every page; changing the light,
                     season, place or shape redraws every picture. We&rsquo;ll
                     say so before doing either.
                 </span>
-            </form>
+            </div>
         </section>
-    );
-}
-
-function Line({ role, text }: { role: "guardian" | "agent"; text: string }) {
-    if (role === "guardian") {
-        return (
-            <p className="max-w-[88%] self-end rounded-[1.2rem] rounded-br-md bg-sun-soft px-4 py-2.5 text-sm leading-relaxed text-ink">
-                {text}
-            </p>
-        );
-    }
-    return (
-        <div className="flex max-w-[92%] items-start gap-2 self-start">
-            <Mascot
-                aria-hidden
-                role={undefined}
-                aria-label={undefined}
-                className="mt-0.5 size-6 shrink-0"
-            />
-            <p className="sketch-line rounded-[1.2rem] rounded-bl-md bg-card px-4 py-2.5 text-sm leading-relaxed text-ink">
-                {text}
-            </p>
-        </div>
     );
 }

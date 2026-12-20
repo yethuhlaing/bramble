@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
+import { Card } from "@bramble/ui/components/card";
 import { Input } from "@bramble/ui/components/input";
 import { Label } from "@bramble/ui/components/label";
 import { useMutation } from "@tanstack/react-query";
@@ -33,7 +35,7 @@ export default function ChildDataRights({
 }) {
     if (children.length === 0) {
         return (
-            <p className="text-muted-foreground">
+            <p className="text-ink-2">
                 There are no children on your account yet, so there is nothing
                 held about one. The promises above apply from the moment there
                 is.
@@ -80,9 +82,9 @@ function ChildRow({ child }: { child: ChildDataSummary }) {
     const matches = typed.trim().toLowerCase() === child.name.toLowerCase();
 
     return (
-        <div className="sketch-line rounded-2xl bg-card p-5">
-            <h3 className="text-xl">{child.name}</h3>
-            <p className="mt-1 text-muted-foreground">
+        <Card tone="canvas" className="gap-0">
+            <h3 className="type-h3">{child.name}</h3>
+            <p className="mt-1 text-ink-2">
                 We hold {child.name}&rsquo;s profile — the traits, world details
                 and sensitivities you typed — every story made from it, and{" "}
                 {child.bookCount === 0
@@ -96,15 +98,15 @@ function ChildRow({ child }: { child: ChildDataSummary }) {
                 <div
                     role="group"
                     aria-labelledby={`${confirmId}-heading`}
-                    className="mt-4 rounded-2xl border border-destructive/30 bg-destructive/5 p-4"
+                    className="mt-4 rounded-2xl bg-danger-soft p-4"
                 >
                     <p
                         id={`${confirmId}-heading`}
-                        className="font-display text-lg text-destructive"
+                        className="type-h3 text-danger"
                     >
                         Delete everything about {child.name}?
                     </p>
-                    <p className="mt-1 text-sm">
+                    <p className="type-small mt-1 text-ink-2">
                         This removes {child.name}&rsquo;s profile, every story
                         and book made for them, and every illustration — from
                         our database and from storage. It happens straight away
@@ -126,38 +128,36 @@ function ChildRow({ child }: { child: ChildDataSummary }) {
                     </div>
 
                     <div className="mt-4 flex flex-wrap gap-3">
-                        <button
-                            type="button"
+                        <Button
+                            variant="danger"
                             disabled={!matches || purge.isPending}
                             onClick={() => purge.mutate({ childId: child.id })}
-                            className="sketch-btn bg-destructive text-white disabled:pointer-events-none disabled:opacity-50"
                         >
                             {purge.isPending
                                 ? "Deleting…"
                                 : `Delete ${child.name}'s data for good`}
-                        </button>
-                        <button
-                            type="button"
+                        </Button>
+                        <Button
+                            variant="outline"
                             disabled={purge.isPending}
                             onClick={() => {
                                 setConfirming(false);
                                 setTyped("");
                             }}
-                            className="sketch-btn bg-card disabled:pointer-events-none disabled:opacity-50"
                         >
                             Keep {child.name}&rsquo;s data
-                        </button>
+                        </Button>
                     </div>
                 </div>
             ) : (
-                <button
-                    type="button"
+                <Button
+                    variant="danger"
+                    className="mt-4 self-start"
                     onClick={() => setConfirming(true)}
-                    className="sketch-btn mt-4 border-destructive/30 bg-destructive/10 text-destructive"
                 >
                     Delete everything about {child.name}
-                </button>
+                </Button>
             )}
-        </div>
+        </Card>
     );
 }

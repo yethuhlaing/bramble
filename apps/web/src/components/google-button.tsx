@@ -22,6 +22,7 @@ export default function GoogleButton({ label }: { label: string }) {
         <Button
             type="button"
             variant="outline"
+            size="lg"
             className="w-full"
             disabled={isRedirecting}
             onClick={async () => {
@@ -72,9 +73,11 @@ function GoogleMark() {
 export function AuthDivider() {
     return (
         <div className="flex items-center gap-3 py-1">
-            <span className="h-px flex-1 bg-border" />
-            <span className="text-xs text-muted-foreground uppercase">or</span>
-            <span className="h-px flex-1 bg-border" />
+            <span className="h-px flex-1 bg-hairline-2" />
+            <span className="text-[12px] font-medium tracking-[0.08em] text-ink-3 uppercase">
+                or
+            </span>
+            <span className="h-px flex-1 bg-hairline-2" />
         </div>
     );
 }

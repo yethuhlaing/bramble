@@ -1,91 +1,75 @@
+import { BrambleMark } from "@bramble/ui/components/brand/logo";
 import { cn } from "@bramble/ui/lib/utils";
 import * as React from "react";
 
-function MessageGroup({ className, ...props }: React.ComponentProps<"div">) {
-    return (
-        <div
-            data-slot="message-group"
-            className={cn("flex min-w-0 flex-col gap-1.5", className)}
-            {...props}
-        />
-    );
-}
-
+/*
+ * One line of a conversation. Ours: the mark at the top-left and the words
+ * beside it, no bubble. Theirs: a quiet pill on the right. The side and the
+ * fill say who is speaking; both sides are set in the same face.
+ *
+ * `streaming` adds a blinking sage caret at the end of our line. `fresh`
+ * animates the line in; only the newest line should be fresh, or a reload
+ * replays the whole transcript.
+ */
 function Message({
+    role,
+    time,
+    streaming = false,
+    fresh = false,
     className,
-    align = "start",
+    children,
     ...props
-}: React.ComponentProps<"div"> & { align?: "start" | "end" }) {
+}: React.ComponentProps<"div"> & {
+    role: "agent" | "guardian";
+    /** Shown on hover only. */
+    time?: string;
+    streaming?: boolean;
+    fresh?: boolean;
+}) {
+    const agent = role === "agent";
+
     return (
         <div
             data-slot="message"
-            data-align={align}
+            data-role={role}
             className={cn(
-                "group/message relative flex w-full min-w-0 gap-1.5 text-xs data-[align=end]:flex-row-reverse",
+                "group/message flex w-full flex-col gap-1",
+                agent ? "items-start" : "items-end",
+                fresh && "rise",
                 className,
             )}
             {...props}
-        />
-    );
-}
-
-function MessageAvatar({ className, ...props }: React.ComponentProps<"div">) {
-    return (
-        <div
-            data-slot="message-avatar"
-            className={cn(
-                "flex w-fit min-w-8 shrink-0 items-center justify-center self-end overflow-hidden rounded-full bg-muted group-has-data-[slot=message-footer]/message:-translate-y-8",
-                className,
+        >
+            {agent ? (
+                <div className="flex max-w-[65ch] items-start gap-3">
+                    <BrambleMark className="mt-1 text-ink-3" />
+                    <p className="min-w-0 text-ink">
+                        {children}
+                        {streaming ? (
+                            <span
+                                aria-hidden
+                                className="caret ml-0.5 inline-block h-[1em] w-[2px] translate-y-[0.15em] bg-sage"
+                            />
+                        ) : null}
+                    </p>
+                </div>
+            ) : (
+                <p className="max-w-[60%] rounded-2xl rounded-br-md bg-canvas-deep px-4 py-3 text-ink">
+                    {children}
+                </p>
             )}
-            {...props}
-        />
+            {time ? (
+                <span
+                    className={cn(
+                        "text-[13px] leading-5 text-ink-3 opacity-0 transition-opacity group-hover/message:opacity-100",
+                        agent && "pl-8",
+                    )}
+                >
+                    {time}
+                </span>
+            ) : null}
+        </div>
     );
 }
 
-function MessageContent({ className, ...props }: React.ComponentProps<"div">) {
-    return (
-        <div
-            data-slot="message-content"
-            className={cn(
-                "flex w-full min-w-0 flex-col gap-2 wrap-break-word group-data-[align=end]/message:*:data-slot:self-end",
-                className,
-            )}
-            {...props}
-        />
-    );
-}
-
-function MessageHeader({ className, ...props }: React.ComponentProps<"div">) {
-    return (
-        <div
-            data-slot="message-header"
-            className={cn(
-                "flex max-w-full min-w-0 items-center px-2.5 text-xs font-medium text-muted-foreground group-has-data-[variant=ghost]/message:px-0",
-                className,
-            )}
-            {...props}
-        />
-    );
-}
-
-function MessageFooter({ className, ...props }: React.ComponentProps<"div">) {
-    return (
-        <div
-            data-slot="message-footer"
-            className={cn(
-                "flex max-w-full min-w-0 items-center px-2.5 text-xs font-medium text-muted-foreground group-has-data-[variant=ghost]/message:px-0 group-data-[align=end]/message:justify-end",
-                className,
-            )}
-            {...props}
-        />
-    );
-}
-
-export {
-    MessageGroup,
-    Message,
-    MessageAvatar,
-    MessageContent,
-    MessageFooter,
-    MessageHeader,
-};
+export { Message };

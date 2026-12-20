@@ -1,4 +1,17 @@
+import { Andika } from "next/font/google";
+
 import { requireSession } from "@/server/session";
+
+/*
+ * The story's own face: the letterforms children are taught to write. It is
+ * loaded here and nowhere else, so only the reader pays for it.
+ */
+const andika = Andika({
+    variable: "--font-andika",
+    weight: ["400", "700"],
+    subsets: ["latin"],
+    display: "swap",
+});
 
 /**
  * The reading room.
@@ -20,5 +33,5 @@ export default async function ReadLayout({
 }) {
     await requireSession();
 
-    return children;
+    return <div className={`${andika.variable} contents`}>{children}</div>;
 }
