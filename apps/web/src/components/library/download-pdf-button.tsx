@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -47,17 +48,15 @@ export default function DownloadPdfButton({
     );
 
     return (
-        <button
-            type="button"
+        <Button
+            variant="ghost"
+            size="sm"
             onClick={() => download.mutate({ childId, bookId })}
             disabled={download.isPending}
             aria-busy={download.isPending}
-            className={
-                className ??
-                "sketch-btn bg-card px-4 py-2 text-sm outline-hidden disabled:pointer-events-none disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
-            }
+            className={className}
         >
             {download.isPending ? "Making the PDF…" : label}
-        </button>
+        </Button>
     );
 }

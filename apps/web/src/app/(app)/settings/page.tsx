@@ -1,3 +1,4 @@
+import { Card } from "@bramble/ui/components/card";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -36,7 +37,7 @@ export default async function SettingsPage() {
     return (
         <PageShell width="prose">
             <PageHeading
-                kicker="How this works for you —"
+                kicker="Settings"
                 title="Settings"
                 note="What we never write, what we send, how it looks, and what we hold."
             />
@@ -68,8 +69,8 @@ export default async function SettingsPage() {
                     <div className="space-y-3">
                         <h3>Story text size</h3>
                         <p className="text-ink-2">
-                            How big the words are in the book itself —
-                            nothing else changes size.
+                            How big the words are in the book itself — nothing
+                            else changes size.
                         </p>
                         <ReaderTextSizeChoice />
                     </div>
@@ -87,14 +88,14 @@ export default async function SettingsPage() {
                         ].map((promise) => (
                             <li
                                 key={promise}
-                                className="bg-sage-soft text-ink rounded-2xl px-4 py-3 text-base"
+                                className="rounded-2xl bg-sage-soft px-4 py-3 text-sage-deep"
                             >
                                 {promise}
                             </li>
                         ))}
                     </ul>
 
-                    <p className="text-muted-foreground">
+                    <p className="text-ink-2">
                         Everything we keep about a child, we keep because you
                         typed it: their name and how to say it, their age band
                         and reading level, pronouns, how they look, the pets and
@@ -105,7 +106,7 @@ export default async function SettingsPage() {
                         illustrations, and we count how many times each book has
                         been read. That is the whole list.
                     </p>
-                    <p className="text-muted-foreground">
+                    <p className="text-ink-2">
                         Deletion is per child, and it is complete: the profile
                         and every version of it, every story and book, and every
                         illustration — removed from our database and from
@@ -113,7 +114,7 @@ export default async function SettingsPage() {
                         instead, that is in{" "}
                         <Link
                             href={"/account" as Route}
-                            className="scratch-underline font-semibold"
+                            className="font-medium text-ink underline underline-offset-4 hover:text-sage"
                         >
                             your account
                         </Link>
@@ -137,13 +138,13 @@ function Section({
     children: React.ReactNode;
 }) {
     return (
-        <section className="sketch-panel space-y-4 px-5 py-6 md:px-7 md:py-7">
+        <Card>
             <div>
-                <h2 className="text-2xl">{title}</h2>
-                <p className="text-muted-foreground mt-0.5 text-sm">{note}</p>
+                <h2 className="type-h2">{title}</h2>
+                <p className="type-small mt-1 text-ink-3">{note}</p>
             </div>
             {children}
-        </section>
+        </Card>
     );
 }
 

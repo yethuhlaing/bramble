@@ -1,7 +1,9 @@
 "use client";
 
-import { Mascot } from "@bramble/ui/components/brand/mascot";
+import { Button } from "@bramble/ui/components/button";
+import { Empty } from "@bramble/ui/components/empty";
 import { useMutation } from "@tanstack/react-query";
+import { Film } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -42,40 +44,46 @@ export default function FilmStopped({
     });
 
     return (
-        <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-5 px-6 py-16 text-center">
-            <Mascot
-                aria-hidden
-                role={undefined}
-                aria-label={undefined}
-                className="size-24"
-            />
-            <h1 className="text-balance text-3xl">
-                {title
-                    ? `${title} did not come out`
-                    : "This one did not come out"}
-            </h1>
-            <p className="text-muted-foreground max-w-md">
-                {reason ?? "Pip put the pencil down."} Nothing was shown to a
+        <main className="mx-auto flex max-w-xl flex-1 flex-col justify-center px-6 py-16">
+            <Empty
+                icon={<Film />}
+                title={
+                    title
+                        ? `${title} did not come out`
+                        : "This one did not come out"
+                }
+                action={
+                    refused ? (
+                        <Button
+                            variant="outline"
+                            render={<Link href="/home" />}
+                        >
+                            Tell a different story
+                        </Button>
+                    ) : (
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                            <Button
+                                variant="outline"
+                                onClick={() => retry.mutate()}
+                                disabled={retry.isPending}
+                            >
+                                {retry.isPending
+                                    ? "Starting again…"
+                                    : "Try again"}
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                render={<Link href="/home" />}
+                            >
+                                Tell a different story
+                            </Button>
+                        </div>
+                    )
+                }
+            >
+                {reason ?? "It stopped before the end."} Nothing was shown to a
                 child and nothing was used up.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-4">
-                {refused ? null : (
-                    <button
-                        type="button"
-                        onClick={() => retry.mutate()}
-                        disabled={retry.isPending}
-                        className="sketch-btn sketch-btn-solid px-7 py-3.5 text-base disabled:pointer-events-none disabled:opacity-60"
-                    >
-                        {retry.isPending ? "Starting again…" : "Try again"}
-                    </button>
-                )}
-                <Link
-                    href="/home"
-                    className="hand underline underline-offset-4 decoration-ink/25"
-                >
-                    Tell a different story
-                </Link>
-            </div>
+            </Empty>
         </main>
     );
 }

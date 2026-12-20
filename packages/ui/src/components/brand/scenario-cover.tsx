@@ -37,12 +37,12 @@ const LABELS: Record<ScenarioCoverCategory, string> = {
 
 /** Flat background wash per category, so a shelf of covers reads as varied. */
 const WASHES: Record<ScenarioCoverCategory, string> = {
-    "family-changes": "var(--coral-soft)",
-    fears: "var(--sky-soft)",
+    "family-changes": "var(--sage-soft)",
+    fears: "var(--canvas-deep)",
     "body-and-health": "var(--sage-soft)",
-    behaviour: "var(--sky-soft)",
+    behaviour: "var(--canvas-deep)",
     "school-and-social": "var(--sage-soft)",
-    "loss-and-grief": "var(--coral-soft)",
+    "loss-and-grief": "var(--sage-soft)",
 };
 
 const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
@@ -56,15 +56,15 @@ const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
                 width="32"
                 height="36"
                 rx="4"
-                fill="var(--coral)"
+                fill="var(--sage)"
             />
             <path
                 d="M214 70 q10 -16 22 -4 q12 -12 22 4 q0 18 -22 32 q-22 -14 -22 -32 Z"
-                fill="var(--coral)"
+                fill="var(--sage)"
             />
             <path
                 d="M236 104 q8 -12 18 -2 q10 -10 18 2 q0 14 -18 26 q-18 -12 -18 -26 Z"
-                fill="var(--coral-soft)"
+                fill="var(--sage-soft)"
             />
         </>
     ),
@@ -85,9 +85,9 @@ const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
                 width="48"
                 height="26"
                 rx="10"
-                fill="var(--cream)"
+                fill="var(--canvas)"
             />
-            <circle cx="244" cy="118" r="26" fill="var(--coral-soft)" />
+            <circle cx="244" cy="118" r="26" fill="var(--sage-soft)" />
             <path d="M244 144 v28 M226 172 h36" />
             <path
                 d="M244 78 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5 Z"
@@ -104,7 +104,7 @@ const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
                 width="112"
                 height="52"
                 rx="26"
-                fill="var(--cream)"
+                fill="var(--canvas)"
                 transform="rotate(-12 126 122)"
             />
             <ellipse
@@ -112,7 +112,7 @@ const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
                 cy="122"
                 rx="22"
                 ry="18"
-                fill="var(--coral-soft)"
+                fill="var(--sage-soft)"
                 stroke="none"
                 transform="rotate(-12 126 122)"
             />
@@ -124,7 +124,7 @@ const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
                 rx="11"
                 fill="var(--paper)"
             />
-            <circle cx="227" cy="156" r="22" fill="var(--coral)" />
+            <circle cx="227" cy="156" r="22" fill="var(--sage)" />
             <circle cx="220" cy="152" r="3" fill="var(--ink)" stroke="none" />
             <circle cx="234" cy="152" r="3" fill="var(--ink)" stroke="none" />
             <path d="M219 163 q8 7 16 0" />
@@ -139,7 +139,7 @@ const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
             <path d="M112 140 l-10 24 M136 140 l-10 24 M160 140 l-10 24" />
             <path
                 d="M186 176 a68 68 0 0 1 68 -68"
-                stroke="var(--coral)"
+                stroke="var(--sage)"
                 strokeWidth={12}
                 fill="none"
             />
@@ -168,7 +168,7 @@ const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
                 width="100"
                 height="74"
                 rx="12"
-                fill="var(--coral)"
+                fill="var(--sage)"
             />
             <path d="M58 132 h100" />
             <path d="M86 104 v-12 a22 22 0 0 1 44 0 v12" fill="none" />
@@ -178,7 +178,7 @@ const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
                 width="32"
                 height="20"
                 rx="6"
-                fill="var(--cream)"
+                fill="var(--canvas)"
             />
         </>
     ),
@@ -186,14 +186,14 @@ const MOTIFS: Record<ScenarioCoverCategory, React.ReactNode> = {
         <>
             <path
                 d="M240 52 a30 30 0 1 0 22 50 a24 24 0 1 1 -22 -50 Z"
-                fill="var(--cream)"
+                fill="var(--canvas)"
             />
             <path d="M78 150 h100 l-18 28 h-64 Z" fill="var(--paper)" />
-            <path d="M128 150 v-62 l44 62 Z" fill="var(--coral-soft)" />
+            <path d="M128 150 v-62 l44 62 Z" fill="var(--sage-soft)" />
             <path d="M128 150 L84 150 L128 100 Z" fill="var(--paper)" />
             <path
                 d="M52 190 q24 -12 48 0 t48 0 t48 0 t48 0"
-                stroke="var(--sky)"
+                stroke="var(--ink-2)"
                 fill="none"
             />
         </>

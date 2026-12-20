@@ -2,11 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import {
-    BUILDER_STEPS,
-    type BuilderStep,
-    type ProfileDraft,
-} from "./draft";
+import { BUILDER_STEPS, type BuilderStep, type ProfileDraft } from "./draft";
 
 /**
  * Keeping a half-built character (W4).
@@ -62,7 +58,9 @@ function read(key: string): StoredDraft | null {
 
 export type ProfileDraftState = {
     draft: ProfileDraft;
-    setDraft: (next: ProfileDraft | ((prev: ProfileDraft) => ProfileDraft)) => void;
+    setDraft: (
+        next: ProfileDraft | ((prev: ProfileDraft) => ProfileDraft),
+    ) => void;
     step: BuilderStep;
     setStep: (next: BuilderStep) => void;
     /** True when this session picked up where a previous one stopped. */

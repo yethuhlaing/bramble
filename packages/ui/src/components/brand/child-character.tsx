@@ -38,7 +38,8 @@ export type ChildCharacterTraits = {
 
 /** The top of the hair, by texture. Same silhouette, different edge. */
 const HAIR_TOP: Record<HairTexture, string> = {
-    straight: "M50 86 Q52 30 100 30 Q148 30 150 86 Q140 60 100 60 Q60 60 50 86 Z",
+    straight:
+        "M50 86 Q52 30 100 30 Q148 30 150 86 Q140 60 100 60 Q60 60 50 86 Z",
     wavy: "M50 86 Q46 46 66 36 Q80 48 100 38 Q120 48 134 36 Q154 46 150 86 Q140 60 100 60 Q60 60 50 86 Z",
     curly: "M52 84 Q38 66 54 54 Q54 34 76 36 Q88 24 110 32 Q132 24 142 42 Q162 52 148 84 Q138 58 100 58 Q62 58 52 84 Z",
     coily: "M50 84 Q34 56 56 42 Q72 22 100 26 Q128 22 144 42 Q166 56 150 84 Q140 52 100 52 Q60 52 50 84 Z",
@@ -91,14 +92,14 @@ export function ChildCharacter({
                         cx="54"
                         cy="168"
                         r="9"
-                        fill="var(--sky-soft)"
+                        fill="var(--canvas-deep)"
                         strokeWidth={3}
                     />
                     <circle
                         cx="146"
                         cy="168"
                         r="9"
-                        fill="var(--sky-soft)"
+                        fill="var(--canvas-deep)"
                         strokeWidth={3}
                     />
                     <path d="M40 142 h120" strokeWidth={5} />
@@ -127,7 +128,7 @@ export function ChildCharacter({
                     />
                     <path
                         d="M56 198 Q46 176 54 158"
-                        stroke="var(--sky)"
+                        stroke="var(--ink-2)"
                         strokeWidth={10}
                     />
                     <path d="M49 180 h12" strokeWidth={3} />
@@ -143,40 +144,42 @@ export function ChildCharacter({
                         d="M146 84 q10 2 8 14 q-2 10 -10 10"
                         stroke="var(--ink)"
                         strokeWidth={4}
-                        fill="var(--coral)"
+                        fill="var(--sage)"
                     />
                     <circle
                         cx="150"
                         cy="100"
                         r="4"
-                        fill="var(--coral)"
+                        fill="var(--sage)"
                         strokeWidth={3}
                     />
                 </g>
             ) : null}
 
-            {hasHair ? <path d={HAIR_TOP[hairTexture]} fill={hairColour} /> : null}
+            {hasHair ? (
+                <path d={HAIR_TOP[hairTexture]} fill={hairColour} />
+            ) : null}
 
             {/* blush */}
             <circle
                 cx="70"
                 cy="103"
                 r="7"
-                fill="var(--coral-soft)"
+                fill="var(--sage-soft)"
                 stroke="none"
             />
             <circle
                 cx="130"
                 cy="103"
                 r="7"
-                fill="var(--coral-soft)"
+                fill="var(--sage-soft)"
                 stroke="none"
             />
 
             {birthmark ? (
                 <path
                     d="M132 82 q10 -6 14 4 q4 10 -6 12 q-12 2 -8 -16 Z"
-                    fill="var(--coral)"
+                    fill="var(--sage)"
                     stroke="none"
                     opacity={0.55}
                 />
@@ -247,7 +250,7 @@ export function ChildCharacter({
                     />
                     <path
                         d="M134 118 q16 6 14 26"
-                        stroke="var(--sky)"
+                        stroke="var(--ink-2)"
                         strokeWidth={5}
                     />
                 </g>

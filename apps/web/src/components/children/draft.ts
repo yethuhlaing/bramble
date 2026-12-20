@@ -173,9 +173,7 @@ export function canLeaveStep(step: BuilderStep, draft: ProfileDraft): boolean {
 
 /** The first step that still needs an answer, or null when none do. */
 export function firstUnansweredStep(draft: ProfileDraft): BuilderStep | null {
-    return (
-        BUILDER_STEPS.find((step) => !canLeaveStep(step, draft)) ?? null
-    );
+    return BUILDER_STEPS.find((step) => !canLeaveStep(step, draft)) ?? null;
 }
 
 function trimmedOrUndefined(value: string): string | undefined {

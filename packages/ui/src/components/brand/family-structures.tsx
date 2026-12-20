@@ -85,9 +85,8 @@ function Figure({ x, size, fill, hair }: FigureProps) {
     );
 }
 
-const CORAL = "var(--coral)";
 const SAGE = "var(--sage)";
-const SKY = "var(--sky)";
+const INK2 = "var(--ink-2)";
 
 const SCENES: Record<
     FamilyStructureIllustration,
@@ -96,45 +95,48 @@ const SCENES: Record<
     single_parent: {
         label: "One grown-up and their child",
         figures: [
-            { x: 74, size: "adult", fill: CORAL, hair: "long" },
-            { x: 124, size: "child", fill: SKY, hair: "short" },
+            { x: 74, size: "adult", fill: SAGE, hair: "long" },
+            { x: 124, size: "child", fill: INK2, hair: "short" },
         ],
     },
     two_mums: {
         label: "Two mums and their child",
         figures: [
-            { x: 52, size: "adult", fill: CORAL, hair: "long" },
+            { x: 52, size: "adult", fill: SAGE, hair: "long" },
             { x: 100, size: "child", fill: SAGE, hair: "short" },
-            { x: 148, size: "adult", fill: SKY, hair: "long" },
+            { x: 148, size: "adult", fill: INK2, hair: "long" },
         ],
     },
     two_dads: {
         label: "Two dads and their child",
         figures: [
             { x: 52, size: "adult", fill: SAGE, hair: "short" },
-            { x: 100, size: "child", fill: CORAL, hair: "long" },
-            { x: 148, size: "adult", fill: SKY, hair: "short" },
+            { x: 100, size: "child", fill: SAGE, hair: "long" },
+            { x: 148, size: "adult", fill: INK2, hair: "short" },
         ],
     },
     grandparent_raised: {
         label: "A grandparent and their grandchild",
         figures: [
             { x: 74, size: "adult", fill: SAGE, hair: "grey" },
-            { x: 124, size: "child", fill: CORAL, hair: "short" },
+            { x: 124, size: "child", fill: SAGE, hair: "short" },
         ],
     },
     foster: {
         label: "A foster or adoptive home, drawn as a house with a heart",
         figures: [
-            { x: 78, size: "adult", fill: SKY, hair: "short" },
-            { x: 124, size: "child", fill: CORAL, hair: "long" },
+            { x: 78, size: "adult", fill: INK2, hair: "short" },
+            { x: 124, size: "child", fill: SAGE, hair: "long" },
         ],
         extra: (
             <g>
-                <path d="M158 112 V74 L176 58 L194 74 V112 Z" fill="var(--cream)" />
+                <path
+                    d="M158 112 V74 L176 58 L194 74 V112 Z"
+                    fill="var(--canvas)"
+                />
                 <path
                     d="M176 96 q-7 -8 -1 -12 q5 -3 1 4 q4 -7 9 -4 q6 4 -1 12 q-4 4 -8 0 Z"
-                    fill={CORAL}
+                    fill={SAGE}
                     strokeWidth={3}
                 />
             </g>
@@ -143,9 +145,9 @@ const SCENES: Record<
     blended: {
         label: "A blended family: grown-ups and more than one child",
         figures: [
-            { x: 40, size: "adult", fill: CORAL, hair: "short" },
+            { x: 40, size: "adult", fill: SAGE, hair: "short" },
             { x: 80, size: "child", fill: SAGE, hair: "long" },
-            { x: 118, size: "child", fill: SKY, hair: "short" },
+            { x: 118, size: "child", fill: INK2, hair: "short" },
             { x: 160, size: "adult", fill: SAGE, hair: "long" },
         ],
     },

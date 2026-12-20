@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@bramble/ui/components/checkbox";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -36,23 +37,21 @@ export default function NotificationChoice({
 
     return (
         <div className="space-y-4">
-            <label className="sketch-line bg-card flex cursor-pointer items-start gap-4 rounded-2xl px-4 py-4">
-                <input
-                    type="checkbox"
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-hairline bg-canvas-deep px-4 py-4">
+                <Checkbox
                     checked={on}
                     disabled={save.isPending}
-                    onChange={(event) => {
-                        const next = event.target.checked;
+                    onCheckedChange={(next) => {
                         setOn(next);
                         save.mutate({ notifyStoryReady: next });
                     }}
-                    className="accent-coral mt-1 size-5 shrink-0"
+                    className="mt-1"
                 />
                 <span>
-                    <span className="block font-semibold">
+                    <span className="block font-medium">
                         Tell me when a story has finished
                     </span>
-                    <span className="text-muted-foreground block text-sm leading-snug">
+                    <span className="type-small block text-ink-2">
                         A story takes a few minutes to draw. This is the email
                         that lets you close the laptop and come back to it.
                     </span>
@@ -60,14 +59,14 @@ export default function NotificationChoice({
             </label>
 
             {deliverable ? null : (
-                <p className="bg-sun-soft text-ink rounded-2xl px-4 py-3 text-sm">
+                <p className="type-small rounded-2xl bg-warn-soft px-4 py-3 text-ink-2">
                     No mail is set up on this deployment yet, so nothing will
                     actually arrive. Your choice is saved and will be honoured
                     the moment it is.
                 </p>
             )}
 
-            <p className="text-muted-foreground text-sm">
+            <p className="type-small text-ink-3">
                 This is the only email we send. No newsletter, no digest, no
                 nudges to come back.
             </p>

@@ -17,23 +17,23 @@ import type * as React from "react";
 type SvgProps = React.ComponentProps<"svg">;
 
 const SHAPES = [
-    { fill: "var(--coral)", d: "M24 8 a16 16 0 1 1 -0.1 0 Z" },
+    { fill: "var(--sage)", d: "M24 8 a16 16 0 1 1 -0.1 0 Z" },
     {
         fill: "var(--sage)",
         d: "M24 6 l5 12 13 1 -10 9 3 13 -11 -7 -11 7 3 -13 -10 -9 13 -1 Z",
     },
-    { fill: "var(--sky)", d: "M10 14 h28 v22 h-28 Z" },
-    { fill: "var(--coral-soft)", d: "M24 7 l17 17 -17 17 -17 -17 Z" },
+    { fill: "var(--ink-2)", d: "M10 14 h28 v22 h-28 Z" },
+    { fill: "var(--sage-soft)", d: "M24 7 l17 17 -17 17 -17 -17 Z" },
     {
         fill: "var(--sage-soft)",
         d: "M24 40 q-16 -10 -16 -20 a9 9 0 0 1 16 -5 a9 9 0 0 1 16 5 q0 10 -16 20 Z",
     },
     {
-        fill: "var(--sky-soft)",
+        fill: "var(--canvas-deep)",
         d: "M24 8 q14 8 14 20 a14 14 0 0 1 -28 0 q0 -12 14 -20 Z",
     },
     {
-        fill: "var(--cream)",
+        fill: "var(--canvas)",
         d: "M8 30 a10 10 0 0 1 6 -19 a12 12 0 0 1 22 2 a9 9 0 0 1 2 17 Z",
     },
     { fill: "var(--paper)", d: "M12 36 l6 -24 h12 l6 24 Z" },
@@ -94,7 +94,7 @@ export function NoMark(props: SvgProps) {
             strokeLinejoin="round"
             {...props}
         >
-            <circle cx="24" cy="24" r="17" fill="var(--cream)" />
+            <circle cx="24" cy="24" r="17" fill="var(--canvas)" />
             <path d="M17 17 l14 14 M31 17 l-14 14" />
         </svg>
     );

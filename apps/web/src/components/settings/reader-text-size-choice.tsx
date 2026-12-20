@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
 import { useEffect, useState } from "react";
 
 import {
@@ -23,8 +24,8 @@ export default function ReaderTextSizeChoice() {
     const [size, setSize] = useReaderTextSize();
     const [ready, setReady] = useState(false);
 
-    // Same reason as the theme switch: the stored value is this browser's,
-    // and the server render cannot know it.
+    // The stored value is this browser's, and the server render cannot know
+    // it.
     useEffect(() => setReady(true), []);
 
     return (
@@ -37,25 +38,24 @@ export default function ReaderTextSizeChoice() {
                 {ORDER.map((option) => {
                     const selected = ready && size === option;
                     return (
-                        <button
+                        <Button
                             key={option}
-                            type="button"
+                            variant={selected ? "primary" : "outline"}
+                            size="sm"
                             role="radio"
                             aria-checked={selected}
                             disabled={!ready}
                             onClick={() => setSize(option)}
-                            data-active={selected}
-                            className="sketch-btn bg-card data-[active=true]:border-coral data-[active=true]:bg-coral-soft cursor-pointer disabled:opacity-60"
                         >
                             {READER_TEXT_SIZE_LABELS[option]}
-                        </button>
+                        </Button>
                     );
                 })}
             </div>
 
             <div
                 aria-hidden
-                className="sketch-line bg-paper rounded-2xl px-5 py-5"
+                className="rounded-2xl border border-hairline bg-paper px-5 py-5"
                 style={{ fontSize: `${READER_TEXT_SIZES[size]}rem` }}
             >
                 <p className="font-story text-[1.25em] leading-relaxed">

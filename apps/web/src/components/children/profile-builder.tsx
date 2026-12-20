@@ -5,9 +5,13 @@ import {
     FamilyStructureScene,
     familyStructureLabel,
 } from "@bramble/ui/components/brand/family-structures";
-import { Mascot } from "@bramble/ui/components/brand/mascot";
 import { WorldIcon } from "@bramble/ui/components/brand/world-icons";
+import { Button } from "@bramble/ui/components/button";
+import { Card } from "@bramble/ui/components/card";
+import { LabelText } from "@bramble/ui/components/label-text";
+import { Tag } from "@bramble/ui/components/tag";
 import { useMutation } from "@tanstack/react-query";
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
@@ -173,13 +177,16 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
         <main className="flex-1">
             <div className="mx-auto w-full max-w-4xl px-5 pt-6 pb-40 md:px-7 md:pb-16">
                 <div className="flex items-center justify-between">
-                    <Link
-                        href="/home"
-                        className="font-semibold text-sm text-muted-foreground underline underline-offset-4 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-3.5"
+                        render={<Link href="/home" />}
                     >
-                        Back to the room
-                    </Link>
-                    <p className="text-sm text-muted-foreground">
+                        <ChevronLeft />
+                        Home
+                    </Button>
+                    <p className="type-small text-ink-3">
                         Question {index + 1} of {BUILDER_STEPS.length}
                     </p>
                 </div>
@@ -192,7 +199,12 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
                 ) : null}
 
                 <div className="mt-5 grid gap-6 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] md:items-start md:gap-10">
-                    <CharacterPreview draft={draft} />
+                    <CharacterPreview
+                        draft={draft}
+                        step={step}
+                        goTo={goTo}
+                        missing={missing}
+                    />
 
                     <section className="min-w-0">
                         <StepPanel
@@ -209,66 +221,44 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
 
             <nav
                 aria-label="Builder navigation"
-                className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-paper/95 px-5 py-3 backdrop-blur md:static md:mx-auto md:max-w-4xl md:border-0 md:bg-transparent md:px-7 md:pb-10"
+                className="glass fixed inset-x-0 bottom-0 z-20 px-5 py-3 md:static md:mx-auto md:max-w-4xl md:border-0 md:bg-transparent md:px-7 md:pb-10 md:shadow-none md:backdrop-blur-none"
             >
-                <div className="mx-auto flex w-full max-w-4xl items-center gap-3">
-                    <button
-                        type="button"
+                <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3">
+                    <Button
+                        variant="outline"
+                        size="lg"
                         onClick={() => {
                             const previous = BUILDER_STEPS[index - 1];
                             if (previous) goTo(previous);
                         }}
                         disabled={index === 0}
-                        className="sketch-btn bg-card px-5 py-3 outline-hidden disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         Back
-                    </button>
-
-                    <ol
-                        aria-hidden
-                        className="hidden flex-1 items-center justify-center gap-1.5 sm:flex"
-                    >
-                        {BUILDER_STEPS.map((dot, dotIndex) => (
-                            <li
-                                key={dot}
-                                className={
-                                    "h-2 rounded-full transition-all duration-base ease-gentle " +
-                                    (dotIndex === index
-                                        ? "w-6 bg-primary"
-                                        : dotIndex < index
-                                          ? "w-2 bg-ink"
-                                          : "w-2 bg-border")
-                                }
-                            />
-                        ))}
-                    </ol>
-                    <span className="flex-1 sm:hidden" />
+                    </Button>
 
                     {step === "review" ? (
-                        <button
-                            type="button"
+                        <Button
+                            size="lg"
                             onClick={save}
                             disabled={saving || missing !== null}
-                            className="sketch-btn sketch-btn-solid px-6 py-3 outline-hidden disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             {saving
                                 ? "Saving…"
                                 : child
                                   ? "Save changes"
                                   : `Make ${displayName}`}
-                        </button>
+                        </Button>
                     ) : (
-                        <button
-                            type="button"
+                        <Button
+                            size="lg"
                             onClick={() => {
                                 const next = BUILDER_STEPS[index + 1];
                                 if (next) goTo(next);
                             }}
                             disabled={!canContinue}
-                            className="sketch-btn sketch-btn-solid px-6 py-3 outline-hidden disabled:opacity-50 disabled:shadow-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             Next
-                        </button>
+                        </Button>
                     )}
                 </div>
             </nav>
@@ -278,8 +268,32 @@ export default function ProfileBuilder({ child }: { child?: ChildView }) {
 
 /* ------------------------------------------------------------------ preview */
 
-/** The drawing that changes while the Guardian chooses. */
-function CharacterPreview({ draft }: { draft: ProfileDraft }) {
+/** What each question is called in the step list. */
+const STEP_LABELS: Record<BuilderStep, string> = {
+    name: "Name",
+    age: "Age",
+    pronouns: "Pronouns",
+    look: "Look",
+    marks: "Marks",
+    family: "Family",
+    world: "World",
+    reading: "Reading",
+    sensitivities: "Keep out",
+    review: "Review",
+};
+
+/** The drawing that changes while the Guardian chooses, and the step list. */
+function CharacterPreview({
+    draft,
+    step,
+    goTo,
+    missing,
+}: {
+    draft: ProfileDraft;
+    step: BuilderStep;
+    goTo: (step: BuilderStep) => void;
+    missing: BuilderStep | null;
+}) {
     const appearance = draft.appearance;
     const texture =
         HAIR_TEXTURE_OPTIONS.find((o) => o.value === appearance.hairTexture)
@@ -310,7 +324,7 @@ function CharacterPreview({ draft }: { draft: ProfileDraft }) {
 
     return (
         <aside className="sticky top-3 z-10 md:top-8">
-            <div className="sketch-panel flex items-center gap-4 p-4 md:flex-col md:gap-3 md:p-6">
+            <Card className="flex-row items-center gap-4 md:flex-col md:gap-3">
                 <ChildCharacter
                     skinColour={colourFor(
                         SKIN_TONES,
@@ -339,29 +353,65 @@ function CharacterPreview({ draft }: { draft: ProfileDraft }) {
                     className="size-24 shrink-0 md:size-56"
                 />
                 <div className="min-w-0 md:text-center">
-                    <p className="truncate font-display text-xl md:text-2xl">
+                    <h2 className="type-h2 truncate">
                         {draft.name.trim() || "Someone new"}
-                    </p>
+                    </h2>
                     {draft.namePronunciation.trim() ? (
-                        <p className="truncate text-sm text-muted-foreground">
+                        <p className="type-small truncate text-ink-3">
                             said “{draft.namePronunciation.trim()}”
                         </p>
                     ) : null}
                     {chips.length > 0 ? (
                         <ul className="mt-2 flex flex-wrap gap-1.5 md:justify-center">
                             {chips.map((chip) => (
-                                <li
-                                    key={chip.id}
-                                    className="rounded-full bg-secondary px-2.5 py-1 text-xs"
-                                >
-                                    {chip.label}
+                                <li key={chip.id}>
+                                    <Tag>{chip.label}</Tag>
                                 </li>
                             ))}
                         </ul>
                     ) : null}
                 </div>
-            </div>
-            <p className="hand mt-2 hidden text-center text-base md:block">
+                <ol
+                    aria-label="Questions"
+                    className="hidden w-full flex-col gap-0.5 border-t border-hairline-2 pt-4 md:flex"
+                >
+                    {BUILDER_STEPS.map((item, i) => {
+                        const current = item === step;
+                        return (
+                            <li key={item}>
+                                <button
+                                    type="button"
+                                    onClick={() => goTo(item)}
+                                    aria-current={current ? "step" : undefined}
+                                    className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[13px] outline-hidden transition-colors hover:bg-canvas-deep focus-visible:ring-2 focus-visible:ring-sage ${
+                                        current
+                                            ? "font-medium text-ink"
+                                            : "text-ink-2"
+                                    }`}
+                                >
+                                    <span
+                                        className={`grid size-5 shrink-0 place-items-center rounded-md text-[11px] ${
+                                            current
+                                                ? "bg-ink text-white"
+                                                : "bg-canvas-deep text-ink-3"
+                                        }`}
+                                    >
+                                        {i + 1}
+                                    </span>
+                                    {STEP_LABELS[item]}
+                                    {missing === item ? (
+                                        <span
+                                            aria-label="Still needed"
+                                            className="ml-auto size-1.5 rounded-full bg-sage"
+                                        />
+                                    ) : null}
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ol>
+            </Card>
+            <p className="type-small mt-2 hidden text-center text-ink-3 md:block">
                 A sketch, not a photo. We never ask for one.
             </p>
         </aside>
@@ -376,34 +426,23 @@ function ResumeNotice({
     onStartOver: () => void;
 }) {
     return (
-        <div className="sketch-line mt-4 flex flex-col gap-3 rounded-2xl bg-sun-soft p-4 sm:flex-row sm:items-center">
-            <Mascot
-                aria-hidden
-                role={undefined}
-                aria-label={undefined}
-                className="size-12 shrink-0"
-            />
-            <p className="flex-1 text-sm">
+        <Card
+            tone="sage"
+            className="mt-4 flex-col gap-3 p-4 sm:flex-row sm:items-center md:p-4"
+        >
+            <p className="flex-1 text-sage-deep">
                 We kept your place from last time. Carry on, or start again from
                 the first question.
             </p>
             <div className="flex gap-2">
-                <button
-                    type="button"
-                    onClick={onStartOver}
-                    className="sketch-btn bg-card px-4 py-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                <Button variant="outline" size="sm" onClick={onStartOver}>
                     Start over
-                </button>
-                <button
-                    type="button"
-                    onClick={onKeepGoing}
-                    className="sketch-btn bg-card px-4 py-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                </Button>
+                <Button size="sm" onClick={onKeepGoing}>
                     Carry on
-                </button>
+                </Button>
             </div>
-        </div>
+        </Card>
     );
 }
 
@@ -421,7 +460,7 @@ function Question({
     return (
         <div className="space-y-5">
             <div>
-                <h1 className="text-2xl md:text-3xl">{title}</h1>
+                <h1 className="type-h2">{title}</h1>
                 {aside}
             </div>
             {children}
@@ -485,7 +524,7 @@ function StepPanel({
                             >
                                 <span
                                     aria-hidden
-                                    className="font-display text-3xl text-primary"
+                                    className="text-[28px] leading-none font-light"
                                 >
                                     {option.value}
                                 </span>
@@ -643,7 +682,7 @@ function StepPanel({
                 <Question
                     title="What else is part of them?"
                     aside={
-                        <p className="mt-1 text-muted-foreground">
+                        <p className="mt-1 text-ink-2">
                             Whatever you pick gets drawn, every time. Nothing
                             here is hidden or softened.
                         </p>
@@ -671,7 +710,7 @@ function StepPanel({
                 <Question
                     title="Who's at home?"
                     aside={
-                        <p className="mt-1 text-muted-foreground">
+                        <p className="mt-1 text-ink-2">
                             This decides who turns up in the stories. Pick the
                             one that's true.
                         </p>
@@ -709,9 +748,7 @@ function StepPanel({
             return (
                 <Question title="Who else is in their world?">
                     <div>
-                        <p className="mb-2 font-semibold text-sm text-muted-foreground">
-                            Pets
-                        </p>
+                        <LabelText className="mb-2">Pets</LabelText>
                         <div className={GRID}>
                             {PET_SPECIES.map((pet) => {
                                 const chosen = draft.pets.some(
@@ -774,9 +811,9 @@ function StepPanel({
                     ))}
 
                     <div>
-                        <p className="mb-2 font-semibold text-sm text-muted-foreground">
+                        <LabelText className="mb-2">
                             The thing they take everywhere
-                        </p>
+                        </LabelText>
                         <div className={GRID}>
                             {COMFORT_OBJECTS.map((object) => (
                                 <OptionCard
@@ -841,7 +878,7 @@ function StepPanel({
                 <Question
                     title="How do they read?"
                     aside={
-                        <p className="mt-1 text-muted-foreground">
+                        <p className="mt-1 text-ink-2">
                             Nothing to do with age. It only sets the words we
                             use.
                         </p>
@@ -872,24 +909,24 @@ function StepPanel({
                deserves to know exactly what we do with it. */
             return (
                 <Question title="Anything we should keep out of their stories?">
-                    <div className="sketch-panel space-y-3 p-5">
-                        <p className="text-muted-foreground">
+                    <Card tone="canvas" className="gap-3">
+                        <p className="text-ink-2">
                             Some children have a subject that upsets them — a
                             stay in hospital, a pet that died, a word that sets
                             off a bad night. You can tell us here, and you can
                             leave it blank and come back later.
                         </p>
-                        <p className="text-muted-foreground">
+                        <p className="text-ink-2">
                             Whatever you write is checked against every story
                             before it reaches your child, both before it is
                             written and again afterwards. It is never used as a
                             story idea, and it is never shown to them.
                         </p>
-                        <p className="text-muted-foreground">
+                        <p className="text-ink-2">
                             This is not a medical form, and it does not need to
                             be complete. One word is useful.
                         </p>
-                    </div>
+                    </Card>
 
                     <WordList
                         label="Subjects to stay away from"
@@ -1049,47 +1086,52 @@ function Review({
         <Question
             title={`This is ${draft.name.trim() || "them"}`}
             aside={
-                <p className="mt-1 text-muted-foreground">
+                <p className="mt-1 text-ink-2">
                     Change anything you like. You can come back to this at any
                     time.
                 </p>
             }
         >
             {missing ? (
-                <div className="sketch-line flex items-center gap-3 rounded-2xl bg-sun-soft p-4">
-                    <p className="flex-1 text-sm">{MISSING_PROMPTS[missing]}</p>
-                    <button
-                        type="button"
+                <Card
+                    tone="sage"
+                    className="flex-row items-center gap-3 p-4 md:p-4"
+                >
+                    <p className="flex-1 text-sage-deep">
+                        {MISSING_PROMPTS[missing]}
+                    </p>
+                    <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => goTo(missing)}
-                        className="sketch-btn shrink-0 bg-card px-4 py-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         Answer it
-                    </button>
-                </div>
+                    </Button>
+                </Card>
             ) : null}
 
-            <ul className="sketch-panel divide-rule divide-y divide-dashed overflow-hidden">
-                {rows.map((row) => (
-                    <li
-                        key={row.step}
-                        className="flex items-center gap-3 px-4 py-3"
-                    >
-                        <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-sm text-muted-foreground">
-                                {row.label}
-                            </p>
-                            <p className="truncate">{row.value}</p>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => goTo(row.step)}
-                            className="sketch-btn shrink-0 bg-card px-4 py-1.5 text-xs outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            <Card className="gap-0 py-1 md:py-1">
+                <ul className="divide-y divide-hairline-2">
+                    {rows.map((row) => (
+                        <li
+                            key={row.step}
+                            className="flex items-center gap-3 py-3"
                         >
-                            Change
-                        </button>
-                    </li>
-                ))}
-            </ul>
+                            <div className="min-w-0 flex-1">
+                                <LabelText>{row.label}</LabelText>
+                                <p className="mt-0.5 truncate">{row.value}</p>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => goTo(row.step)}
+                            >
+                                Change
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            </Card>
         </Question>
     );
 }
