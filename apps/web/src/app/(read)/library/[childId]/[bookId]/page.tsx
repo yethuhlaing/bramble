@@ -58,7 +58,7 @@ export default async function ReadBookPage({
                 <DownloadPdfButton
                     childId={childId}
                     bookId={bookId}
-                    className="rounded-full border-2 border-ink bg-paper/90 px-4 py-2 font-semibold text-sm text-ink shadow-[0_3px_0_0_var(--ink)] disabled:opacity-60"
+                    className="glass text-ink"
                 />
             </div>
             <PictureBookReader

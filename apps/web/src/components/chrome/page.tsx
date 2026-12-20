@@ -75,8 +75,6 @@ export function SectionHeading({
 }: {
     title: React.ReactNode;
     action?: React.ReactNode;
-    /** @deprecated Rebrand shim: ignored. Removed once callers migrate. */
-    kicker?: React.ReactNode;
 }) {
     return (
         <div className="mb-5 flex items-baseline gap-4">
@@ -85,9 +83,4 @@ export function SectionHeading({
             {action}
         </div>
     );
-}
-
-/** @deprecated Rebrand shim: a plain span. Removed once the flow files migrate. */
-export function SquiggleWord({ children }: { children: React.ReactNode }) {
-    return <>{children}</>;
 }
