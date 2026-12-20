@@ -1,6 +1,8 @@
 "use client";
 
 import type { ResourceLink } from "@bramble/story";
+import { Button } from "@bramble/ui/components/button";
+import { LabelText } from "@bramble/ui/components/label-text";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +10,6 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { conversationHref } from "@/components/chrome/nav";
-import { SquiggleWord } from "@/components/chrome/page";
 import type { FilmChoices } from "@/types/films";
 import type { HomeChild } from "@/types/home";
 import type {
@@ -26,7 +27,7 @@ import { BlueprintStep } from "./blueprint-step";
 import { RoutedStep, ScenarioTile } from "./composer-step";
 import { ConversationStep } from "./conversation-step";
 import { TemplateStep } from "./template-step";
-import { BackLink, NOTE_LINK, PRIMARY, SHELL } from "./furniture";
+import { BackLink, SHELL } from "./furniture";
 import { ThreadList } from "./thread-list";
 
 /**
@@ -625,8 +626,8 @@ function Home({
     return (
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
             {desk.length > 0 ? (
-                <details className="border-rule border-b border-dashed px-5 py-3 lg:hidden">
-                    <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">
+                <details className="border-b border-hairline px-5 py-3 lg:hidden">
+                    <summary className="type-small cursor-pointer font-medium text-ink-2">
                         On the desk ({desk.length})
                     </summary>
                     <div className="pt-3">
@@ -636,7 +637,7 @@ function Home({
             ) : null}
             {children}
             {desk.length > 0 ? (
-                <aside className="border-rule hidden w-80 shrink-0 overflow-y-auto border-l border-dashed px-5 py-8 lg:block">
+                <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-hairline px-5 py-8 lg:block">
                     <ThreadList threads={desk} withChildName limit={12} />
                 </aside>
             ) : null}
@@ -648,17 +649,21 @@ function NoChildYet() {
     return (
         <main className={SHELL}>
             <header>
-                <p className="eyebrow text-coral">First things first</p>
-                <h1 className="mt-2 text-3xl">
+                <LabelText>First things first</LabelText>
+                <h1 className="type-h1 mt-3">
                     A story needs someone to be about
                 </h1>
-                <p className="mt-2 text-muted-foreground">
+                <p className="mt-3 text-ink-2">
                     Tell us who the hero is and the story can begin.
                 </p>
             </header>
-            <Link href="/children/new" className={`${PRIMARY} self-start`}>
+            <Button
+                size="lg"
+                className="self-start"
+                render={<Link href="/children/new" />}
+            >
                 Make the first profile
-            </Link>
+            </Button>
         </main>
     );
 }
@@ -698,12 +703,11 @@ function TemplatesStep({
         <main className={SHELL}>
             <BackLink onBack={onBack} label="Back to talking" />
             <header>
-                <p className="eyebrow text-coral">Ready-made</p>
-                <h1 className="mt-2 text-3xl">
-                    Start from a <SquiggleWord>template</SquiggleWord> for{" "}
-                    {childName}
+                <LabelText>Ready-made</LabelText>
+                <h1 className="type-h1 mt-3">
+                    Start from a template for {childName}
                 </h1>
-                <p className="mt-2 text-muted-foreground">
+                <p className="mt-3 max-w-prose text-ink-2">
                     Pick the one nearest to what is going on, fill in a few
                     things, and we&rsquo;ll write the plan around them. No
                     talking to anything required.
@@ -711,7 +715,7 @@ function TemplatesStep({
             </header>
 
             {shelf.length === 0 ? (
-                <p className="text-muted-foreground">
+                <p className="text-ink-2">
                     The shelf is still being painted. Come back soon.
                 </p>
             ) : (
@@ -727,13 +731,14 @@ function TemplatesStep({
                 </ul>
             )}
 
-            <button
-                type="button"
+            <Button
+                variant="ghost"
+                size="sm"
                 onClick={onBack}
-                className={`${NOTE_LINK} self-start`}
+                className="self-start"
             >
                 I&rsquo;d rather just say what&rsquo;s going on
-            </button>
+            </Button>
         </main>
     );
 }
@@ -742,7 +747,7 @@ function LoadingStory({ onBack }: { onBack: () => void }) {
     return (
         <main className={SHELL}>
             <BackLink onBack={onBack} />
-            <h1 className="text-3xl">Opening the story…</h1>
+            <h1 className="type-h1">Opening the story…</h1>
         </main>
     );
 }

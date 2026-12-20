@@ -1,6 +1,8 @@
 "use client";
 
-import { Mascot } from "@bramble/ui/components/brand/mascot";
+import { Button } from "@bramble/ui/components/button";
+import { Card } from "@bramble/ui/components/card";
+import { LabelText } from "@bramble/ui/components/label-text";
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -52,21 +54,14 @@ export default function UnfinishedScene({
 
     return (
         <main className="mx-auto flex max-w-2xl flex-1 flex-col items-center justify-center gap-6 px-6 py-16 text-center">
-            <Mascot
-                aria-hidden
-                role={undefined}
-                aria-label={undefined}
-                className="size-28"
-            />
-
             <div className="max-w-md">
-                <h1 className="text-balance text-3xl sm:text-4xl">
+                <h1 className="type-h1">
                     {title
                         ? `${title} stopped partway`
                         : "This one stopped partway"}
                 </h1>
-                <p className="mt-2 text-muted-foreground">
-                    {reason ?? "Pip put the pencil down."}{" "}
+                <p className="mt-3 text-ink-2">
+                    {reason ?? "The drawing desk stopped."}{" "}
                     {pages.length === 1
                         ? "One page is already written."
                         : `${pages.length} pages are already written.`}{" "}
@@ -74,41 +69,33 @@ export default function UnfinishedScene({
                 </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
-                <button
-                    type="button"
+            <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button
+                    size="lg"
                     onClick={() => resume.mutate({ childId, storyId })}
                     disabled={resume.isPending}
-                    className={PRIMARY}
                 >
                     {resume.isPending ? "Picking it up…" : "Finish this story"}
-                </button>
-                <Link
-                    href="/home"
-                    className="hand underline underline-offset-4 decoration-ink/25"
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="lg"
+                    render={<Link href="/home" />}
                 >
                     Try another story
-                </Link>
+                </Button>
             </div>
 
             <ol className="mt-4 w-full space-y-3 text-left">
                 {pages.map((page) => (
-                    <li
-                        key={page.pageNumber}
-                        className="sketch-panel rounded-2xl px-5 py-4"
-                    >
-                        <p className="eyebrow text-coral">
-                            Page {page.pageNumber}
-                        </p>
-                        <p className="mt-1 text-pretty">{page.text}</p>
+                    <li key={page.pageNumber}>
+                        <Card className="gap-1">
+                            <LabelText>Page {page.pageNumber}</LabelText>
+                            <p className="text-pretty">{page.text}</p>
+                        </Card>
                     </li>
                 ))}
             </ol>
         </main>
     );
 }
-
-/* The one loud action on this screen: the orange crayon, solid. */
-const PRIMARY =
-    "sketch-btn sketch-btn-solid px-7 py-3.5 text-base " +
-    "disabled:pointer-events-none disabled:opacity-60";

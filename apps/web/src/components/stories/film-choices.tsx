@@ -5,7 +5,7 @@ import type { StorySettings } from "@bramble/story";
 import type { FilmChoices, VoiceOption } from "@/types/films";
 
 import { Row } from "./furniture";
-import { SettingsStrip } from "./settings-strip";
+import { ChoicePill, SettingsStrip } from "./settings-strip";
 
 /**
  * The Film's explicit pass (ADR 0013): the five Story Settings open on the
@@ -46,10 +46,10 @@ export function FilmChoiceRows({
                     <div
                         role="radiogroup"
                         aria-label="Voice"
-                        className="flex flex-wrap gap-2"
+                        className="flex flex-wrap gap-1.5"
                     >
                         {voices.map((voice) => (
-                            <Pill
+                            <ChoicePill
                                 key={voice.id}
                                 selected={choices.voice === voice.id}
                                 title={voice.description}
@@ -58,10 +58,10 @@ export function FilmChoiceRows({
                                 }
                             >
                                 {voice.name}
-                            </Pill>
+                            </ChoicePill>
                         ))}
                     </div>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="type-small text-ink-3">
                         {voices.find((voice) => voice.id === choices.voice)
                             ?.description ?? "A stock voice reads every page."}
                     </p>
@@ -74,61 +74,31 @@ export function FilmChoiceRows({
                     <div
                         role="radiogroup"
                         aria-label="Ambience"
-                        className="flex flex-wrap gap-2"
+                        className="flex flex-wrap gap-1.5"
                     >
-                        <Pill
+                        <ChoicePill
                             selected={choices.ambience}
                             onClick={() =>
                                 onChange({ ...choices, ambience: true })
                             }
                         >
                             A quiet ambience
-                        </Pill>
-                        <Pill
+                        </ChoicePill>
+                        <ChoicePill
                             selected={!choices.ambience}
                             onClick={() =>
                                 onChange({ ...choices, ambience: false })
                             }
                         >
                             Just the voice
-                        </Pill>
+                        </ChoicePill>
                     </div>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="type-small text-ink-3">
                         A low background track chosen by the mood, or nothing
                         but the reading.
                     </p>
                 </fieldset>
             </Row>
         </>
-    );
-}
-
-/** The settings strip's pill, in the same ink. */
-function Pill({
-    selected,
-    title,
-    onClick,
-    children,
-}: {
-    selected: boolean;
-    title?: string;
-    onClick: () => void;
-    children: React.ReactNode;
-}) {
-    return (
-        <button
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            title={title}
-            onClick={onClick}
-            className={`rounded-full border-2 px-3 py-1 text-sm transition duration-fast ease-gentle ${
-                selected
-                    ? "border-ink bg-primary text-primary-foreground"
-                    : "border-ink/20 bg-card hover:border-ink/50"
-            }`}
-        >
-            {children}
-        </button>
     );
 }

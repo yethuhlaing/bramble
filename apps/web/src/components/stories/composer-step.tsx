@@ -1,20 +1,19 @@
 "use client";
 
 import { ScenarioCover } from "@bramble/ui/components/brand/scenario-cover";
+import { Button } from "@bramble/ui/components/button";
+import { Card } from "@bramble/ui/components/card";
+import { Tag } from "@bramble/ui/components/tag";
 import type { ResourceLink } from "@bramble/story";
 import Link from "next/link";
 import type { GalleryScenario } from "@/types/stories";
 
-import { PRIMARY, SHELL, TILE } from "./furniture";
+import { SHELL } from "./furniture";
 
 /**
  * What is left of the Composer once the front door became a conversation
  * (E17.1 revised) and the catalogue became Templates (ADR 0009): the one
  * tile a Template is drawn with, and Crisis Routing.
- *
- * The uncertain hand-over to the shelf used to live here too. It is gone
- * with the thing it handed over to — a conversation no longer has to land on
- * a catalogue Scenario, so there is no longer such a thing as failing to.
  */
 
 export function ScenarioTile({
@@ -30,34 +29,24 @@ export function ScenarioTile({
         <button
             type="button"
             onClick={onPick}
-            className={`${TILE} overflow-hidden`}
+            className="flex w-full cursor-pointer flex-col gap-3 rounded-2xl border border-hairline bg-paper p-3 text-left outline-hidden transition-colors hover:bg-canvas-deep focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2"
         >
             <ScenarioCover
                 category={item.category}
                 aria-hidden
                 role={undefined}
                 aria-label={undefined}
-                className="h-auto w-full border-b border-rule"
+                className="aspect-[4/3] h-auto w-full overflow-hidden rounded-xl object-cover"
             />
-            <span className="flex flex-col gap-1 px-5 py-4">
-                <span className="font-display text-xl leading-tight">
-                    {item.title}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                    {item.blurb}
-                </span>
-                <span className="mt-1 flex flex-wrap gap-2">
-                    {badge ? (
-                        <span className="sketch-line bg-sage-soft text-ink w-fit rounded-full px-3 py-0.5 text-xs font-semibold">
-                            {badge}
-                        </span>
-                    ) : null}
-                    {item.sensitive ? (
-                        <span className="sketch-line bg-sun-soft text-ink w-fit rounded-full px-3 py-0.5 text-xs font-semibold">
-                            Gentle topic
-                        </span>
-                    ) : null}
-                </span>
+            <span className="flex flex-col gap-1 px-2 pb-2">
+                <span className="type-h3 block">{item.title}</span>
+                <span className="type-small text-ink-2">{item.blurb}</span>
+                {badge || item.sensitive ? (
+                    <span className="mt-2 flex flex-wrap gap-1.5">
+                        {badge ? <Tag>{badge}</Tag> : null}
+                        {item.sensitive ? <Tag>Gentle topic</Tag> : null}
+                    </span>
+                ) : null}
             </span>
         </button>
     );
@@ -76,9 +65,8 @@ export function RoutedStep({
     return (
         <main className={SHELL}>
             <header>
-                <p className="eyebrow text-coral">Please read this</p>
-                <h1 className="mt-2 text-3xl">This is bigger than a story</h1>
-                <p className="mt-2 text-base">
+                <h1 className="type-h1">This is bigger than a story</h1>
+                <p className="mt-3 max-w-prose text-ink-2">
                     What you described needs a person, not a book. These are
                     people who can help right now. Nothing you typed has been
                     made into anything.
@@ -86,40 +74,41 @@ export function RoutedStep({
             </header>
             <ul className="flex flex-col gap-4">
                 {resources.map((resource) => (
-                    <li
-                        key={resource.name}
-                        className="sketch-line bg-card rounded-2xl px-5 py-4"
-                    >
-                        <p className="font-display text-xl">{resource.name}</p>
-                        <p className="text-muted-foreground mt-1">
-                            {resource.description}
-                        </p>
-                        <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-semibold">
-                            {resource.phone ? (
-                                <a href={`tel:${resource.phone}`}>
-                                    Call {resource.phone}
-                                </a>
-                            ) : null}
-                            {resource.url ? (
-                                <a
-                                    href={resource.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="underline underline-offset-4"
-                                >
-                                    {resource.url.replace(/^https?:\/\//, "")}
-                                </a>
-                            ) : null}
-                        </p>
+                    <li key={resource.name}>
+                        <Card className="gap-1">
+                            <p className="type-h3">{resource.name}</p>
+                            <p className="text-ink-2">{resource.description}</p>
+                            <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-medium">
+                                {resource.phone ? (
+                                    <a href={`tel:${resource.phone}`}>
+                                        Call {resource.phone}
+                                    </a>
+                                ) : null}
+                                {resource.url ? (
+                                    <a
+                                        href={resource.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="underline underline-offset-4"
+                                    >
+                                        {resource.url.replace(
+                                            /^https?:\/\//,
+                                            "",
+                                        )}
+                                    </a>
+                                ) : null}
+                            </p>
+                        </Card>
                     </li>
                 ))}
             </ul>
-            <Link
-                href="/home"
-                className="hand underline underline-offset-4 decoration-ink/25"
+            <Button
+                variant="outline"
+                className="self-start"
+                render={<Link href="/home" />}
             >
                 Back to the Home
-            </Link>
+            </Button>
         </main>
     );
 }

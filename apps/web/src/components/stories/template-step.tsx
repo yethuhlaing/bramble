@@ -1,15 +1,18 @@
 "use client";
 
+import { Button } from "@bramble/ui/components/button";
+import { Input } from "@bramble/ui/components/input";
+import { LabelText } from "@bramble/ui/components/label-text";
+import { Textarea } from "@bramble/ui/components/textarea";
 import { useEffect, useState } from "react";
 
-import { SquiggleWord } from "@/components/chrome/page";
 import type {
     BriefNote,
     GalleryScenario,
     TemplateOpening,
 } from "@/types/stories";
 
-import { BackLink, PRIMARY, SHELL } from "./furniture";
+import { BackLink, SHELL } from "./furniture";
 
 /**
  * A Template, filled in (ADR 0009): the second door onto the Blueprint.
@@ -69,12 +72,11 @@ export function TemplateStep({
         <main className={SHELL}>
             <BackLink onBack={onBack} label="Templates" />
             <header>
-                <p className="eyebrow text-coral">{scenario.title}</p>
-                <h1 className="mt-2 text-3xl">
-                    Tell us how this one goes for{" "}
-                    <SquiggleWord>{childName}</SquiggleWord>
+                <LabelText>{scenario.title}</LabelText>
+                <h1 className="type-h1 mt-3">
+                    Tell us how this one goes for {childName}
                 </h1>
-                <p className="mt-2 text-muted-foreground">
+                <p className="mt-3 max-w-prose text-ink-2">
                     Change anything that isn&rsquo;t right and leave out
                     anything you&rsquo;d rather not say. We&rsquo;ll write the
                     plan around what you put here, and you&rsquo;ll read it
@@ -83,7 +85,7 @@ export function TemplateStep({
             </header>
 
             {opening === null ? (
-                <p className="text-muted-foreground">Opening the template…</p>
+                <p className="text-ink-2">Opening the template…</p>
             ) : (
                 <form
                     className="flex flex-col gap-6"
@@ -93,25 +95,22 @@ export function TemplateStep({
                     }}
                 >
                     <label className="flex flex-col gap-2">
-                        <span className="font-display text-xl">
+                        <span className="type-h3">
                             What this story is about
                         </span>
-                        <textarea
+                        <Textarea
                             value={summary}
                             rows={3}
                             maxLength={300}
                             autoFocus
                             onChange={(event) => setSummary(event.target.value)}
-                            className="sketch-line bg-card w-full rounded-2xl px-5 py-4 font-display text-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                         />
                     </label>
 
                     {prompts.map((label) => (
                         <label key={label} className="flex flex-col gap-2">
-                            <span className="font-display text-lg">
-                                {label}
-                            </span>
-                            <input
+                            <span className="type-h3">{label}</span>
+                            <Input
                                 type="text"
                                 value={answers[label] ?? ""}
                                 maxLength={300}
@@ -121,18 +120,18 @@ export function TemplateStep({
                                         [label]: event.target.value,
                                     }))
                                 }
-                                className="sketch-line bg-card w-full rounded-2xl px-5 py-3 font-display text-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                             />
                         </label>
                     ))}
 
-                    <button
+                    <Button
                         type="submit"
+                        size="lg"
                         disabled={!ready}
-                        className={`${PRIMARY} self-start`}
+                        className="self-start"
                     >
                         Plan the story
-                    </button>
+                    </Button>
                 </form>
             )}
         </main>

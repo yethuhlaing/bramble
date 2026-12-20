@@ -1,5 +1,7 @@
 "use client";
 
+import { Dot, Tag } from "@bramble/ui/components/tag";
+import { BookOpen, Film } from "lucide-react";
 import Link from "next/link";
 
 import { conversationHref } from "@/components/chrome/nav";
@@ -34,34 +36,44 @@ export function ThreadList({
 
     return (
         <section className="flex flex-col gap-3">
-            {title ? (
-                <h2 className="text-sm font-semibold tracking-tight text-muted-foreground">
-                    {title}
-                </h2>
-            ) : null}
-            <ul className="flex flex-col gap-2">
-                {threads.slice(0, limit).map((thread) => (
-                    <li key={thread.id}>
-                        <Link
-                            href={conversationHref(thread.id)}
-                            className="sketch-line group flex items-baseline gap-3 rounded-2xl bg-card/60 px-4 py-3 outline-hidden transition duration-base ease-gentle hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                            <span className="min-w-0 flex-1 truncate text-base text-ink">
-                                {thread.title ??
-                                    thread.summary ??
-                                    "A telling with nothing said yet"}
-                            </span>
-                            {withChildName ? (
-                                <span className="shrink-0 text-xs text-muted-foreground">
-                                    {thread.childName}
+            {title ? <h2 className="type-h3 text-ink-2">{title}</h2> : null}
+            <ul className="flex flex-col gap-1">
+                {threads.slice(0, limit).map((thread) => {
+                    const Icon = thread.form === "film" ? Film : BookOpen;
+                    return (
+                        <li key={thread.id}>
+                            <Link
+                                href={conversationHref(thread.id)}
+                                className="flex items-center gap-3 rounded-xl px-2 py-2 outline-hidden transition-colors hover:bg-canvas-deep focus-visible:ring-2 focus-visible:ring-sage"
+                            >
+                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sage-soft text-sage-deep">
+                                    <Icon className="size-5" />
                                 </span>
-                            ) : null}
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                                {ago(thread.updatedAt)}
-                            </span>
-                        </Link>
-                    </li>
-                ))}
+                                <span className="flex min-w-0 flex-1 flex-col">
+                                    <span className="type-h3 truncate">
+                                        {thread.title ??
+                                            thread.summary ??
+                                            "A telling with nothing said yet"}
+                                    </span>
+                                    <span className="type-small text-ink-3">
+                                        {withChildName
+                                            ? `${thread.childName} · `
+                                            : ""}
+                                        {ago(thread.updatedAt)}
+                                    </span>
+                                </span>
+                                {thread.status === "ready" ? (
+                                    <Tag>
+                                        <Dot />
+                                        Ready
+                                    </Tag>
+                                ) : (
+                                    <Tag>Draft</Tag>
+                                )}
+                            </Link>
+                        </li>
+                    );
+                })}
             </ul>
         </section>
     );

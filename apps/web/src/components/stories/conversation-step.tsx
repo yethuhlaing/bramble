@@ -1,15 +1,15 @@
 "use client";
 
-import { Mascot } from "@bramble/ui/components/brand/mascot";
+import { Button } from "@bramble/ui/components/button";
+import { Composer } from "@bramble/ui/components/composer";
+import { Message } from "@bramble/ui/components/message";
+import { Dot, Tag } from "@bramble/ui/components/tag";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { ScenarioCover } from "@bramble/ui/components/brand/scenario-cover";
-
-import { SquiggleWord } from "@/components/chrome/page";
 import type { HomeChild } from "@/types/home";
 import type { ChatTurn, GalleryScenario } from "@/types/stories";
 
-import { NOTE_LINK, PRIMARY, SHELL_CHAT } from "./furniture";
+import { SHELL_CHAT } from "./furniture";
 
 /**
  * The Conversation (E17.1, revised): the Home, and the front door.
@@ -29,24 +29,15 @@ import { NOTE_LINK, PRIMARY, SHELL_CHAT } from "./furniture";
  * catalogue is one tap further. Under ADR 0009 they are only that — a
  * prefilled Brief, not a different kind of book.
  *
- * On the surface: both sides of this are *reading*, so both sides are set
- * in the same face. Who is speaking is carried by side, by colour and by
- * Pip's face beside our lines — not by switching to a handwriting font for
- * the half of the screen a parent most needs to read.
- *
  * **The shape is a chat, so it is laid out like one.** The transcript is
  * its own scrolling region between the top of the screen and the composer,
  * it opens at its foot — the latest line, the box under it — and the lines
  * stack up from the bottom, which is what every messaging app on the
- * parent's phone already does. It used to be the page that scrolled, from
- * the top: on the fourth turn, at night, and on every reload of a long
- * telling, reaching the question meant scrolling past everything already
- * said. The heading scrolls away with the first lines, so a long
- * conversation has the whole screen. The way back is a plain pill at the
- * top instead of a handwritten note at the foot — see `furniture.tsx`.
+ * parent's phone already does. The heading scrolls away with the first
+ * lines, so a long conversation has the whole screen.
  *
  * `streamed` is the agent's reply as it is being written. It is shown in
- * the same bubble the finished line will occupy, so nothing jumps when the
+ * the same place the finished line will occupy, so nothing jumps when the
  * turn lands.
  */
 
@@ -135,19 +126,15 @@ export function ConversationStep({
                 ref={scrollRef}
                 className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
             >
-                <div className="flex flex-col gap-5 pt-6">
-                    <header>
-                        <p className="eyebrow text-coral">Tonight</p>
-                        <h1 className="mt-2 text-3xl">
-                            What&rsquo;s going on with{" "}
-                            <SquiggleWord>{childName}</SquiggleWord>?
-                        </h1>
-                        <p className="mt-2 max-w-prose text-muted-foreground">
-                            {note ??
-                                "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made — and you choose a book or a film there."}
-                        </p>
-                    </header>
-                </div>
+                <header className="pt-6">
+                    <h1 className="type-h1">
+                        What&rsquo;s going on with {childName}?
+                    </h1>
+                    <p className="mt-3 max-w-prose text-ink-2">
+                        {note ??
+                            "Say it the way you would to a friend. We’ll ask a couple of things back, then show you the plan before anything is made — and you choose a book or a film there."}
+                    </p>
+                </header>
 
                 {/* The conversation itself, between the heading and the box.
                 `flex-1` with `justify-end` is what stacks the lines up from
@@ -159,90 +146,71 @@ export function ConversationStep({
                     className="flex flex-1 flex-col justify-end gap-5 py-7"
                 >
                     {transcript.map((turn, index) => (
-                        <Bubble
+                        <Message
                             key={index}
-                            turn={turn}
+                            role={turn.role}
                             // Only the last line animates in; replaying the
                             // whole transcript on every render would be a
                             // fairground, not a conversation.
                             fresh={index === transcript.length - 1}
-                        />
+                        >
+                            {turn.text}
+                        </Message>
                     ))}
-                    {working ? <Answering text={streamed ?? ""} /> : null}
+                    {working ? (
+                        <Message role="agent" streaming fresh>
+                            {streamed ?? ""}
+                        </Message>
+                    ) : null}
                 </section>
             </div>
 
             {/* The composer: the last thing on the screen, holding its own
                 space under the transcript. */}
-            <form
-                className="flex shrink-0 flex-col gap-3 pt-3 pb-5"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    send();
-                }}
-            >
-                {/* The box and its one action are a single piece of paper:
-                    the Send button is never a scroll away from the words it
-                    sends. */}
-                <div className="sketch-panel flex flex-col gap-3 p-3 transition duration-base ease-gentle focus-within:ring-2 focus-within:ring-ring/60">
-                    {opening ? (
-                        <ChildChips
-                            options={children}
-                            pickedId={child.id}
-                            onPick={onPickChild}
-                        />
-                    ) : null}
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                        <textarea
-                            value={draft}
-                            autoFocus
-                            rows={opening ? 3 : 2}
-                            maxLength={600}
-                            disabled={working}
-                            aria-label={
-                                opening
-                                    ? `What is going on with ${childName}`
-                                    : "Your answer"
-                            }
-                            placeholder={
-                                opening
-                                    ? "He's frightened of the hand dryer in public toilets and won't go in…"
-                                    : "Say a bit more…"
-                            }
-                            onChange={(event) =>
-                                onDraftChange(event.target.value)
-                            }
-                            onKeyDown={(event) => {
-                                // Enter sends once the conversation is going: by
-                                // then the lines are short answers, not a first
-                                // telling.
-                                const bare =
-                                    event.key === "Enter" &&
-                                    !event.shiftKey &&
-                                    !opening;
-                                const explicit =
-                                    event.key === "Enter" &&
-                                    (event.metaKey || event.ctrlKey);
-                                if (bare || explicit) {
-                                    event.preventDefault();
-                                    send();
-                                }
-                            }}
-                            className="w-full flex-1 resize-none bg-transparent px-3 py-2 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70 disabled:opacity-60"
-                        />
-                        <button
-                            type="submit"
-                            disabled={!ready}
-                            className={`${PRIMARY} shrink-0`}
-                        >
-                            {working
-                                ? "Thinking…"
-                                : opening
-                                  ? "Tell us"
-                                  : "Send"}
-                        </button>
-                    </div>
-                </div>
+            <div className="flex shrink-0 flex-col gap-3 pt-3 pb-5">
+                <Composer
+                    value={draft}
+                    onChange={onDraftChange}
+                    onSubmit={send}
+                    autoFocus
+                    rows={opening ? 3 : 2}
+                    maxLength={600}
+                    disabled={working}
+                    // Enter sends once the conversation is going: by then
+                    // the lines are short answers, not a first telling.
+                    submitOnEnter={!opening}
+                    submitLabel={opening ? "Tell us" : "Send"}
+                    aria-label={
+                        opening
+                            ? `What is going on with ${childName}`
+                            : "Your answer"
+                    }
+                    placeholder={
+                        opening
+                            ? "He's frightened of the hand dryer in public toilets and won't go in…"
+                            : "Say a bit more…"
+                    }
+                    chips={
+                        opening ? (
+                            <ChildChips
+                                options={children}
+                                pickedId={child.id}
+                                onPick={onPickChild}
+                            />
+                        ) : null
+                    }
+                    tools={
+                        opening ? (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={onTemplates}
+                            >
+                                All templates
+                            </Button>
+                        ) : null
+                    }
+                />
 
                 {opening && quick.length > 0 ? (
                     <QuickStarts items={quick} onPick={onPickTemplate} />
@@ -251,46 +219,33 @@ export function ConversationStep({
                 <div className="flex min-h-6 flex-wrap items-center gap-2">
                     {knows.length > 0 ? (
                         <>
-                            <span className="text-xs text-muted-foreground">
+                            <span className="type-small text-ink-3">
                                 So far we&rsquo;ve got
                             </span>
                             {knows.map((item) => (
-                                <span
-                                    key={item.label}
-                                    title={item.value}
-                                    className="ink-pop rounded-full bg-sage-soft px-3 py-1 text-xs font-semibold text-ink"
-                                >
+                                <Tag key={item.label} title={item.value}>
+                                    <Dot />
                                     {item.label.toLowerCase()}
-                                </span>
+                                </Tag>
                             ))}
                         </>
-                    ) : opening ? (
-                        <span className="text-xs text-muted-foreground">
-                            Two or three lines is plenty. Or{" "}
-                            <button
-                                type="button"
-                                onClick={onTemplates}
-                                className={NOTE_LINK}
-                            >
-                                see every template
-                            </button>{" "}
-                            and change one to fit.
-                        </span>
                     ) : (
-                        <span className="text-xs text-muted-foreground">
-                            Press Enter to send.
+                        <span className="type-small text-ink-3">
+                            {opening
+                                ? "Two or three lines is plenty."
+                                : "Press Enter to send."}
                         </span>
                     )}
                 </div>
-            </form>
+            </div>
         </main>
     );
 }
 
 /**
  * Who tonight is for, named inside the Composer. One chip per Child, the
- * picked one pressed onto the page. With one Child it is a label, not a
- * question; once the telling has begun it is the thread's and stays put.
+ * picked one pressed down. With one Child it is a label, not a question;
+ * once the telling has begun it is the thread's and stays put.
  */
 function ChildChips({
     options,
@@ -306,9 +261,8 @@ function ChildChips({
         <div
             role={fixed ? undefined : "radiogroup"}
             aria-label="Who this is for"
-            className="flex flex-wrap items-center gap-2 px-1"
+            className="flex flex-wrap items-center gap-1.5"
         >
-            <span className="text-xs text-muted-foreground">For</span>
             {options.map((option) => {
                 const on = option.id === pickedId;
                 if (fixed && !on) return null;
@@ -320,13 +274,9 @@ function ChildChips({
                         aria-checked={fixed ? undefined : on}
                         disabled={fixed}
                         onClick={() => onPick?.(option.id)}
-                        className={`rounded-full border-2 px-3 py-0.5 text-sm transition duration-fast ease-gentle disabled:cursor-default ${
-                            on
-                                ? "border-ink bg-primary text-primary-foreground"
-                                : "border-ink/20 bg-card hover:border-ink/50"
-                        }`}
+                        className="cursor-pointer rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 disabled:cursor-default"
                     >
-                        {option.name}
+                        <Tag selected={on}>{option.name}</Tag>
                     </button>
                 );
             })}
@@ -348,116 +298,19 @@ function QuickStarts({
     onPick: (item: GalleryScenario) => void;
 }) {
     return (
-        <div className="flex flex-col gap-2">
-            <p className="text-xs text-muted-foreground">
-                <span className="hand text-coral">or</span> start from one of
-                these —
-            </p>
-            <ul className="grid gap-3 sm:grid-cols-3">
-                {items.map((item) => (
-                    <li key={item.id}>
-                        <button
-                            type="button"
-                            onClick={() => onPick(item)}
-                            className="sketch-line bg-card focus-visible:ring-ring group flex w-full items-center gap-3 overflow-hidden rounded-2xl text-left outline-hidden transition duration-base ease-gentle hover:-translate-y-0.5 focus-visible:ring-2"
-                        >
-                            <ScenarioCover
-                                category={item.category}
-                                aria-hidden
-                                role={undefined}
-                                aria-label={undefined}
-                                className="border-rule h-14 w-20 shrink-0 border-r object-cover"
-                            />
-                            <span className="min-w-0 flex-1 py-2 pr-3">
-                                <span className="font-display block truncate text-sm leading-tight">
-                                    {item.title}
-                                </span>
-                                <span className="text-muted-foreground line-clamp-1 text-xs">
-                                    {item.blurb}
-                                </span>
-                            </span>
-                        </button>
-                    </li>
-                ))}
-            </ul>
+        <div className="flex flex-wrap items-center gap-2">
+            <span className="type-small text-ink-3">Or start from</span>
+            {items.map((item) => (
+                <Button
+                    key={item.id}
+                    variant="outline"
+                    size="sm"
+                    title={item.blurb}
+                    onClick={() => onPick(item)}
+                >
+                    {item.title}
+                </Button>
+            ))}
         </div>
-    );
-}
-
-/**
- * One line of the transcript. The Guardian's words are a warm pill on the
- * right; ours are paper on the left with Pip beside them. Same typeface on
- * both sides — the side and the colour say who is speaking.
- */
-function Bubble({ turn, fresh }: { turn: ChatTurn; fresh: boolean }) {
-    const rise = fresh ? "ink-rise" : "";
-
-    if (turn.role === "guardian") {
-        return (
-            <p
-                className={`${rise} max-w-[85%] self-end rounded-[1.4rem] rounded-br-md bg-sun-soft px-5 py-3 text-base leading-relaxed text-ink`}
-            >
-                {turn.text}
-            </p>
-        );
-    }
-    return (
-        <div
-            className={`${rise} flex max-w-[92%] items-start gap-3 self-start`}
-        >
-            <Pip />
-            <p className="sketch-line rounded-[1.4rem] rounded-bl-md bg-card px-5 py-3 text-base leading-relaxed text-ink">
-                {turn.text}
-            </p>
-        </div>
-    );
-}
-
-/**
- * The agent, mid-sentence.
- *
- * Before any text has arrived this is the three dots it always was; from
- * the first phrase on it is the reply itself, in the bubble that reply will
- * keep. The caret says the sentence is not finished, so a half-written line
- * is never mistaken for a short one.
- */
-function Answering({ text }: { text: string }) {
-    return (
-        <div className="ink-rise flex max-w-[92%] items-start gap-3 self-start">
-            <Pip />
-            {text.length === 0 ? (
-                <p className="sketch-line flex items-center gap-1.5 rounded-[1.4rem] rounded-bl-md bg-card px-5 py-4">
-                    <span className="sr-only">Thinking</span>
-                    {[0, 1, 2].map((dot) => (
-                        <span
-                            key={dot}
-                            aria-hidden
-                            className="ink-dot size-2 rounded-full bg-ink/50"
-                            style={{ animationDelay: `${dot * 160}ms` }}
-                        />
-                    ))}
-                </p>
-            ) : (
-                <p className="sketch-line rounded-[1.4rem] rounded-bl-md bg-card px-5 py-3 text-base leading-relaxed text-ink">
-                    {text}
-                    <span
-                        aria-hidden
-                        className="ink-breathe ml-0.5 inline-block h-[1em] w-[2px] translate-y-[0.15em] bg-ink/60"
-                    />
-                </p>
-            )}
-        </div>
-    );
-}
-
-/** Whose line this is, in one small face. */
-function Pip() {
-    return (
-        <Mascot
-            aria-hidden
-            role={undefined}
-            aria-label={undefined}
-            className="mt-0.5 size-8 shrink-0"
-        />
     );
 }
