@@ -40,12 +40,18 @@ function Button({
     className,
     variant = "primary",
     size = "md",
+    render,
+    nativeButton,
     ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
     return (
         <ButtonPrimitive
             data-slot="button"
             className={cn(buttonVariants({ variant, size, className }))}
+            render={render}
+            // A `render` swap (Link, <a>) is not a <button>; Base UI then adds
+            // role="button" and key handling itself. Pass `nativeButton` to override.
+            nativeButton={nativeButton ?? render === undefined}
             {...props}
         />
     );
