@@ -179,8 +179,22 @@ export type StorySettingsRecord = NonNullable<StoryBrief["settings"]>;
  * Blueprint is a record of what someone confirmed, so it is never migrated
  * into a shape they did not see.
  */
+/**
+ * The Storyline (SM3): the Shape, the premise and the Takeaway a Guardian
+ * read above the Arc, and whether the heavy-topic lock held it to Hard
+ * feeling. Shaped by `@bramble/story`'s `Storyline`.
+ */
+export type StoryStoryline = {
+    shape: string;
+    premise: string;
+    takeaway: string | null;
+    locked: boolean;
+};
+
 export type StoryBlueprint = {
     kind: string;
+    /** The Storyline as confirmed. Absent on Stories predating SM3. */
+    storyline?: StoryStoryline;
     /** The working title the agent proposed. Absent before ADR 0009. */
     title?: string;
     /** What this Story is about, from the Brief. Absent before ADR 0009. */

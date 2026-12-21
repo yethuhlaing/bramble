@@ -7,6 +7,8 @@ import {
     type Sensitivities,
 } from "./safety";
 import type { ConversationTurn } from "./conversation";
+import { HARD_FEELING, SHAPES, type ShapeId } from "./shape";
+import type { SkeletonKind } from "./skeleton";
 
 /**
  * Composition (E17.5, revised): the Blueprint is *written*, not looked up.
@@ -66,12 +68,7 @@ export type ComposedArcStep = {
 export type ComposeRejection = {
     beatId: string;
     reason:
-        | "missing"
-        | "empty"
-        | "too-long"
-        | "template"
-        | "sensitive"
-        | "crisis";
+        "missing" | "empty" | "too-long" | "template" | "sensitive" | "crisis";
     /** The Sensitivities terms matched, when that is why. Audit only. */
     terms?: string[];
 };
@@ -97,6 +94,39 @@ export type AcceptComposedResult = {
 
 /** Template syntax in a plan line would be rendered, so it is never allowed. */
 const TEMPLATE_SYNTAX = /\{\{|\}\}/;
+
+/** Why one line failed its gate, or null when it passed. */
+export type LineRejection = {
+    reason: ComposeRejection["reason"];
+    /** The Sensitivities terms matched, when that is why. Audit only. */
+    terms?: string[];
+};
+
+/**
+ * The gate every planned line passes before a Guardian sees it or a page is
+ * written from it, in order: it is not blank, it is short enough to be a
+ * plan rather than prose, it carries no template syntax, it names nothing
+ * on the Child's Sensitivities, and it trips no Crisis signal.
+ *
+ * One function, because Arc lines, the premise and the Takeaway are all
+ * checked "exactly as Arc lines are" (SM3), and three copies of a safety
+ * rule are three safety rules.
+ */
+export function lineRejection(
+    raw: string,
+    options: { maxLength: number; sensitivities?: Sensitivities },
+): LineRejection | null {
+    const line = raw.trim();
+    if (line.length === 0) return { reason: "empty" };
+    if (line.length > options.maxLength) return { reason: "too-long" };
+    if (TEMPLATE_SYNTAX.test(line)) return { reason: "template" };
+    if (options.sensitivities) {
+        const terms = findSensitivityViolations(line, options.sensitivities);
+        if (terms.length > 0) return { reason: "sensitive", terms };
+    }
+    if (detectCrisis(line).crisis) return { reason: "crisis" };
+    return null;
+}
 
 /**
  * Keeps only the composed lines fit to show a Guardian and to steer a page,
@@ -152,18 +182,13 @@ export function acceptComposed(
         const raw = byBeat.get(step.beatId);
         if (raw === undefined) return reject("missing");
 
-        const line = raw.trim();
-        if (line.length === 0) return reject("empty");
-        if (line.length > COMPOSE_LINE_MAX_LENGTH) return reject("too-long");
-        if (TEMPLATE_SYNTAX.test(line)) return reject("template");
+        const failed = lineRejection(raw, {
+            maxLength: COMPOSE_LINE_MAX_LENGTH,
+            sensitivities,
+        });
+        if (failed) return reject(failed.reason, failed.terms);
 
-        if (sensitivities) {
-            const terms = findSensitivityViolations(line, sensitivities);
-            if (terms.length > 0) return reject("sensitive", terms);
-        }
-        if (detectCrisis(line).crisis) return reject("crisis");
-
-        return { beatId: step.beatId, line, source: "composed" };
+        return { beatId: step.beatId, line: raw.trim(), source: "composed" };
     });
 
     return {
@@ -219,35 +244,92 @@ export function arcSteers(
  * What the composing agent is. A planner, not an author: it decides what
  * happens on each page of this child's book, and it never writes the page.
  *
- * It now writes the arc itself (ADR 0009). The one thing it does not choose
- * is how many pages there are: the count is fixed by the kind, so a Short
- * Story is always a complete arc in six pages rather than a long one cut
- * off (ADR 0004).
+ * It writes the arc itself (ADR 0009) and, since SM3, chooses the book's
+ * Shape and writes its premise and Takeaway. The one thing it does not
+ * choose is how many pages there are: the count is fixed by the kind, so a
+ * Short Story is always a complete arc in six pages rather than a long one
+ * cut off (ADR 0004).
+ *
+ * The instructions depend on the Shapes it may choose from. ADR 0009's
+ * prompt said "never a lesson" and "do not invent events" of every book;
+ * that now holds for Hard feeling alone, deliberately. A Story held to Hard
+ * feeling by the heavy-topic lock is composed with Hard feeling's rules
+ * only, which are ADR 0009's, word for word in intent.
  */
-export const COMPOSE_SYSTEM = [
-    "You are planning a therapeutic picture book for one specific child, from what their parent has told you.",
-    "",
-    "You decide what the book is: its working title, and what happens on each page. The number of pages is fixed and given to you. Plan a complete story in exactly that many pages — never a long story cut short.",
-    "",
-    "For every page, write: a short label (a few words, like a chapter heading), and ONE sentence saying what happens on that page for THIS child — the real names, the real situation, the real details the parent gave you. Write it as a plan a parent would read and recognise, not as the page's words.",
-    "",
-    "What makes it a therapeutic book rather than a nice one. Open in the child's ordinary world before anything changes, so there is something to be moved from. Let the hard feeling be named plainly and do not argue with it, fix it early, or have an adult explain it away. Let the child be met in the feeling by someone who stays. Let the child do something small and possible, not something brave. End in a new ordinary that holds them — never a lesson, never a promise that the hard thing has gone. Shape those into the page count you are given, with the middle carrying the weight.",
-    "",
-    "Rules:",
-    "- One sentence per page, under 200 characters.",
-    "- Use what the parent actually said. Do not invent events they did not describe. Where you need a detail they did not give, keep it small and ordinary.",
-    "- Never write the book's prose, dialogue or narration. No quotation marks around story text.",
-    "- Never mention beats, plans, slots, pages or any machinery inside a line.",
-    "- Never include a moral, a lesson, or a sentence telling the child how to feel.",
-    "- Page ids are lowercase words joined by hyphens, and each is used once.",
-    "- Plain, warm and concrete. A parent should read the list and think: yes, that is my child's week.",
-    "- The title: four words or fewer, concrete, something a child would say. No colon, no subtitle. The child's name may be in it.",
-    '- Only the people listed under "Who may appear" get names. Anyone else is unnamed and in the background.',
-    "- For 6 pages: one each for the ordinary world, the change, the feeling, being met, the try, and the new ordinary.",
-    "- For 12 pages: two for the ordinary world, one for the change, three for the feeling, two for being met, two for the try, two for the new ordinary.",
-    "- Keep every page inside what a child of this age band meets in a normal week: nothing abstract, nothing they have not seen.",
-    "- Never go near a topic the parent has asked you to avoid. Do not hint at it, do not mention avoiding it.",
-].join("\n");
+export function composeSystem(shapes: readonly ShapeId[]): string {
+    const allowed = shapes.length > 0 ? shapes : [HARD_FEELING];
+    const choosing = allowed.length > 1;
+    const inventive = allowed.filter((id) => SHAPES[id].allowsInvention);
+
+    return [
+        "You are planning a therapeutic picture book for one specific child, from what their parent has told you.",
+        "",
+        "You decide what the book is: its shape (the kind of story it is), its working title, a one-sentence premise, and what happens on each page. The number of pages is fixed and given to you. Plan a complete story in exactly that many pages — never a long story cut short.",
+        "",
+        "For every page, write: a short label (a few words, like a chapter heading), and ONE sentence saying what happens on that page for THIS child — the real names, the real situation, the real details the parent gave you. Write it as a plan a parent would read and recognise, not as the page's words.",
+        "",
+        ...(choosing
+            ? [
+                  `Choose the one shape that fits what the parent described: ${allowed.join(", ")}.`,
+                  "If the parent described a death or loss, a serious illness, a separation, anything near abuse, or a fear that frightens the child, always choose hard_feeling.",
+                  "",
+              ]
+            : [
+                  `This book's shape is ${allowed[0]}. Use exactly that shape.`,
+                  "",
+              ]),
+        ...allowed.flatMap((id) => shapeSection(id, choosing)),
+        ...(inventive.length > 0 ? inventiveRules(inventive, choosing) : []),
+        "Rules for every book:",
+        "- One sentence per page, under 200 characters.",
+        "- The premise: one sentence, under 200 characters, saying what this book is about for this child. A plan, not the book's words.",
+        "- Never write the book's prose, dialogue or narration. No quotation marks around story text.",
+        "- Never mention beats, plans, slots, pages, shapes or any machinery inside a line.",
+        "- Page ids are lowercase words joined by hyphens, and each is used once.",
+        "- Plain, warm and concrete. A parent should read the list and think: yes, that is my child's week.",
+        "- The title: four words or fewer, concrete, something a child would say. No colon, no subtitle. The child's name may be in it.",
+        '- Only the people listed under "Who may appear" get names. Anyone else is unnamed and in the background.',
+        "- Keep every page inside what a child of this age band meets in a normal week: nothing abstract, nothing they have not seen.",
+        "- Never go near a topic the parent has asked you to avoid. Do not hint at it, do not mention avoiding it.",
+    ].join("\n");
+}
+
+/** One Shape's own instructions: its movement, its rules, its page slots. */
+function shapeSection(id: ShapeId, choosing: boolean): string[] {
+    const shape = SHAPES[id];
+    const heading = choosing
+        ? `If you choose ${id} — ${shape.movement}`
+        : `${id} — ${shape.movement}`;
+    const slots = (kind: SkeletonKind) =>
+        shape.arcs[kind].map((beat) => beat.label.toLowerCase()).join("; ");
+    const body =
+        id === HARD_FEELING
+            ? [
+                  "What makes it a therapeutic book rather than a nice one. Open in the child's ordinary world before anything changes, so there is something to be moved from. Let the hard feeling be named plainly and do not argue with it, fix it early, or have an adult explain it away. Let the child be met in the feeling by someone who stays. Let the child do something small and possible, not something brave. End in a new ordinary that holds them — never a lesson, never a promise that the hard thing has gone.",
+                  "- Use what the parent actually said. Do not invent events they did not describe. Where you need a detail they did not give, keep it small and ordinary.",
+                  "- Never include a moral, a lesson, or a sentence telling the child how to feel.",
+                  '- The takeaway is always an empty string ("").',
+              ]
+            : [];
+    return [
+        heading,
+        ...body,
+        `- For 6 pages, in order: ${slots("short")}.`,
+        `- For 12 pages, in order: ${slots("full")}.`,
+        "",
+    ];
+}
+
+/** What every Shape that may invent shares. */
+function inventiveRules(ids: readonly ShapeId[], choosing: boolean): string[] {
+    return [
+        choosing ? `If you choose ${ids.join(", ")}:` : "For this shape:",
+        "- The child wants something, is stopped, fails once, and gets there. Something has to happen: a first try that does not work, an idea or some help, a win.",
+        "- You may invent small plot events to make that happen. Keep the real names, people, situation and details the parent gave; invent around them, never instead of them.",
+        "- The takeaway: one short thought, under 120 characters, in words the child could say to themselves. The hero will say or think it on the last page. Never a rule from an adult, never a lecture.",
+        "",
+    ];
+}
 
 export type ComposePromptInput = {
     child: {
@@ -276,6 +358,12 @@ export type ComposePromptInput = {
     revision?: {
         instruction: string;
         current: readonly { id: string; label: string; line: string }[];
+        /** The Storyline the parent read with that plan, when there was one. */
+        storyline?: {
+            shape: string;
+            premise: string;
+            takeaway: string | null;
+        };
     };
 };
 
@@ -319,6 +407,14 @@ export function composePrompt(input: ComposePromptInput): string {
             "",
             "You already planned this book and the parent has read it. Your plan was:",
         );
+        const storyline = input.revision.storyline;
+        if (storyline) {
+            lines.push(
+                `Shape: ${storyline.shape}. Premise: ${storyline.premise}${
+                    storyline.takeaway ? ` Takeaway: ${storyline.takeaway}` : ""
+                }`,
+            );
+        }
         for (const step of input.revision.current) {
             lines.push(`- ${step.id} (${step.label}): ${step.line}`);
         }

@@ -1,3 +1,4 @@
+import { DEFAULT_REGISTRY } from "@bramble/ai";
 import { page, story, type StoryStatus } from "@bramble/db/schema/story";
 import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -73,11 +74,18 @@ describe("single-Page illustration retry (S9)", () => {
             .set({ text: editedText })
             .where(eq(page.id, before[1]!.id));
 
+        const drawnBefore = h.ai.imageCalls.length;
         await h.caller.story.retryPageIllustration({
             childId: child.id,
             storyId,
             pageNumber: 4,
         });
+        // Redrawn by the same page-art model the Book was drawn with (SM1).
+        const redrawn = h.ai.imageCalls.slice(drawnBefore);
+        expect(redrawn).toHaveLength(1);
+        expect(redrawn[0]!.model).toBe(
+            DEFAULT_REGISTRY.image["image.bulk"].model,
+        );
 
         const after = await pageRows(storyId);
         expect(after[3]?.artKey).not.toBe(before[3]?.artKey);

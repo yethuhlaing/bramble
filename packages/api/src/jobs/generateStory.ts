@@ -21,6 +21,7 @@ import {
     sceneNoteSchema,
     skeletonFromArc,
     steersFrom,
+    takeawayOf,
     WRITER_SYSTEM,
     type StoryContext,
     type EngineProfile,
@@ -201,6 +202,11 @@ export type LoadedStory = {
     hasCover: boolean;
     /** The Story Settings frozen on the Blueprint (ADR 0012), resolved. */
     settings: StorySettings;
+    /**
+     * The frozen Storyline's Takeaway (SM4), for the last Page's writer
+     * alone. Null on a Hard feeling Story and on one frozen before SM3.
+     */
+    takeaway: string | null;
     /**
      * How many Pages the plan will have. Computed inside the load step so
      * the very first progress event can already size the Story; the plan
@@ -419,6 +425,7 @@ export async function generateStoryContent(
             hasParentLetter: row.parentLetter !== null,
             hasCover: row.coverKey !== null,
             settings: storySettings,
+            takeaway: takeawayOf(row.blueprint?.storyline),
         } satisfies LoadedStory;
     })) as LoadedStory;
     options.onLoaded?.(loaded);
@@ -459,6 +466,7 @@ export async function generateStoryContent(
             steers: loaded.steers,
             context: loaded.context,
             settings: loaded.settings,
+            takeaway: loaded.takeaway,
         },
     );
 

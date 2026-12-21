@@ -58,9 +58,11 @@ export const DEFAULT_REGISTRY: Registry = {
         // One per Profile: the likeness every page is drawn from, so the
         // best model is worth its price here.
         "image.reference": { provider: "fal", model: "fal-ai/nano-banana-pro" },
-        // One per page. See the catalogue before changing: the cheapest
-        // model is also the one most likely to paint lettering.
-        "image.bulk": { provider: "fal", model: "fal-ai/flux-2/edit" },
+        // One per page, and the Cover. Nano Banana edit: the same price per
+        // page as FLUX dev, and rated high in the catalogue for keeping
+        // lettering out of the picture and for holding the reference
+        // character. Any image id in the catalogue can go here.
+        "image.bulk": { provider: "fal", model: "fal-ai/nano-banana/edit" },
     },
     speech: {
         // One per Page of a Film, in a stock Voice (FM3). ElevenLabs because

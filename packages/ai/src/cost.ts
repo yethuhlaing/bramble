@@ -20,8 +20,7 @@ export type TextRate = {
 };
 
 export type ImageRate =
-    | { unit: "image"; usd: number }
-    | { unit: "megapixel"; usd: number };
+    { unit: "image"; usd: number } | { unit: "megapixel"; usd: number };
 
 /** ElevenLabs bills per character of input text, whatever the audio length. */
 export type SpeechRate = { unit: "character"; usd: number };
@@ -44,9 +43,10 @@ export const DEFAULT_RATES: RateTable = {
     image: {
         // Nano Banana Pro via fal: $0.15/image, doubled at 4K.
         "image.reference": { unit: "image", usd: 0.15 },
-        // FLUX.2 [dev] LoRA edit via fal: $0.021/megapixel, charged on input
-        // and output megapixels both; this counts output only.
-        "image.bulk": { unit: "megapixel", usd: 0.021 },
+        // Nano Banana edit via fal: $0.039/image, flat whatever the size.
+        // Only used for a bound model missing from the catalogue; a listed
+        // one is costed at its catalogue price (`imageRateFor`).
+        "image.bulk": { unit: "image", usd: 0.039 },
     },
     speech: {
         // Eleven Multilingual v2: one credit per character, at the Creator

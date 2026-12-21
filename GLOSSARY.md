@@ -126,6 +126,31 @@ confirms, what is frozen on the Story at start, and the only thing each page
 is generated from.
 *Avoid*: outline, structure, skeleton
 
+**Shape**:
+The kind of story an Arc is: one of five, authored as data — Hard feeling,
+Challenge, Kindness, Curiosity, Adventure. Each fixes the movement of a
+six- or twelve-Beat Arc, whether the composer may invent plot, and whether
+the Story ends on a Takeaway. Hard feeling is the arc every Story had before
+Shapes, and invents nothing and teaches nothing. A Situation about loss,
+serious illness, separation, abuse or fear is held to Hard feeling by the
+heavy-topic lock, decided on the server; so is one that cannot be
+classified. Realises what was once called the Arc Library, without clinical
+sign-off.
+*Avoid*: genre, template, arc type
+
+**Storyline**:
+The Shape, a one-sentence premise and the Takeaway, shown at the top of the
+Blueprint above the Arc, editable there for free, and frozen on the Story
+with the rest of the Blueprint.
+*Avoid*: synopsis, logline, summary (the Brief has the summary)
+
+**Takeaway**:
+The one thought the Child is left with, said or thought by the Hero on the
+last Page — never the narrator's comment and never on an earlier Page.
+Absent on a Hard feeling Story. Checked against the Child's Sensitivities
+like every Plan Line; one that fails is the Shape's plain Takeaway.
+*Avoid*: moral, lesson, message
+
 **Plan Line**:
 What one page of the Story does for this Child, in a sentence, as the
 Blueprint shows it. Not a caption: a composed page has no authored text, so
@@ -144,7 +169,7 @@ page's words are never sent to the illustrator, so no lettering is painted.
 
 **Plain arc**:
 The generic arc a Story falls back to, line by line, when a composed line is
-refused or the agent cannot be reached at all. Deliberately dull and always
+refused or the agent cannot be reached at all. Each Shape has its own. Deliberately dull and always
 complete: a Guardian is left with a plan they can read and correct, never an
 error. The Blueprint says which lines are theirs and which are the plain
 ones.
@@ -441,13 +466,6 @@ A Guardian's answer to whether a Book helped — yes, no, or not sure — asked 
 most once per Book and never required. Append-only; an input to the next
 Story for that Child. Not yet asked (E19, R3).
 *Avoid*: feedback, rating, review
-
-**Arc Library**:
-Not built. A set of topic-agnostic arc shapes, authored and clinically signed
-off, that composition would choose among rather than writing the arc itself —
-the signed spine ADR 0009 gave up, put back without the subject matter that
-made the old Skeletons a problem. It is the obvious thing to add if composed
-arcs turn out to need a floor.
 
 **Credit**:
 The unit a Guardian spends to generate. What one Credit buys, and whether

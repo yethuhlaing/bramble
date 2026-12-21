@@ -25,8 +25,8 @@ import {
     castFromProfile,
     composePrompt,
     composedArcSchema,
-    composedArcSchemaFor,
-    COMPOSE_SYSTEM,
+    composerOutputSchemaFor,
+    composeSystem,
     EDIT_SYSTEM,
     editPrompt,
     editSchema,
@@ -41,11 +41,24 @@ import {
     skeletonFromArc,
     skeletonKindSchema,
     storyBriefSchema,
+    storedStoryline,
+    storylineEditSchema,
+    storylineInputSchema,
+    acceptStoryline,
+    detectCrisis,
+    lineRejection,
+    plainStoryline,
+    PREMISE_MAX_LENGTH,
+    SHAPES,
+    HARD_FEELING,
+    parseShapeId,
+    SHAPE_IDS,
     type BlueprintTemplate,
     type EditVerdict,
     type EngineProfile,
     type StoryBrief,
 } from "@bramble/story";
+import { AiParseError } from "@bramble/ai";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -66,6 +79,11 @@ import { NoPlanError, rebuildPagePlan } from "../jobs/plan";
 import { writePageText } from "../jobs/writePage";
 import { GuardianFacingError } from "../failure";
 import { preGenerationGate } from "../safety";
+import {
+    assertStorylineConfirmable,
+    decideLock,
+    storedLock,
+} from "../storyline";
 import { childProcedure } from "../procedures/child";
 import { RETRY_BUDGETS, resolveTier } from "../tier";
 import { router } from "../index";
@@ -220,6 +238,26 @@ export async function currentProfileOrThrow(
  * simply no Arc: the Blueprint writes a fresh one, which costs a model call
  * and never shows a Guardian something unchecked.
  */
+/** What the composer handed back, as far as it can be trusted to have shape. */
+type ProposedComposition = {
+    shape?: unknown;
+    premise?: unknown;
+    takeaway?: unknown;
+    title?: unknown;
+    beats?: readonly unknown[];
+};
+
+/**
+ * The Shape a refused composition named, if it named one: the contract
+ * refused the whole answer, but which kind of story it was is still the
+ * best guess at which plain arc to fall back to.
+ */
+function shapeNamedBy(error: unknown): string | undefined {
+    if (!(error instanceof AiParseError)) return undefined;
+    const raw = error.raw as { shape?: unknown } | null | undefined;
+    return parseShapeId(raw?.shape) ?? undefined;
+}
+
 export function acceptStoredArc(stored: unknown) {
     if (!stored) return null;
     const parsed = composedArcSchema.safeParse(stored);
@@ -466,6 +504,7 @@ export const storyRouter = router({
                 transcript: row.transcript,
                 brief: row.brief,
                 arc: acceptStoredArc(row.arc),
+                storyline: storedStoryline(row.storyline),
                 templateId: row.scenarioId,
                 storyId: row.storyId,
                 updatedAt: row.updatedAt,
@@ -659,9 +698,10 @@ export const storyRouter = router({
      * costs nothing and spends no Credit (17.6). Only asking the agent to
      * think again goes to `plan`.
      *
-     * The Arc that comes in has crossed a browser, so every line is
-     * re-checked against this Child's Sensitivities by `buildBlueprint`, the
-     * same way it will be again at `start`.
+     * The Arc and the Storyline that come in have crossed a browser, so
+     * every line is re-checked against this Child's Sensitivities by
+     * `buildBlueprint`, the same way it will be again at `start`. The
+     * heavy-topic lock is read from the thread, never from the request.
      */
     blueprint: childProcedure
         .input(
@@ -670,12 +710,22 @@ export const storyRouter = router({
                 brief: storyBriefSchema,
                 arc: composedArcSchema,
                 templateId: z.string().min(1).nullish(),
+                /** The thread whose plan this is: where the lock is kept. */
+                conversationId: z.string().min(1).nullish(),
+                storyline: storylineInputSchema.optional(),
             }),
         )
         .query(async ({ ctx, input }) => {
             await assertKindAllowed(ctx, input.kind);
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
             const template = await templateOf(ctx.db, input.templateId);
+            const thread = input.conversationId
+                ? await threadOrThrow(
+                      ctx.db,
+                      ctx.child.id,
+                      input.conversationId,
+                  )
+                : null;
             return {
                 blueprint: buildBlueprint({
                     kind: input.kind,
@@ -684,7 +734,118 @@ export const storyRouter = router({
                     arc: input.arc,
                     sensitivities: profile.sensitivities,
                     template,
+                    storyline:
+                        input.storyline ??
+                        storedStoryline(thread?.storyline) ??
+                        undefined,
+                    locked: storedLock(thread),
                 }),
+            };
+        }),
+
+    /**
+     * Editing the Storyline on the Blueprint (SM5): the premise and the
+     * Takeaway, inline, for free.
+     *
+     * A text operation only — no model is called, nothing is generated and
+     * no Credit moves. Both fields meet the gate an Arc line meets, on the
+     * way in:
+     *
+     *   - a line that trips Crisis Routing is refused, as a Guardian's
+     *     correction that trips it is, and the Storyline is not changed;
+     *   - a premise that fails any other check is refused with the reason,
+     *     and the previous premise stands;
+     *   - a Takeaway that fails is replaced by the Shape's plain one, and
+     *     the Guardian is shown what was kept.
+     *
+     * A locked Story carries no Takeaway, so setting one is refused; its
+     * premise is still the Guardian's to edit. The result is written to the
+     * thread, which is what both Blueprints read and what `start` and
+     * `film.generate` freeze; the checks run again there.
+     */
+    editStoryline: childProcedure
+        .input(
+            z.object({
+                conversationId: z.string().min(1),
+                edit: storylineEditSchema,
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const thread = await threadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
+            if (
+                thread.storyId ||
+                thread.status === "started" ||
+                thread.status === "routed"
+            ) {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This plan has already been made into a story, so it cannot be changed",
+                });
+            }
+            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
+            const current =
+                storedStoryline(thread.storyline) ??
+                plainStoryline(profile.name, storedLock(thread));
+
+            const { premise, takeaway } = input.edit;
+            for (const line of [premise, takeaway]) {
+                if (line !== undefined && detectCrisis(line).crisis) {
+                    throw new TRPCError({
+                        code: "BAD_REQUEST",
+                        message: "This was routed to resources, not a Story",
+                    });
+                }
+            }
+            if (takeaway !== undefined) {
+                assertStorylineConfirmable(
+                    { ...current, takeaway },
+                    current.locked,
+                );
+                if (!SHAPES[current.shape].carriesTakeaway) {
+                    throw new TRPCError({
+                        code: "BAD_REQUEST",
+                        message:
+                            "A story about a hard feeling carries no takeaway",
+                    });
+                }
+            }
+            if (premise !== undefined) {
+                const failed = lineRejection(premise, {
+                    maxLength: PREMISE_MAX_LENGTH,
+                    sensitivities: profile.sensitivities,
+                });
+                if (failed) {
+                    throw new TRPCError({
+                        code: "BAD_REQUEST",
+                        message:
+                            failed.reason === "sensitive"
+                                ? `That mentions something on ${profile.name}'s list of things to avoid, so the premise was not changed`
+                                : "That cannot be used as a premise, so it was not changed",
+                    });
+                }
+            }
+
+            const { storyline } = acceptStoryline({
+                proposed: {
+                    shape: current.shape,
+                    premise: premise ?? current.premise,
+                    takeaway: takeaway ?? current.takeaway,
+                },
+                locked: current.locked,
+                sensitivities: profile.sensitivities,
+                childName: profile.name,
+            });
+            await saveThread(ctx.db, thread.id, { storyline });
+            return {
+                storyline,
+                /** The Takeaway asked for was replaced by the plain one. */
+                takeawayReplaced:
+                    takeaway !== undefined && storyline.takeaway !== takeaway,
             };
         }),
 
@@ -704,7 +865,7 @@ export const storyRouter = router({
      * every time the Brief or a family word changes. Only asking the agent
      * to think again comes back here.
      *
-     * What bounds the agent: `composedArcSchemaFor` fixes the page count
+     * What bounds the agent: `composerOutputSchemaFor` fixes the page count
      * exactly, so a Short Story is a complete arc in six pages and never a
      * long one cut off (ADR 0004); `acceptArc` fills anything missing from
      * the plain arc, so the count holds whatever comes back; and
@@ -715,6 +876,10 @@ export const storyRouter = router({
      *
      * A revision carries a Guardian's own words, so it is gated exactly as a
      * Conversation turn is, before it reaches the agent.
+     *
+     * The agent also chooses the Story's Shape and writes its premise and
+     * Takeaway (SM3), within the heavy-topic lock decided here. The
+     * Storyline and the lock are written to the thread with the Arc.
      */
     plan: childProcedure
         .input(
@@ -733,6 +898,8 @@ export const storyRouter = router({
                     .object({
                         instruction: revisionSchema,
                         current: composedArcSchema,
+                        /** The Storyline read with that plan. */
+                        storyline: storylineInputSchema.optional(),
                     })
                     .optional(),
             }),
@@ -797,13 +964,26 @@ export const storyRouter = router({
                 }
             }
 
-            let proposed: unknown;
+            /**
+             * The heavy-topic lock (SM3), decided here on the server and
+             * kept on the thread. A locked Story is composed with Hard
+             * feeling's instructions only, and a composition that comes back
+             * as any other Shape is not used at all: its invented events
+             * are exactly what the lock exists to keep out.
+             */
+            const { locked, topic } = await decideLock(ctx.ai, thread, {
+                requestId: ctx.requestId,
+            });
+
+            let proposed: ProposedComposition | undefined;
             try {
                 const { value } = await ctx.ai.text.generate(
                     {
                         role: "text.bulk",
-                        schema: composedArcSchemaFor(input.kind),
-                        system: COMPOSE_SYSTEM,
+                        schema: composerOutputSchemaFor(input.kind),
+                        system: composeSystem(
+                            locked ? [HARD_FEELING] : SHAPE_IDS,
+                        ),
                         prompt: composePrompt({
                             child: {
                                 name: profile.name,
@@ -819,6 +999,7 @@ export const storyRouter = router({
                                 ? {
                                       instruction: input.revision.instruction,
                                       current: input.revision.current.beats,
+                                      storyline: input.revision.storyline,
                                   }
                                 : undefined,
                         }),
@@ -829,23 +1010,27 @@ export const storyRouter = router({
             } catch (error) {
                 /**
                  * A Blueprint that could not be composed is still a
-                 * Blueprint: the plain arc is generic and a Guardian can
-                 * correct it. Failing the whole screen over the agent would
-                 * make the front door less reliable than the shelf it
-                 * replaced.
+                 * Blueprint: the plain arc of its Shape is generic and a
+                 * Guardian can correct it. Failing the whole screen over the
+                 * agent would make the front door less reliable than the
+                 * shelf it replaced. When the contract refused an answer
+                 * that did name a Shape, that Shape's plain arc is used.
                  */
                 await audit("failed", {
                     error: error instanceof Error ? error.message : "unknown",
                 });
+                proposed = { shape: shapeNamedBy(error) };
+            }
+            if (locked && proposed?.shape !== HARD_FEELING) {
                 proposed = undefined;
             }
 
+            const shape = parseShapeId(proposed?.shape) ?? HARD_FEELING;
             const { arc, composed } = acceptArc({
                 kind: input.kind,
-                proposed: proposed as
-                    | { title?: unknown; beats?: readonly unknown[] }
-                    | undefined,
+                proposed,
                 childName: profile.name,
+                shape,
             });
 
             const blueprint = buildBlueprint({
@@ -858,6 +1043,8 @@ export const storyRouter = router({
                 // Said rather than guessed: this is the one place that knows
                 // whether an agent actually wrote anything.
                 composed,
+                storyline: proposed,
+                locked,
             });
 
             await audit("succeeded", {
@@ -865,27 +1052,32 @@ export const storyRouter = router({
                 rejected: blueprint.rejected,
                 title: blueprint.title,
                 arc: blueprint.arc,
+                storyline: blueprint.storyline,
+                topic,
             });
 
             const arcShown = arcFromBlueprint(blueprint);
             if (thread) {
                 // What was shown is what the thread remembers, so coming
                 // back to this URL shows the same plan rather than writing
-                // a second one.
+                // a second one. The Storyline carries the lock with it.
                 await saveThread(ctx.db, thread.id, {
                     arc: arcShown,
                     brief: input.brief,
+                    storyline: blueprint.storyline,
                 });
             }
 
             return {
                 blueprint,
                 /**
-                 * The Arc as it survived its checks. The browser carries
-                 * this back to `blueprint` and `start`, so what it holds is
-                 * always what was shown — never a line already refused.
+                 * The Arc and the Storyline as they survived their checks.
+                 * The browser carries these back to `blueprint` and
+                 * `start`, so what it holds is always what was shown —
+                 * never a line already refused.
                  */
                 arc: arcShown,
+                storyline: blueprint.storyline,
             };
         }),
 
@@ -903,7 +1095,10 @@ export const storyRouter = router({
      * Blueprint's arc *is* what generation reads.
      *
      * Every line is re-checked against this Child's Sensitivities on the way
-     * in, by `buildBlueprint`.
+     * in, by `buildBlueprint`. The Storyline is too, and the heavy-topic
+     * lock is enforced again against the thread (SM3): a confirm asking a
+     * locked Story for another Shape or a Takeaway is refused before
+     * anything is created.
      */
     start: childProcedure
         .input(
@@ -913,6 +1108,8 @@ export const storyRouter = router({
                 arc: composedArcSchema,
                 /** The thread this Story came out of, when there was one. */
                 conversationId: z.string().min(1).nullish(),
+                /** The Storyline as confirmed; the thread's when absent. */
+                storyline: storylineInputSchema.optional(),
             }),
         )
         .mutation(async ({ ctx, input }) => {
@@ -949,6 +1146,9 @@ export const storyRouter = router({
             // than trusted from the browser.
             const situation = thread ? situationFrom(thread.transcript) : "";
 
+            const locked = storedLock(thread);
+            assertStorylineConfirmable(input.storyline, locked);
+
             const blueprint = buildBlueprint({
                 kind: input.kind,
                 brief: input.brief,
@@ -956,6 +1156,11 @@ export const storyRouter = router({
                 arc: input.arc,
                 sensitivities: profile.sensitivities,
                 template,
+                storyline:
+                    input.storyline ??
+                    storedStoryline(thread?.storyline) ??
+                    undefined,
+                locked,
             });
 
             // Dry-run: the same call generation will make, so an Arc that

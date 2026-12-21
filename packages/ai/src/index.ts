@@ -5,9 +5,16 @@ export {
     imageModel,
     speechModel,
     type ImageModelEntry,
+    type ImageSizing,
     type SpeechModelEntry,
 } from "./catalog";
 export { createAi } from "./create";
+export {
+    FAL_ASPECT_RATIOS,
+    falImageInput,
+    nearestAspectRatio,
+    type FalAspectRatio,
+} from "./fal-input";
 export {
     createFakeAi,
     type FakeAi,
@@ -21,6 +28,7 @@ export {
     estimateImageCost,
     estimateSpeechCost,
     estimateTextCost,
+    imageRateFor,
     isTextRole,
     speechRateFor,
     type ImageRate,

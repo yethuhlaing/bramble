@@ -19,6 +19,7 @@ import type {
     GalleryScenario,
     LoadedConversation,
     StoryBrief,
+    StorylineView,
     ThreadSummary,
 } from "@/types/stories";
 import { useTRPC, useTRPCClient } from "@/utils/trpc";
@@ -102,6 +103,13 @@ type Overlay =
     | { kind: "routed"; resources: readonly ResourceLink[] }
     | { kind: "templates" }
     | { kind: "filling"; scenario: GalleryScenario };
+
+/** The Storyline as the routers take it back: the lock is never sent. */
+function storylineInput(storyline: StorylineView | null) {
+    if (!storyline) return undefined;
+    const { shape, premise, takeaway } = storyline;
+    return { shape, premise, takeaway };
+}
 
 export default function StoryFlow({
     children,
@@ -221,6 +229,13 @@ export default function StoryFlow({
     );
     const [arc, setArc] = useState<ComposedArc | null>(
         (conversation?.arc as ComposedArc | null) ?? null,
+    );
+    /**
+     * The Storyline written with the plan (SM3): the thread keeps it, with
+     * the heavy-topic lock, and edits are written back there (SM5).
+     */
+    const [storyline, setStoryline] = useState<StorylineView | null>(
+        conversation?.storyline ?? null,
     );
     /** The Template this began from, if any. Provenance, nothing more. */
     const [templateId, setTemplateId] = useState<string | null>(
@@ -403,6 +418,7 @@ export default function StoryFlow({
                             setTalkNote(undefined);
                             setTemplateId(null);
                             setArc(null);
+                            setStoryline(null);
                             // A conversation that got here again is a new
                             // telling: the plan is written from what was
                             // said, and more has been said.
@@ -451,6 +467,7 @@ export default function StoryFlow({
         setBrief(filled);
         setTemplateId(scenarioId);
         setArc(null);
+        setStoryline(null);
         planned.current = false;
         setPlanEpoch((epoch) => epoch + 1);
         setPlanOpen(true);
@@ -480,10 +497,15 @@ export default function StoryFlow({
             conversationId,
             revision:
                 revisionInstruction && arc
-                    ? { instruction: revisionInstruction, current: arc }
+                    ? {
+                          instruction: revisionInstruction,
+                          current: arc,
+                          storyline: storylineInput(storyline),
+                      }
                     : undefined,
         });
         setArc(result.arc);
+        setStoryline(result.storyline);
     }
 
     /**
@@ -504,6 +526,7 @@ export default function StoryFlow({
         setTurnsLeft(null);
         setTalkNote(undefined);
         setArc(null);
+        setStoryline(null);
         planned.current = false;
         setPlanEpoch((epoch) => epoch + 1);
         setPlanOpen(true);
@@ -562,6 +585,7 @@ export default function StoryFlow({
             brief,
             arc,
             conversationId,
+            storyline: storylineInput(storyline),
         });
         await generate.mutateAsync({ childId, storyId: story.id });
         router.push(`/stories/${story.id}?child=${childId}`);
@@ -725,8 +749,11 @@ export default function StoryFlow({
                         onFormChange={pickForm}
                         childId={childId}
                         child={child}
+                        conversationId={conversationId}
                         brief={brief}
                         arc={arc}
+                        storyline={storyline}
+                        onStorylineChange={setStoryline}
                         templateId={templateId}
                         // Only a Template carries a notice: a Story composed
                         // from a conversation has no catalogue entry to

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { HARD_FEELING, SHAPES, type ShapeId } from "./shape";
 import {
     AGE_BANDS,
     SHORT_SKELETON_BEAT_COUNT,
@@ -107,87 +108,14 @@ export function composedArcSchemaFor(kind: SkeletonKind) {
  * the same degradation rule the composed Blueprint has always had, now that
  * there is no authored Scenario prose to fall back to.
  *
- * The movement is the one a therapeutic picture book makes: an ordinary
- * world, a change, the feeling the change brings, being met in it, a try,
- * and a new ordinary that is not a return to the old one. The Full arc is
- * the same movement with room around the middle, which is where the length
- * is earned.
+ * Each Shape authors its own (`shape.ts`). Without a Shape it is Hard
+ * feeling's: the movement every Story made before Shapes existed.
  */
-const SHORT_FALLBACK: ArcBeat[] = [
-    {
-        id: "ordinary-world",
-        label: "Ordinary world",
-        line: "A day that looks like all the other days, and the small things that make it theirs.",
-    },
-    {
-        id: "something-changes",
-        label: "Something changes",
-        line: "The thing this story is about arrives, and the ordinary day bends around it.",
-    },
-    {
-        id: "the-feeling",
-        label: "The feeling",
-        line: "The feeling that comes with it, named plainly and not argued with.",
-    },
-    {
-        id: "someone-notices",
-        label: "Someone notices",
-        line: "Someone sits down beside them, stays, and does not hurry it.",
-    },
-    {
-        id: "the-try",
-        label: "The try",
-        line: "They try the small, possible thing — not the brave thing, the possible one.",
-    },
-    {
-        id: "a-new-ordinary",
-        label: "A new ordinary",
-        line: "The day settles into a shape that holds them, changed and still theirs.",
-    },
-];
-
-const FULL_FALLBACK: ArcBeat[] = [
-    SHORT_FALLBACK[0]!,
-    {
-        id: "a-change-is-coming",
-        label: "A change is coming",
-        line: "Something is different before anyone says so, and they notice it first.",
-    },
-    SHORT_FALLBACK[1]!,
-    {
-        id: "the-questions",
-        label: "The questions",
-        line: "The easy questions come out first, and one harder one stays underneath.",
-    },
-    SHORT_FALLBACK[2]!,
-    {
-        id: "the-waiting",
-        label: "The waiting",
-        line: "Waiting takes its own time, the way it does when something big is at the end of it.",
-    },
-    {
-        id: "the-wobble",
-        label: "The wobble",
-        line: "The feeling gets bigger than they are, in the way it does at the worst moment.",
-    },
-    SHORT_FALLBACK[3]!,
-    {
-        id: "saying-it-out-loud",
-        label: "Saying it out loud",
-        line: "They say the hard thing out loud, and nothing breaks.",
-    },
-    SHORT_FALLBACK[4]!,
-    {
-        id: "something-of-their-own",
-        label: "Something of their own",
-        line: "They find the part of this that belongs to them alone.",
-    },
-    SHORT_FALLBACK[5]!,
-];
-
-/** The plain arc for a kind, with the exact Beat count that kind requires. */
-export function fallbackArc(kind: SkeletonKind): ArcBeat[] {
-    return kind === "full" ? [...FULL_FALLBACK] : [...SHORT_FALLBACK];
+export function fallbackArc(
+    kind: SkeletonKind,
+    shape: ShapeId = HARD_FEELING,
+): ArcBeat[] {
+    return SHAPES[shape].arcs[kind].map((beat) => ({ ...beat }));
 }
 
 /** The working title a Story gets when composition did not supply one. */
@@ -247,9 +175,11 @@ export function acceptArc(input: {
     kind: SkeletonKind;
     proposed: { title?: unknown; beats?: readonly unknown[] } | undefined;
     childName: string;
+    /** Whose plain arc fills a gap. Hard feeling when not said. */
+    shape?: ShapeId;
 }): { arc: ComposedArc; composed: boolean } {
     const { kind, proposed, childName } = input;
-    const fallback = fallbackArc(kind);
+    const fallback = fallbackArc(kind, input.shape);
     const count = ARC_BEAT_COUNTS[kind];
     const seen = new Set<string>();
     let composed = false;

@@ -9,7 +9,13 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { child } from "./child";
-import { scenario, story, type StoryBrief, type StoryForm } from "./story";
+import {
+    scenario,
+    story,
+    type StoryBrief,
+    type StoryForm,
+    type StoryStoryline,
+} from "./story";
 
 /**
  * A Conversation: one thread between a Guardian and the product, kept.
@@ -86,6 +92,14 @@ export const storyConversation = pgTable(
          * reopening a thread at the Blueprint costs no model call.
          */
         arc: jsonb("arc").$type<unknown>(),
+        /**
+         * The Storyline written with that plan (SM3): Shape, premise,
+         * Takeaway, and the heavy-topic lock the server decided. The lock
+         * lives here, never in a browser, so a confirm can be checked
+         * against it. Edits to the premise and the Takeaway (SM5) are
+         * written back here. Null until a plan is written.
+         */
+        storyline: jsonb("storyline").$type<StoryStoryline>(),
         /**
          * The Film's choices (ADR 0013), on a Film thread only. A Film is
          * made blind, so every Story Setting, the Voice and the Ambience

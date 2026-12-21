@@ -156,7 +156,7 @@ describe("platform wiring", () => {
     });
 
     it("resolves model roles, respecting explicit overrides", async () => {
-        const { createFakeAi } = await import("@bramble/ai");
+        const { createFakeAi, DEFAULT_REGISTRY } = await import("@bramble/ai");
         const { createFakeStorage } = await import("@bramble/storage");
 
         const defaults = createFakeAi({ storage: createFakeStorage() });
@@ -168,7 +168,9 @@ describe("platform wiring", () => {
         });
         expect(overridden.resolve("text.quality")).toBe("gemini-next");
         // An unset override leaves the registry default alone.
-        expect(overridden.resolve("image.bulk")).toBe("fal-ai/flux-2/edit");
+        expect(overridden.resolve("image.bulk")).toBe(
+            DEFAULT_REGISTRY.image["image.bulk"].model,
+        );
     });
 
     it("rejects an event payload that does not match its registered schema", async () => {

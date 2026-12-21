@@ -101,6 +101,12 @@ export type PlannedPage = {
      * it writes the Scene Note and the illustrator when it draws.
      */
     framing: Framing;
+    /**
+     * The Storyline's Takeaway (SM4), on the last Page only: the writer is
+     * told to have the Hero say or think it. Absent on every other Page and
+     * on a Story whose Shape carries none.
+     */
+    takeaway?: string;
 };
 
 export type PagePlan = {
@@ -397,7 +403,24 @@ export type PagePlanOptions = {
      * always asked for.
      */
     settings?: StorySettings;
+    /**
+     * The confirmed Storyline's Takeaway (SM4). Given to the last Page's
+     * writer and no other, to be rendered as the Hero's own words. Omitted
+     * for a Hard feeling Story, whose last Page is planned as it always was.
+     */
+    takeaway?: string | null;
 };
+
+/**
+ * How the last Page's writer is handed the Takeaway: as the Hero's own
+ * line, never as the narrator's comment on the story.
+ */
+function takeawayGuidance(heroName: string, takeaway: string): string {
+    return [
+        `End this page with ${heroName} saying or thinking this thought, in ${heroName}'s own words: "${takeaway}"`,
+        `It belongs to ${heroName}. The narrator never states it, explains it or turns it into a lesson for the reader.`,
+    ].join("\n");
+}
 
 /**
  * Whether a Variant contributes any text of its own, or is a bare slot.
@@ -421,6 +444,8 @@ export function buildPagePlan(
     const available = deriveVariables(profile, intake);
     const steers = options.steers ?? {};
     const lexicon = profile.lexicon ?? [];
+    const takeaway = options.takeaway?.trim() || undefined;
+    const lastIndex = skeleton.beats.length - 1;
 
     const pages = skeleton.beats.map((beat, index): PlannedPage => {
         const variant = chooseVariant(beat, profile.ageBand, available);
@@ -460,42 +485,48 @@ export function buildPagePlan(
         const composedPage =
             isBareSlot(variant.guidance) && steer !== undefined;
         const framing = framingFor(index + 1);
+        const pageTakeaway = index === lastIndex ? takeaway : undefined;
+
+        const prompt = composedPage
+            ? buildComposedPrompt(
+                  index + 1,
+                  skeleton.beats.length,
+                  steer,
+                  // Every variable, not the Beat's: a composed Beat
+                  // references none, so the page would otherwise be
+                  // written without knowing the Child's name.
+                  available,
+                  profile.readingLevel,
+                  lexicon,
+                  options.context,
+                  options.settings,
+                  framing,
+              )
+            : buildPrompt(
+                  template,
+                  slots,
+                  variables,
+                  profile.readingLevel,
+                  lexicon,
+                  steer,
+                  options.settings,
+                  framing,
+              );
 
         return {
             pageNumber: index + 1,
             beatId: beat.id,
             variantId: variant.id,
-            prompt: composedPage
-                ? buildComposedPrompt(
-                      index + 1,
-                      skeleton.beats.length,
-                      steer,
-                      // Every variable, not the Beat's: a composed Beat
-                      // references none, so the page would otherwise be
-                      // written without knowing the Child's name.
-                      available,
-                      profile.readingLevel,
-                      lexicon,
-                      options.context,
-                      options.settings,
-                      framing,
-                  )
-                : buildPrompt(
-                      template,
-                      slots,
-                      variables,
-                      profile.readingLevel,
-                      lexicon,
-                      steer,
-                      options.settings,
-                      framing,
-                  ),
+            prompt: pageTakeaway
+                ? `${prompt}\n\n${takeawayGuidance(profile.name, pageTakeaway)}`
+                : prompt,
             template,
             slots,
             variables,
             lexicon,
             framing,
             ...(steer ? { steer } : {}),
+            ...(pageTakeaway ? { takeaway: pageTakeaway } : {}),
         };
     });
 

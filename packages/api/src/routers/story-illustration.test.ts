@@ -1,7 +1,9 @@
+import { DEFAULT_REGISTRY } from "@bramble/ai";
 import { generationEvent } from "@bramble/db/schema/generation";
 import { page, story } from "@bramble/db/schema/story";
 import type { StepRunner } from "@bramble/jobs";
 import { and, asc, eq } from "drizzle-orm";
+import { FORMATS, IMAGE_SIZE_BY_FORMAT } from "@bramble/story";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
@@ -11,6 +13,7 @@ import {
     pageTextOf,
     sceneNoteOf,
     startComposedStory,
+    STORY_BRIEF,
     STORY_ARC,
     STORY_BACK_MATTER,
     STORY_COVER_SCENE_NOTE,
@@ -125,6 +128,29 @@ describe("story illustration and Cover (S8)", () => {
             STORY_ARC.beats.length,
         );
         expect(kinds.filter((k) => k === "cover")).toHaveLength(1);
+    });
+
+    it("draws every Page and the Cover with the bound page-art model, at each Format's size (SM1)", async () => {
+        for (const format of FORMATS) {
+            h.ai.reset();
+            const child = await h.caller.child.create(STORY_PROFILE);
+            await h.caller.characterSheet.generate({ childId: child.id });
+            const draft = await h.caller.story.start({
+                ...startComposedStory(child.id),
+                brief: { ...STORY_BRIEF, settings: { format } },
+            });
+            await generate(child.id, draft.id);
+
+            const bulk = h.ai.imageCalls.filter((c) => c.role === "image.bulk");
+            expect(bulk).toHaveLength(STORY_ARC.beats.length + 1);
+            for (const call of bulk) {
+                // Whatever `roles.ts` binds, with no other change needed.
+                expect(call.model).toBe(
+                    DEFAULT_REGISTRY.image["image.bulk"].model,
+                );
+                expect(call.size).toEqual(IMAGE_SIZE_BY_FORMAT[format]);
+            }
+        }
     });
 
     it("fans out one step per Page illustration within the concurrency ceiling", async () => {

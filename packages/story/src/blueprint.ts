@@ -17,6 +17,11 @@ import { applyLexicon, type LexiconTerm } from "./lexicon";
 import type { Sensitivities } from "./safety";
 import { resolveStorySettings, type StorySettings } from "./settings";
 import type { SkeletonKind } from "./skeleton";
+import {
+    acceptStoryline,
+    type Storyline,
+    type StorylineProposal,
+} from "./storyline";
 
 /**
  * The Blueprint (E17.5): the plan shown before generation — what the Story
@@ -55,6 +60,11 @@ export type BlueprintTemplate = {
 
 export type Blueprint = {
     kind: SkeletonKind;
+    /**
+     * The Shape, premise and Takeaway (SM3), shown above the Arc and frozen
+     * with it. `locked` says the heavy-topic lock holds it to Hard feeling.
+     */
+    storyline: Storyline;
     /** The working title. A Guardian edits it on the Story, after generation. */
     title: string;
     /** What this Story is about, in the Brief's words. */
@@ -81,7 +91,8 @@ export type Blueprint = {
      */
     settings: StorySettings;
     /**
-     * Composed lines that did not survive `acceptComposed`, with why. Never
+     * Composed lines that did not survive their checks, with why: Arc lines
+     * by Beat id, and the Storyline's as `premise` or `takeaway`. Never
      * shown to a Guardian — the plain line simply stands in its place — but
      * recorded, because a rejected line is the signal that an agent is
      * drifting towards something a Child must not read.
@@ -141,6 +152,17 @@ export type BlueprintInput = {
      * agent wrote.
      */
     composed?: boolean;
+    /**
+     * The Storyline proposed for it, by the composer or handed back by a
+     * browser. Untrusted, like the Arc: re-checked here.
+     */
+    storyline?: StorylineProposal;
+    /**
+     * The heavy-topic lock, as the server decided it. Never read from a
+     * browser. Defaults to locked, so a caller that does not know cannot
+     * produce a Story told as anything but Hard feeling.
+     */
+    locked?: boolean;
 };
 
 /**
@@ -156,7 +178,14 @@ export type BlueprintInput = {
  */
 export function buildBlueprint(input: BlueprintInput): Blueprint {
     const lexicon = input.profile.lexicon ?? [];
-    const plain = fallbackArc(input.kind);
+    const accepted = acceptStoryline({
+        proposed: input.storyline,
+        locked: input.locked ?? true,
+        sensitivities: input.sensitivities,
+        childName: input.profile.name,
+    });
+    const { shape } = accepted.storyline;
+    const plain = fallbackArc(input.kind, shape);
 
     /**
      * The page count is the kind's, always. The Arc arrives from a browser
@@ -173,6 +202,7 @@ export function buildBlueprint(input: BlueprintInput): Blueprint {
                   kind: input.kind,
                   proposed: input.arc,
                   childName: input.profile.name,
+                  shape,
               }).arc;
 
     /**
@@ -229,6 +259,7 @@ export function buildBlueprint(input: BlueprintInput): Blueprint {
 
     return {
         kind: input.kind,
+        storyline: accepted.storyline,
         title: arcInput.title.trim() || fallbackTitle(input.profile.name),
         summary: input.brief.summary,
         template: input.template ?? null,
@@ -242,7 +273,7 @@ export function buildBlueprint(input: BlueprintInput): Blueprint {
         lexicon: [...lexicon],
         notes: [...input.brief.notes],
         composed,
-        rejected,
+        rejected: [...accepted.rejected, ...rejected],
         settings: resolveStorySettings(input.brief.settings),
     };
 }
@@ -261,11 +292,19 @@ export function plainBlueprint(input: {
     profile: EngineProfile;
     sensitivities?: Sensitivities;
     template?: BlueprintTemplate | null;
+    storyline?: StorylineProposal;
+    locked?: boolean;
 }): Blueprint {
+    const { shape } = acceptStoryline({
+        proposed: input.storyline,
+        locked: input.locked ?? true,
+        childName: input.profile.name,
+    }).storyline;
     const { arc } = acceptArc({
         kind: input.kind,
         proposed: undefined,
         childName: input.profile.name,
+        shape,
     });
     return buildBlueprint({ ...input, arc, composed: false });
 }

@@ -42,6 +42,13 @@ export type BriefNote = { label: string; value: string };
  */
 export type ComposedArc = StoryPlanOutput["arc"];
 
+/**
+ * The Storyline (SM3): Shape, premise, Takeaway and the heavy-topic lock,
+ * as the server last checked it. The browser carries it back to
+ * `story.blueprint` and `story.start` beside the Arc.
+ */
+export type StorylineView = StoryPlanOutput["storyline"];
+
 /** The Blueprint as the screen renders it (E17.5). */
 export type BlueprintView = StoryBlueprintOutput["blueprint"];
 

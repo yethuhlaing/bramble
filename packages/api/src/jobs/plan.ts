@@ -7,6 +7,7 @@ import {
     resolveStorySettings,
     skeletonFromArc,
     steersFrom,
+    takeawayOf,
     type EngineProfile,
     type PagePlan,
 } from "@bramble/story";
@@ -61,6 +62,9 @@ export async function rebuildPagePlan(
                     storyRow.blueprint?.settings ?? storyRow.brief?.settings,
                     storyRow.createdAt,
                 ),
+                // The last Page is rewritten with the Takeaway again; any
+                // other Page never sees it (SM4).
+                takeaway: takeawayOf(storyRow.blueprint?.storyline),
                 context: {
                     title:
                         storyRow.blueprint?.title ??

@@ -7,6 +7,7 @@ import {
     type EngineProfile,
 } from "./engine";
 import type { Skeleton } from "./skeleton";
+import { fallbackArc, skeletonFromArc } from "./arc";
 
 /**
  * The rendering half of the engine is pure: the same Skeleton, Profile
@@ -208,5 +209,43 @@ describe("buildPagePlan", () => {
                 buildPagePlan(skeleton, profileWithDog, intake),
             );
         });
+    });
+});
+
+describe("buildPagePlan — the Takeaway (SM4)", () => {
+    const hero = {
+        name: "Ayla",
+        pronouns: "she/her",
+        ageBand: "5-7" as const,
+        readingLevel: "early_reader" as const,
+        familyStructure: "single_parent",
+        worldDetails: {},
+    };
+    const arc = fallbackArc("short", "challenge");
+    const plan = (takeaway?: string | null) =>
+        buildPagePlan(
+            skeletonFromArc(arc, "short"),
+            hero,
+            {},
+            {
+                steers: Object.fromEntries(arc.map((b) => [b.id, b.line])),
+                takeaway,
+            },
+        );
+
+    it("gives the Takeaway to the last Page's writer and no other", () => {
+        const { pages } = plan("I can try again.");
+        expect(pages.at(-1)!.takeaway).toBe("I can try again.");
+        expect(pages.at(-1)!.prompt).toContain("I can try again.");
+        for (const page of pages.slice(0, -1)) {
+            expect(page.takeaway).toBeUndefined();
+            expect(page.prompt).not.toContain("I can try again.");
+        }
+    });
+
+    it("plans every Page exactly as before when there is no Takeaway", () => {
+        expect(plan(null)).toEqual(plan());
+        expect(plan("  ")).toEqual(plan());
+        expect(plan().pages.every((page) => !("takeaway" in page))).toBe(true);
     });
 });

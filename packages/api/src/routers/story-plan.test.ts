@@ -36,6 +36,16 @@ const beat = (n: number) => ({
 
 const SIX = Array.from({ length: 6 }, (_, index) => beat(index + 1));
 
+/**
+ * The Storyline half of a composition (SM3). These tests were written
+ * against Hard feeling, which carries no Takeaway.
+ */
+const HARD_FEELING_STORYLINE = {
+    shape: "hard_feeling",
+    premise: "Ayla is nervous about the deep end.",
+    takeaway: "",
+};
+
 describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
     let h: AuthedHarness;
 
@@ -81,7 +91,11 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
 
     it("writes a plan for this child, from what the parent actually said", async () => {
         const child = await createChild();
-        h.ai.stubText(COMPOSE_KEY, { title: "The Deep End", beats: SIX });
+        h.ai.stubText(COMPOSE_KEY, {
+            ...HARD_FEELING_STORYLINE,
+            title: "The Deep End",
+            beats: SIX,
+        });
 
         // The Guardian's own words come from the thread now, not from the
         // caller: the Conversation is kept, so `plan` reads it rather than
@@ -109,6 +123,7 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
     it("cannot run the Story short or long (ADR 0004)", async () => {
         const child = await createChild();
         h.ai.stubText(COMPOSE_KEY, {
+            ...HARD_FEELING_STORYLINE,
             title: "Too short",
             beats: SIX.slice(0, 2),
         });
@@ -129,6 +144,7 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
     it("keeps the agent's order, and makes duplicate ids unique rather than dropping a page", async () => {
         const child = await createChild();
         h.ai.stubText(COMPOSE_KEY, {
+            ...HARD_FEELING_STORYLINE,
             title: "The Deep End",
             beats: SIX.map((step) => ({ ...step, id: "same" })),
         });
@@ -150,6 +166,7 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
             },
         });
         h.ai.stubText(COMPOSE_KEY, {
+            ...HARD_FEELING_STORYLINE,
             title: "The Deep End",
             beats: SIX.map((step, index) =>
                 index === 2
@@ -214,6 +231,7 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
         const instruction = "Gentler at the end, please.";
         h.ai.stubText(instruction, ALLOW);
         h.ai.stubText(COMPOSE_KEY, {
+            ...HARD_FEELING_STORYLINE,
             title: "The Deep End",
             beats: SIX.map((step, index) =>
                 index === 5
@@ -243,7 +261,11 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
 
     it("plans a Template's Brief with no conversation behind it", async () => {
         const child = await createChild();
-        h.ai.stubText(COMPOSE_KEY, { title: "The Deep End", beats: SIX });
+        h.ai.stubText(COMPOSE_KEY, {
+            ...HARD_FEELING_STORYLINE,
+            title: "The Deep End",
+            beats: SIX,
+        });
 
         const result = await plan(child.id, {
             brief: {
@@ -263,7 +285,11 @@ describe("story router — composing the Blueprint (E17.5, ADR 0009)", () => {
 
     it("carries the confirmed plan into the Story and into the page it plans", async () => {
         const child = await createChild();
-        h.ai.stubText(COMPOSE_KEY, { title: "The Deep End", beats: SIX });
+        h.ai.stubText(COMPOSE_KEY, {
+            ...HARD_FEELING_STORYLINE,
+            title: "The Deep End",
+            beats: SIX,
+        });
         const planned = await plan(child.id);
 
         const started = await h.caller.story.start({

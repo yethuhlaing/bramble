@@ -7,7 +7,7 @@ import {
     estimateTextCost,
     DEFAULT_RATES,
 } from "./cost";
-import { AiError, type FailureKind } from "./retry";
+import { AiError, AiParseError, type FailureKind } from "./retry";
 import {
     resolveRegistry,
     type ModelRole,
@@ -21,6 +21,7 @@ import type {
     GenerateImageResult,
     GenerateTextInput,
     GenerateTextResult,
+    ImageSize,
     ModelCallRecord,
     ModelCallSink,
     SpeakInput,
@@ -37,8 +38,11 @@ export type FakeTextCall = {
 
 export type FakeImageCall = {
     role: string;
+    /** The model the role resolved to: what the real client would call. */
+    model: string;
     prompt: string;
     requestId: string;
+    size?: ImageSize;
     referenceImageUrls?: string[];
 };
 
@@ -367,9 +371,13 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
 
                 const parsed = input.schema.safeParse(raw);
                 if (!parsed.success) {
-                    throw new AiError(
-                        "invalid_request",
+                    // The real client's error, raw value included, so a
+                    // caller that reads what the model did return can be
+                    // tested against the fake.
+                    throw new AiParseError(
                         `fake ai: stubbed value does not satisfy the supplied schema: ${JSON.stringify(parsed.error.issues)}`,
+                        raw,
+                        parsed.error,
                     );
                 }
 
@@ -432,14 +440,15 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                 input: GenerateImageInput,
                 context: CallContext,
             ): Promise<GenerateImageResult> {
+                const resolvedModel = registry.image[input.role].model;
                 imageCalls.push({
                     role: input.role,
+                    model: resolvedModel,
                     prompt: input.prompt,
                     requestId: context.requestId,
+                    size: input.size,
                     referenceImageUrls: input.referenceImageUrls,
                 });
-
-                const resolvedModel = registry.image[input.role].model;
                 const bucket = input.bucket ?? "public";
 
                 try {

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "da9e3eb8-97ed-4cad-906d-5daac6e3a01e",
+  "prevIds": [
+    "033507c0-c411-4112-930e-916122b2fc3f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "story_conversation",
+        "storyline"
+      ],
+      "writes": [
+        "s|col|public.story_conversation.storyline",
+        "n|col|public.story_conversation.storyline",
+        "e|col|public.story_conversation.storyline"
+      ],
+      "reads": [
+        "n|tbl|public.story_conversation",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "story_conversation",
+        "name": "storyline",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

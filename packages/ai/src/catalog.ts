@@ -18,12 +18,20 @@ import type { ImageRate, SpeechRate } from "./cost";
  * vary a lot in listening, and the garbled lettering that reaches a page
  * comes from the model ignoring it, not from the prompt.
  */
+/**
+ * How an endpoint is told the picture's shape: a pixel `image_size`, or an
+ * `aspect_ratio` from fal's fixed list. See `fal-input.ts`.
+ */
+export type ImageSizing = "image_size" | "aspect_ratio";
+
 export type ImageModelEntry = {
     /** fal endpoint id, e.g. "fal-ai/flux-2/edit". */
     id: string;
     label: string;
     /** Whether it takes `image_urls` (the Character Sheet reference). */
     editsFromReference: boolean;
+    /** Which size field the endpoint accepts. Endpoints do not share one. */
+    sizing: ImageSizing;
     price: ImageRate;
     /** Rough cost of one portrait page (768×1024 ≈ 0.8 MP), USD. */
     approxPerPageUsd: number;
@@ -37,6 +45,7 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
         id: "fal-ai/flux-2/edit",
         label: "FLUX.2 [dev] edit",
         editsFromReference: true,
+        sizing: "image_size",
         price: { unit: "megapixel", usd: 0.021 },
         approxPerPageUsd: 0.04,
         obeysNoText: "low",
@@ -46,6 +55,7 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
         id: "fal-ai/flux-2-pro/edit",
         label: "FLUX.2 [pro] edit",
         editsFromReference: true,
+        sizing: "image_size",
         price: { unit: "megapixel", usd: 0.03 },
         approxPerPageUsd: 0.06,
         obeysNoText: "medium",
@@ -55,15 +65,17 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
         id: "fal-ai/nano-banana/edit",
         label: "Nano Banana (Gemini 2.5 Flash Image) edit",
         editsFromReference: true,
+        sizing: "aspect_ratio",
         price: { unit: "image", usd: 0.039 },
         approxPerPageUsd: 0.039,
         obeysNoText: "high",
-        note: "Flat per-image price regardless of size. Strong at keeping a reference character consistent and at honouring negative instructions like no-text. Slower than FLUX dev.",
+        note: "Flat per-image price regardless of size. Strong at keeping a reference character consistent and at honouring negative instructions like no-text. Slower than FLUX dev. Takes an aspect ratio, not a pixel size. The page model (`image.bulk`).",
     },
     {
         id: "fal-ai/nano-banana-pro",
         label: "Nano Banana Pro",
         editsFromReference: true,
+        sizing: "aspect_ratio",
         price: { unit: "image", usd: 0.15 },
         approxPerPageUsd: 0.15,
         obeysNoText: "high",
@@ -73,6 +85,7 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
         id: "fal-ai/bytedance/seedream/v4/edit",
         label: "Seedream 4 edit",
         editsFromReference: true,
+        sizing: "image_size",
         price: { unit: "image", usd: 0.03 },
         approxPerPageUsd: 0.03,
         obeysNoText: "medium",

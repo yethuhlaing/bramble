@@ -14,6 +14,7 @@ import {
     settingSchema,
     situationFrom,
     skeletonKindSchema,
+    storedStoryline,
     type Blueprint,
 } from "@bramble/story";
 import { TRPCError } from "@trpc/server";
@@ -27,6 +28,7 @@ import {
 } from "../conversation";
 import { childProcedure } from "../procedures/child";
 import { router } from "../index";
+import { storedLock } from "../storyline";
 import { resolveTier } from "../tier";
 import { downloadFileName, EDITION_URL_TTL_SECONDS } from "./edition";
 import {
@@ -262,6 +264,11 @@ async function renderFilmBlueprint(
         arc,
         sensitivities: profile.sensitivities,
         template,
+        // The Storyline and the heavy-topic lock as the plan wrote them and
+        // the Guardian edited them (SM3, SM5), re-checked here, so what
+        // `generate` freezes passed the checks at the moment it was frozen.
+        storyline: storedStoryline(thread.storyline) ?? undefined,
+        locked: storedLock(thread),
     });
     return {
         blueprint: {

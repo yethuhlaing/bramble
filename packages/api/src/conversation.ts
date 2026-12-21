@@ -5,7 +5,11 @@ import {
     type ConversationStatus,
     type ConversationTurn,
 } from "@bramble/db/schema/conversation";
-import type { StoryBrief, StoryForm } from "@bramble/db/schema/story";
+import type {
+    StoryBrief,
+    StoryForm,
+    StoryStoryline,
+} from "@bramble/db/schema/story";
 import {
     briefFromVerdict,
     conversationPrompt,
@@ -145,6 +149,8 @@ export async function saveThread(
         transcript: ConversationTurn[];
         brief: StoryBrief | null;
         arc: unknown;
+        /** The Storyline and its lock (SM3); edited in place by SM5. */
+        storyline: StoryStoryline | null;
         scenarioId: string | null;
         storyId: string | null;
         /** The Form chosen on the Blueprint; `film` for good at the fork. */

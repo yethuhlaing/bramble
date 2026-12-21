@@ -3,6 +3,7 @@ import type { Storage } from "@bramble/storage";
 
 import type { AiConfig } from "./config";
 import { estimateImageCost, type RateTable } from "./cost";
+import { falImageInput } from "./fal-input";
 import {
     AiError,
     classify,
@@ -59,8 +60,9 @@ function extensionFor(contentType: string): string {
 }
 
 /**
- * Image generation calls fal directly. The reference-image parameter is
- * provider-specific and an abstraction would leak it anyway.
+ * Image generation calls fal directly. The reference-image and size
+ * parameters are provider-specific, and differ between fal's own endpoints,
+ * so the request body is built per model by `falImageInput`.
  *
  * There is no style LoRA. The House Style is carried by the prompt and by the
  * Character Sheet every Page is drawn from: a LoRA that is not trained and
@@ -121,27 +123,7 @@ export function createImageAi(deps: CreateImageAiDependencies): ImageAi {
 
                         const response = await fal
                             .subscribe(binding.model, {
-                                input: {
-                                    prompt: input.prompt,
-                                    ...(input.size
-                                        ? {
-                                              image_size: {
-                                                  width: input.size.width,
-                                                  height: input.size.height,
-                                              },
-                                          }
-                                        : {}),
-                                    ...(input.referenceImageUrls?.length
-                                        ? {
-                                              image_urls:
-                                                  input.referenceImageUrls,
-                                          }
-                                        : {}),
-                                    ...(input.seed !== undefined
-                                        ? { seed: input.seed }
-                                        : {}),
-                                    num_images: 1,
-                                },
+                                input: falImageInput(binding.model, input),
                                 abortSignal: signal,
                             })
                             // `classify` already digs fal's own sentence out
@@ -167,8 +149,7 @@ export function createImageAi(deps: CreateImageAiDependencies): ImageAi {
                             });
 
                         const data = response.data as
-                            | { images?: FalImage[] }
-                            | undefined;
+                            { images?: FalImage[] } | undefined;
                         const image = data?.images?.[0];
                         if (!image?.url) {
                             throw new AiError(

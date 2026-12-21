@@ -21,6 +21,7 @@ import type {
     BriefNote,
     ComposedArc,
     StoryBrief,
+    StorylineView,
     TemplateOpening,
 } from "@/types/stories";
 import { useTRPC } from "@/utils/trpc";
@@ -29,6 +30,7 @@ import { FilmChoiceRows } from "./film-choices";
 import { BackLink, Row, SHELL, SHELL_WIDE } from "./furniture";
 import { PlanSketch } from "./plan-sketch";
 import { SettingsStrip } from "./settings-strip";
+import { StorylineRows } from "./storyline-rows";
 
 /**
  * The Blueprint (E17.5, 17.6; ADR 0009): what we understood, before anything
@@ -85,13 +87,16 @@ export function BlueprintStep({
     onFormChange,
     childId,
     child,
+    conversationId,
     brief,
     arc,
+    storyline,
     templateId,
     safety,
     composing,
     working,
     onBriefChange,
+    onStorylineChange,
     onBack,
     onStartOver,
     onRevise,
@@ -104,10 +109,14 @@ export function BlueprintStep({
     onFormChange: (form: "book" | "film") => void;
     childId: string;
     child: HomeChild;
+    /** The thread this plan is kept on: the Storyline's lock lives there. */
+    conversationId: string | null;
     /** What we understood. Correctable here, line by line. */
     brief: StoryBrief;
     /** The plan, once the agent has written one. Null while it is thinking. */
     arc: ComposedArc | null;
+    /** The Storyline written with the plan (SM3). */
+    storyline: StorylineView | null;
     templateId: string | null;
     /** The Template's notice, when this began from a gentle one. */
     safety?: TemplateOpening["safety"] | null;
@@ -115,6 +124,8 @@ export function BlueprintStep({
     composing: boolean;
     working: boolean;
     onBriefChange: (brief: StoryBrief) => void;
+    /** The premise or Takeaway was edited and checked (SM5). */
+    onStorylineChange: (storyline: StorylineView) => void;
     onBack: () => void;
     /** Back to the conversation, keeping what was said. */
     onStartOver: () => void;
@@ -146,6 +157,14 @@ export function BlueprintStep({
                 brief,
                 arc: arc ?? { title: "", beats: [] },
                 templateId,
+                conversationId,
+                storyline: storyline
+                    ? {
+                          shape: storyline.shape,
+                          premise: storyline.premise,
+                          takeaway: storyline.takeaway,
+                      }
+                    : undefined,
             },
             { enabled: arc !== null },
         ),
@@ -275,6 +294,14 @@ export function BlueprintStep({
                                     : "Written from what you told us"}
                             </span>
                         </Row>
+
+                        <StorylineRows
+                            childId={childId}
+                            childName={child.name}
+                            conversationId={conversationId}
+                            storyline={blueprint.storyline}
+                            onChange={onStorylineChange}
+                        />
 
                         <Row term="What it's about">
                             {film ? (
