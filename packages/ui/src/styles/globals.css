@@ -18,11 +18,29 @@
  *   --hairline   borders                   --hairline-2   dividers in cards
  *   --sage       icons, dots, active, link hover
  *   --sage-deep  text on sage-soft, focus ring
- *   --sage-soft  highlight fill            --sage-mist    hero gradient start
+ *   --sage-soft  highlight fill            --sage-mist    the lightest tint
+ *
+ *   --night      dark band base            --night-2  raised card on night
+ *   --night-3    hairline on night
+ *   --ember      accent on night           --ember-deep  gradient core
+ *   --ember-glow text on night
+ *   --ember-soft fill on a card inside a night band
+ *   --ember-mist the lighter of that pair
+ *
+ * Two accents, no overlap: SAGE owns light surfaces, EMBER owns dark ones.
+ * Sage at 0.6 lightness on ink is 4.2:1 — muddy, and green-on-black reads
+ * terminal, not bedtime. Ember on night is 9.5:1 and warm, which is the
+ * lamp the product is read by.
  *
  * Accent budget: sage is an icon tint, one highlight card, a status dot, a
- * focus ring or a hover on a text link. Never a button background, never
- * body text.
+ * focus ring or a hover on a text link. Never a button background on light,
+ * never body text. Ember is the same budget on dark, plus one filled CTA.
+ *
+ * Bands: .band-dawn (light) and .band-night (dark) are off-centre radials
+ * over a base, never a two-stop linear — and both carry .grain, because a
+ * wide gradient without noise bands on 8-bit screens and reads cheap. One
+ * hue per band: dawn is warm, night is ember. Rectangular media goes on a
+ * .media-plate, never straight onto a band.
  *
  * One typeface: Geist. Andika is the story's own face and is loaded only
  * inside the reader.
@@ -48,6 +66,21 @@
     --sage-deep: oklch(0.46 0.09 152);
     --sage-soft: oklch(0.95 0.025 152);
     --sage-mist: oklch(0.975 0.012 152);
+
+    /* Night: the dark surfaces. Never pure black — a plum tilt keeps it
+       from going flat, and gives the ember something to sit against. */
+    --night: oklch(0.16 0.014 290);
+    --night-2: oklch(0.22 0.026 292);
+    --night-3: oklch(0.3 0.03 295);
+
+    /* Accent on night: ember */
+    --ember: oklch(0.8 0.13 68);
+    --ember-deep: oklch(0.64 0.155 46);
+    --ember-glow: oklch(0.9 0.075 75);
+    /* light cards sitting inside a night band: a mint card on a warm
+       field reads as a foreign object, so these warm instead. */
+    --ember-soft: oklch(0.952 0.032 74);
+    --ember-mist: oklch(0.976 0.014 72);
 
     /* Status */
     --danger: oklch(0.55 0.19 27);
@@ -136,6 +169,14 @@
     --color-sage-deep: var(--sage-deep);
     --color-sage-soft: var(--sage-soft);
     --color-sage-mist: var(--sage-mist);
+    --color-night: var(--night);
+    --color-night-2: var(--night-2);
+    --color-night-3: var(--night-3);
+    --color-ember: var(--ember);
+    --color-ember-deep: var(--ember-deep);
+    --color-ember-glow: var(--ember-glow);
+    --color-ember-soft: var(--ember-soft);
+    --color-ember-mist: var(--ember-mist);
     --color-danger: var(--danger);
     --color-danger-soft: var(--danger-soft);
     --color-warn: var(--warn);
@@ -257,6 +298,111 @@
         color: white;
         backdrop-filter: blur(18px);
         border: 1px solid color-mix(in oklab, white 12%, transparent);
+    }
+
+    /* ------------------------------------------------------- the bands */
+
+    /*
+     * Light band: a warm sheet with dawn in the top-left corner. Off-centre
+     * radials over a flat base, so the field has a light source instead of
+     * a diagonal seam.
+     *
+     * One hue only. An earlier pass ran a linear from sage (152) to peach
+     * (72) under these radials; at this lightness the two are near
+     * complementary and low chroma, so across a wide box they cancelled
+     * into mud rather than reading as either colour. Sage keeps to its
+     * accent budget — icons, a dot, a ring — and stays off the field.
+     */
+    .band-dawn {
+        background:
+            radial-gradient(
+                78% 100% at 10% 4%,
+                oklch(0.953 0.05 74) 0%,
+                transparent 64%
+            ),
+            radial-gradient(
+                58% 74% at 92% 6%,
+                oklch(1 0 0) 0%,
+                transparent 72%
+            ),
+            oklch(0.968 0.012 80);
+    }
+
+    /* Dark band: a lamp low on the left, its warmth falling off into the
+       plum of the room. Ember carries the light; night never goes flat. */
+    .band-night {
+        background:
+            radial-gradient(
+                70% 90% at 18% 88%,
+                oklch(0.64 0.155 46 / 0.55) 0%,
+                transparent 62%
+            ),
+            radial-gradient(
+                55% 70% at 85% 12%,
+                oklch(0.8 0.13 68 / 0.22) 0%,
+                transparent 70%
+            ),
+            var(--night);
+        color: var(--paper);
+    }
+
+    /*
+     * Grain. A wide gradient on an 8-bit display bands into stripes; the
+     * noise breaks the steps up and is the whole difference between a
+     * field that looks printed and one that looks like a CSS default.
+     * The host isolates so the pseudo can sit under its own content and
+     * still blend with the band behind it.
+     *
+     * The default is the light case, and it multiplies: `overlay` on a base
+     * near L 0.95 screens towards white and mid-grey noise cancels, so the
+     * band it was meant to dither banded anyway. Night overrides below,
+     * where a dark field needs the opposite.
+     */
+    .grain {
+        position: relative;
+        isolation: isolate;
+    }
+    .grain::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        opacity: 0.04;
+        mix-blend-mode: multiply;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    /* On night the grain has to work against a dark field, so it goes up. */
+    .band-night.grain::before {
+        opacity: 0.09;
+        mix-blend-mode: soft-light;
+    }
+
+    /* ------------------------------------------------------ the plate */
+
+    /*
+     * Media plate. A video still or a page out of a story carries its own
+     * colour, and a band's glow falls across one edge of it — which reads
+     * as a colour-management fault, not as a design. So rectangular media
+     * never sits on a band: it sits on an opaque plate, which is the room
+     * going quiet around the thing you are meant to look at.
+     *
+     * A transparent cutout is the exception and is meant to stand in the
+     * field — it has no edge for the glow to break across.
+     *
+     * The consumer sets the radius and the aspect; the plate owns the
+     * surface, the clip and the hairline.
+     */
+    .media-plate {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background: var(--canvas-deep);
+        box-shadow: 0 0 0 1px var(--hairline);
+    }
+    .band-night .media-plate {
+        background: var(--night-2);
+        box-shadow: 0 0 0 1px var(--night-3);
     }
 
     /* ------------------------------------------------------- the waiting */

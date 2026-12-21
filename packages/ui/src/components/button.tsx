@@ -4,8 +4,11 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 /*
  * One button shape: a full pill, no shadow, no tilt. Black is the one loud
- * action on a screen; everything else is an outline or plain text. Sage is
- * never a button background — it is the focus ring.
+ * action on a light screen; everything else is an outline or plain text.
+ * Sage is never a button background — it is the focus ring.
+ *
+ * On a night band ink is invisible, so `ember` is the loud action there,
+ * and it is the only place ember fills a shape.
  */
 const buttonVariants = cva(
     "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -13,6 +16,7 @@ const buttonVariants = cva(
         variants: {
             variant: {
                 primary: "bg-ink text-white hover:bg-ink/90 active:bg-ink",
+                ember: "bg-ember text-night hover:bg-ember-glow active:bg-ember focus-visible:ring-ember-glow focus-visible:ring-offset-night",
                 outline:
                     "border border-hairline bg-paper text-ink hover:bg-canvas-deep",
                 ghost: "text-ink-2 hover:bg-canvas-deep hover:text-ink",

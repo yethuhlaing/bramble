@@ -11,7 +11,7 @@ import {
     UserRound,
 } from "lucide-react";
 
-import { BAND_GRADIENT } from "./hero-band";
+import { BAND_NIGHT_CLASS } from "./hero-band";
 import { Section, SectionTitle } from "./section";
 
 type Step = { Icon: LucideIcon; title: string; body: string };
@@ -93,16 +93,9 @@ function Panel({
     return (
         <div
             className={`relative overflow-hidden rounded-[24px] p-6 md:p-8 ${
-                dark ? "bg-ink text-white" : "bg-canvas-deep"
+                dark ? BAND_NIGHT_CLASS : "bg-canvas-deep"
             }`}
         >
-            {dark ? (
-                <div
-                    aria-hidden
-                    className="absolute inset-0 opacity-[0.18]"
-                    style={{ background: BAND_GRADIENT }}
-                />
-            ) : null}
             <div className="relative">
                 <h3 className="type-h3">{title}</h3>
                 <ol className="mt-6 grid gap-6 md:grid-cols-4">
@@ -111,21 +104,21 @@ function Panel({
                             <div
                                 className={`grid size-10 place-items-center rounded-xl ${
                                     dark
-                                        ? "bg-white/10 text-white"
+                                        ? "bg-ember/12 text-ember"
                                         : "bg-sage-soft text-sage-deep"
                                 }`}
                             >
                                 <step.Icon className="size-6" />
                             </div>
                             <LabelText
-                                className={dark ? "text-white/50" : undefined}
+                                className={dark ? "text-paper/55" : undefined}
                             >
                                 Step {index + 1}
                             </LabelText>
                             <h4 className="type-h3">{step.title}</h4>
                             <p
                                 className={`type-small ${
-                                    dark ? "text-white/70" : "text-ink-2"
+                                    dark ? "text-paper/72" : "text-ink-2"
                                 }`}
                             >
                                 {step.body}

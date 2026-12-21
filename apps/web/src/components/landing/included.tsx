@@ -9,7 +9,7 @@ import {
 import Link from "next/link";
 
 import { Cutout } from "./cutout";
-import { BAND_GRADIENT } from "./hero-band";
+import { BAND_CLASS } from "./hero-band";
 import { Section, SectionTitle } from "./section";
 
 const ROWS: { Icon: LucideIcon; title: string; body: string }[] = [
@@ -67,8 +67,7 @@ export function Included() {
                 </div>
 
                 <div
-                    className="relative min-h-[360px] overflow-hidden rounded-[24px]"
-                    style={{ background: BAND_GRADIENT }}
+                    className={`relative min-h-[360px] overflow-hidden rounded-[24px] ${BAND_CLASS}`}
                 >
                     <div className="absolute inset-x-[20%] top-6 bottom-0">
                         <Cutout n={6} sizes="(min-width: 768px) 40vw, 80vw" />

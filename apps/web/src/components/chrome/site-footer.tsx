@@ -14,7 +14,8 @@ import {
 import { Cutout } from "@/components/landing/cutout";
 
 /**
- * The foot of the public site: an ink panel with a loose pile of prints
+ * The foot of the public site: a night panel — plum dark with a lamp low
+ * behind the pile — holding a loose pile of prints
  * tucked behind the link columns — four kids, tonight's note and a chalk
  * sketch of a page. Point at one and it slides up out of the pile,
  * straightens and leans toward the pointer; let go and it drops back.
@@ -26,7 +27,11 @@ import { Cutout } from "@/components/landing/cutout";
  * - Entries without a page yet (About, Contact, Privacy, Terms) are text,
  *   not links to a 404.
  *
- * Colours come from the brand tokens; the face is Geist, inherited.
+ * Colours come from the brand tokens; the face is Geist, inherited. This
+ * is a dark surface, so its accent is ember, not sage: link hover, focus
+ * rings and the chalk highlights. The prints, the note and the sticker are
+ * their own light surfaces, and they warm to the ember family too — a mint
+ * card on a warm field reads as a foreign object.
  */
 
 type FooterLink = { label: string; href?: Route };
@@ -72,10 +77,10 @@ const TAGLINE = ["Tell it what happened.", "Read every page first.", "Then read 
 
 /** Which kid from `public/kids`, the print's field, and what the card says. */
 const PHOTOS: { n: number; field: string; alt: string }[] = [
-    { n: 1, field: "linear-gradient(160deg, var(--sage-mist), var(--sage-soft))", alt: "A toddler in pyjamas, laughing" },
-    { n: 2, field: "linear-gradient(160deg, var(--canvas-deep), var(--sage-mist))", alt: "A girl smiling at the camera" },
-    { n: 6, field: "linear-gradient(160deg, var(--sage-soft), var(--canvas-deep))", alt: "A boy with his arms crossed, not sold on bedtime yet" },
-    { n: 9, field: "linear-gradient(160deg, var(--sage-mist), var(--canvas-deep) 60%, var(--sage-soft))", alt: "A child in a red hat, reading a book" },
+    { n: 1, field: "linear-gradient(160deg, var(--ember-mist), var(--ember-soft))", alt: "A toddler in pyjamas, laughing" },
+    { n: 2, field: "linear-gradient(160deg, var(--canvas-deep), var(--ember-mist))", alt: "A girl smiling at the camera" },
+    { n: 6, field: "linear-gradient(160deg, var(--ember-soft), var(--canvas-deep))", alt: "A boy with his arms crossed, not sold on bedtime yet" },
+    { n: 9, field: "linear-gradient(160deg, var(--ember-mist), var(--canvas-deep) 60%, var(--ember-soft))", alt: "A child in a red hat, reading a book" },
 ];
 
 type CardKind = "photo" | "note" | "sketch";
@@ -122,14 +127,17 @@ function nextPin(pinned: number | null, clicked: number): number | null {
     return pinned === clicked ? null : clicked;
 }
 
-const MUTED = "var(--ink-3)";
-const SOFT = "oklch(0.8 0.004 100)";
-const CHALK = "oklch(0.93 0.008 100)";
-const CHALK_SAGE = "oklch(0.78 0.1 152)";
-const BOARD = "oklch(0.25 0.015 152)";
+/* Neutrals here carry the night's plum tilt, so nothing reads as a grey
+   card dropped onto a coloured field. Accent on this surface is ember. */
+const MUTED = "oklch(0.63 0.016 292)";
+const SOFT = "oklch(0.8 0.012 292)";
+const CHALK = "oklch(0.93 0.008 292)";
+const CHALK_EMBER = "oklch(0.82 0.1 66)";
+const BOARD = "oklch(0.24 0.028 292)";
 
 const CSS = `
-.sf-root{position:relative;width:100%;display:flex;flex-direction:column;overflow:hidden;container-type:inline-size;background:var(--ink);color:var(--paper);--cw:clamp(118px,17.9cqw,250px)}
+.sf-root{position:relative;width:100%;display:flex;flex-direction:column;overflow:hidden;isolation:isolate;container-type:inline-size;background:radial-gradient(70% 70% at 16% 74%,oklch(0.64 0.155 46 / .5) 0%,transparent 62%),radial-gradient(50% 60% at 86% 10%,oklch(0.8 0.13 68 / .18) 0%,transparent 70%),var(--night);color:var(--paper);--cw:clamp(118px,17.9cqw,250px)}
+.sf-root::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.09;mix-blend-mode:soft-light;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 .sf-root *,.sf-root *::before,.sf-root *::after{box-sizing:border-box}
 .sf-top{position:relative;flex:1 0 auto;display:flex;flex-direction:column;min-height:calc(var(--cw) * 2.13)}
 .sf-copy{position:relative;z-index:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,38%);gap:32px;width:100%;max-width:1200px;margin:0 auto;padding:72px 32px 0}
@@ -144,26 +152,26 @@ const CSS = `
 .sf-card.is-settling{z-index:20}
 .sf-face{position:absolute;inset:0;display:block;padding:calc(var(--cw) * .04);background:var(--paper);border-radius:3px;box-shadow:0 10px 26px -8px oklch(0 0 0 / .65);transition:box-shadow .6s ease}
 .sf-card.is-up .sf-face{box-shadow:0 26px 48px -12px oklch(0 0 0 / .8)}
-.sf-card:focus-visible .sf-face{outline:2px solid var(--sage);outline-offset:4px}
+.sf-card:focus-visible .sf-face{outline:2px solid var(--ember);outline-offset:4px}
 .sf-print{position:relative;display:block;width:100%;height:100%;overflow:hidden}
-.sf-note .sf-face{background:var(--sage-soft);padding:0}
+.sf-note .sf-face{background:var(--ember-soft);padding:0}
 .sf-holes{position:absolute;left:8%;right:8%;top:calc(var(--cw) * .05);display:flex;justify-content:space-between}
-.sf-holes i{display:block;width:calc(var(--cw) * .032);height:calc(var(--cw) * .032);border-radius:50%;background:var(--ink);opacity:.85}
+.sf-holes i{display:block;width:calc(var(--cw) * .032);height:calc(var(--cw) * .032);border-radius:50%;background:var(--night);opacity:.85}
 .sf-hand{position:absolute;left:9%;right:5%;top:calc(var(--cw) * .2);margin:0;transform:rotate(3deg);transform-origin:0 0;font-size:calc(var(--cw) * .066);font-weight:500;letter-spacing:-0.01em;line-height:1.7;color:var(--ink);text-align:left}
 .sf-hand span{display:block;white-space:nowrap}
-.sf-hand span:last-child{margin-top:.6em;color:var(--sage-deep)}
+.sf-hand span:last-child{margin-top:.6em;color:var(--ember-deep)}
 .sf-sketch .sf-face{background:${BOARD};padding:0}
 .sf-sketch .sf-face svg{display:block;width:100%;height:100%;max-width:none}
 .sf-sticker{position:absolute;z-index:31;left:calc(var(--cx) * 100% - var(--cw) * .42);width:calc(var(--cw) * .62);height:calc(var(--cw) * .62);bottom:calc(var(--cw) * -.72);display:block;transform:translate(0,0) rotate(-14deg);transition:transform .55s cubic-bezier(.3,1.35,.5,1);--cx:var(--wcx);outline:none;-webkit-tap-highlight-color:transparent}
 .sf-sticker.is-up{transform:translate(0,calc(var(--cw) * -.84)) rotate(-6deg);transition-delay:.12s}
 .sf-sticker.is-up:hover{transform:translate(0,calc(var(--cw) * -.92)) rotate(4deg);transition-delay:0s}
 .sf-sticker svg{display:block;width:100%;height:100%;max-width:none;overflow:visible;filter:drop-shadow(0 6px 10px oklch(0 0 0 / .55))}
-.sf-sticker:focus-visible svg{outline:2px solid var(--sage);outline-offset:4px;border-radius:50%}
-.sf-bottom{position:relative;z-index:2;background:var(--ink);border-top:1px solid oklch(1 0 0 / .08)}
+.sf-sticker:focus-visible svg{outline:2px solid var(--ember);outline-offset:4px;border-radius:50%}
+.sf-bottom{position:relative;z-index:2;background:oklch(0.128 0.012 290);border-top:1px solid oklch(0.8 0.13 68 / .14)}
 .sf-grid{display:grid;grid-template-columns:calc(51% - 32px) repeat(3,minmax(0,1fr));column-gap:16px;width:100%;max-width:1200px;margin:0 auto;padding:64px 32px 40px}
 .sf-brand{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:space-between;gap:48px;min-height:100%}
 .sf-mark{display:inline-flex;width:32px;height:32px;color:var(--paper);outline:none;border-radius:6px}
-.sf-mark:focus-visible{outline:2px solid var(--sage);outline-offset:4px}
+.sf-mark:focus-visible{outline:2px solid var(--ember);outline-offset:4px}
 .sf-mark svg{width:100%;height:100%}
 .sf-tag{margin:0;font-weight:500;font-size:clamp(18px,1.86cqw,24px);line-height:1.22;letter-spacing:-0.02em}
 .sf-tag span{display:block}.sf-tag span:last-child{color:${MUTED}}
@@ -175,9 +183,9 @@ const CSS = `
 .sf-a.is-plain{color:${MUTED}}
 .sf-a>b{font-weight:inherit;position:relative}
 a.sf-a>b::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:100% 50%;transition:transform .45s cubic-bezier(.22,.8,.24,1)}
-a.sf-a:hover{color:var(--sage-soft)}
+a.sf-a:hover{color:var(--ember-glow)}
 a.sf-a:hover>b::after,a.sf-a:focus-visible>b::after{transform:scaleX(1);transform-origin:0 50%}
-a.sf-a:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
+a.sf-a:focus-visible{outline:2px solid var(--ember);outline-offset:3px}
 .sf-copy,.sf-col,.sf-brand{transition:opacity .7s ease,transform .7s cubic-bezier(.22,.8,.24,1)}
 .sf-col,.sf-brand{transition-delay:calc(var(--i) * 80ms + 250ms)}
 .sf-root:not(.is-in) .sf-copy,.sf-root:not(.is-in) .sf-col,.sf-root:not(.is-in) .sf-brand{opacity:0;transform:translateY(14px)}
@@ -191,7 +199,7 @@ a.sf-a:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
 @media (prefers-reduced-motion: reduce){.sf-card,.sf-sticker,.sf-copy,.sf-col,.sf-brand,.sf-a>b::after,.sf-face{transition:none!important}}
 `;
 
-/** Chalk on a sage board: a picture-book spread, the child's name circled, "a child" struck out. */
+/** Chalk on a night board: a picture-book spread, the child's name circled, "a child" struck out. */
 function Sketch() {
     return (
         <svg viewBox="0 0 200 320" aria-hidden="true">
@@ -205,12 +213,12 @@ function Sketch() {
                 <path d="M112 62 L168 59 M112 75 L164 73 M112 88 L170 86 M112 101 L150 100" strokeWidth="3" />
                 <path d="M100 150 C98 170 102 182 98 198 M90 188 L98 200 L107 189" />
             </g>
-            <g fill="none" stroke={CHALK_SAGE} strokeWidth="1.8" strokeLinecap="round" opacity=".8">
+            <g fill="none" stroke={CHALK_EMBER} strokeWidth="1.8" strokeLinecap="round" opacity=".8">
                 <path d="M56 58 l2 -5 l2 5 l5 1 l-4 3 l1 5 l-4 -3 l-4 3 l1 -5 l-4 -3 Z" />
             </g>
             <ellipse cx="60" cy="236" rx="42" ry="24" fill="none" stroke={CHALK} strokeWidth="2" transform="rotate(-6 60 236)" opacity=".9" />
-            <ellipse cx="150" cy="228" rx="36" ry="20" fill="none" stroke={CHALK_SAGE} strokeWidth="2" transform="rotate(4 150 228)" opacity=".85" />
-            <path d="M120 214 L180 244 M180 212 L120 244" stroke={CHALK_SAGE} strokeWidth="2.4" strokeLinecap="round" opacity=".85" />
+            <ellipse cx="150" cy="228" rx="36" ry="20" fill="none" stroke={CHALK_EMBER} strokeWidth="2" transform="rotate(4 150 228)" opacity=".85" />
+            <path d="M120 214 L180 244 M180 212 L120 244" stroke={CHALK_EMBER} strokeWidth="2.4" strokeLinecap="round" opacity=".85" />
             <g fill={CHALK} style={{ fontFamily: "var(--font-sans)", fontWeight: 500 }}>
                 <text x="38" y="242" fontSize="18" transform="rotate(-6 60 236)">Maya</text>
                 <text x="128" y="233" fontSize="14" opacity=".7">a child</text>
@@ -222,13 +230,13 @@ function Sketch() {
     );
 }
 
-/** A die-cut sticker: the three-leaf mark on sage, white edge. */
+/** A die-cut sticker: the three-leaf mark on warm paper, white edge. */
 function Sticker() {
     return (
         <svg viewBox="0 0 150 150" aria-hidden="true">
             <circle cx="75" cy="75" r="70" style={{ fill: "var(--paper)" }} />
-            <circle cx="75" cy="75" r="60" strokeWidth="3" style={{ fill: "var(--sage-soft)", stroke: "var(--ink)" }} />
-            <g transform="translate(45 22) scale(2.5)" style={{ fill: "var(--sage-deep)" }}>
+            <circle cx="75" cy="75" r="60" strokeWidth="3" style={{ fill: "var(--ember-soft)", stroke: "var(--night)" }} />
+            <g transform="translate(45 22) scale(2.5)" style={{ fill: "var(--ember-deep)" }}>
                 <path d="M13 10.8 C 12.4 6.6 14.6 3 19.2 3 C 19.2 7.8 16.9 10.8 13 10.8 Z" />
                 <path d="M13 10.8 C 12.4 6.6 14.6 3 19.2 3 C 19.2 7.8 16.9 10.8 13 10.8 Z" transform="rotate(120 12 12)" />
                 <path d="M13 10.8 C 12.4 6.6 14.6 3 19.2 3 C 19.2 7.8 16.9 10.8 13 10.8 Z" transform="rotate(240 12 12)" />
@@ -238,7 +246,7 @@ function Sticker() {
                 y="106"
                 textAnchor="middle"
                 fontSize="14"
-                style={{ fill: "var(--ink)", fontFamily: "var(--font-sans)", fontWeight: 600, letterSpacing: "-0.01em" }}
+                style={{ fill: "var(--night)", fontFamily: "var(--font-sans)", fontWeight: 600, letterSpacing: "-0.01em" }}
             >
                 Start a story
             </text>

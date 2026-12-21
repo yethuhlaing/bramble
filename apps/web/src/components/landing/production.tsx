@@ -4,7 +4,7 @@ import { Dot } from "@bramble/ui/components/tag";
 import Link from "next/link";
 
 import { Cutout } from "./cutout";
-import { BAND_GRADIENT } from "./hero-band";
+import { BAND_CLASS } from "./hero-band";
 import { Section, SectionTitle } from "./section";
 
 const BUILD = [
@@ -21,10 +21,7 @@ export function Production() {
     return (
         <Section>
             <div
-                className="rounded-[28px] px-5 py-14 md:px-12 md:py-20"
-                style={{
-                    background: `linear-gradient(135deg, var(--sage-mist), oklch(0.995 0.004 90))`,
-                }}
+                className={`overflow-hidden rounded-[28px] px-5 py-14 md:px-12 md:py-20 ${BAND_CLASS}`}
             >
                 <SectionTitle
                     label="From plan to pages"
@@ -39,7 +36,7 @@ export function Production() {
                                 {[1, 4, 6].map((n) => (
                                     <div
                                         key={n}
-                                        className="relative aspect-square overflow-hidden rounded-xl bg-canvas-deep"
+                                        className="media-plate aspect-square rounded-xl"
                                     >
                                         <div className="absolute inset-x-[15%] top-2 bottom-0">
                                             <Cutout n={n} sizes="15vw" />
