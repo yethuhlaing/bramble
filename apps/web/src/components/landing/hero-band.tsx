@@ -3,14 +3,12 @@ import { HeroChat } from "./hero-chat";
 
 /**
  * The band field, reused by the comparison, production, included and CTA
- * bands. `.band-dawn` is the light field — off-centre radials over a base,
- * dawn in the top-left corner, sage held back to a mist — and `.grain`
- * breaks up the banding a wide gradient otherwise shows. Both live in the
- * UI package's globals.css.
+ * bands. `.band-dawn` is the flat warm light field and `.grain` adds a
+ * printed-paper texture. Both live in the UI package's globals.css.
  */
 export const BAND_CLASS = "band-dawn grain";
 
-/** The dark counterpart: a lamp low on the left, ember over plum night. */
+/** The dark counterpart: flat plum night. */
 export const BAND_NIGHT_CLASS = "band-night grain";
 
 /**

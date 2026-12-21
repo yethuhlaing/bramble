@@ -25,7 +25,7 @@ export function LandingNav({ signedIn = false }: { signedIn?: boolean }) {
     const [open, setOpen] = useState(false);
 
     return (
-        <header className="sticky top-0 z-40 bg-gradient-to-b from-canvas via-canvas/80 to-transparent">
+        <header className="sticky top-0 z-40 bg-canvas">
             <div className="mx-auto grid h-16 w-full max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center px-5 md:px-8">
                 <nav className="hidden items-center gap-6 md:flex">
                     {LINKS.map((link) => (

@@ -36,10 +36,9 @@
  * focus ring or a hover on a text link. Never a button background on light,
  * never body text. Ember is the same budget on dark, plus one filled CTA.
  *
- * Bands: .band-dawn (light) and .band-night (dark) are off-centre radials
- * over a base, never a two-stop linear — and both carry .grain, because a
- * wide gradient without noise bands on 8-bit screens and reads cheap. One
- * hue per band: dawn is warm, night is ember. Rectangular media goes on a
+ * Bands: .band-dawn (light) and .band-night (dark) are flat fields — no
+ * gradients — and both carry .grain for a printed-paper texture. One hue
+ * per band: dawn is warm, night is ember. Rectangular media goes on a
  * .media-plate, never straight onto a band.
  *
  * One typeface: Geist. Andika is the story's own face and is loaded only
@@ -302,47 +301,14 @@
 
     /* ------------------------------------------------------- the bands */
 
-    /*
-     * Light band: a warm sheet with dawn in the top-left corner. Off-centre
-     * radials over a flat base, so the field has a light source instead of
-     * a diagonal seam.
-     *
-     * One hue only. An earlier pass ran a linear from sage (152) to peach
-     * (72) under these radials; at this lightness the two are near
-     * complementary and low chroma, so across a wide box they cancelled
-     * into mud rather than reading as either colour. Sage keeps to its
-     * accent budget — icons, a dot, a ring — and stays off the field.
-     */
+    /* Light band: a flat warm sheet. No gradients on the landing page. */
     .band-dawn {
-        background:
-            radial-gradient(
-                78% 100% at 10% 4%,
-                oklch(0.953 0.05 74) 0%,
-                transparent 64%
-            ),
-            radial-gradient(
-                58% 74% at 92% 6%,
-                oklch(1 0 0) 0%,
-                transparent 72%
-            ),
-            oklch(0.968 0.012 80);
+        background: oklch(0.968 0.012 80);
     }
 
-    /* Dark band: a lamp low on the left, its warmth falling off into the
-       plum of the room. Ember carries the light; night never goes flat. */
+    /* Dark band: flat plum night. Ember is the accent on it. */
     .band-night {
-        background:
-            radial-gradient(
-                70% 90% at 18% 88%,
-                oklch(0.64 0.155 46 / 0.55) 0%,
-                transparent 62%
-            ),
-            radial-gradient(
-                55% 70% at 85% 12%,
-                oklch(0.8 0.13 68 / 0.22) 0%,
-                transparent 70%
-            ),
-            var(--night);
+        background: var(--night);
         color: var(--paper);
     }
 

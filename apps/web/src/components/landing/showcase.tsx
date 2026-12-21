@@ -15,7 +15,7 @@ import { Section, SectionTitle } from "./section";
  *
  * This is the one light band on the page below the hero, because the
  * outputs are what the page is selling. Every piece of media sits on a
- * plate inside it, never straight on the gradient.
+ * plate inside it, never straight on the band.
  */
 export function Showcase() {
     return (
