@@ -15,8 +15,12 @@ import { ChoicePill, SettingsStrip } from "./settings-strip";
  * on — so a tired Guardian has nothing to do here unless something is
  * wrong. "Make the film" records whatever is on screen as the confirmed
  * choices and makes the Film from them in one tap: there is no separate
- * confirm step, because the button is the confirmation. The pills are the
- * Book's settings strip's, so the two doors feel like one product.
+ * confirm step, because the button is the confirmation.
+ *
+ * The Story Settings themselves are not rendered here any differently from
+ * a Book's — both are open with their defaults pressed. What is only a
+ * Film's is this file's other two rows, Voice and Ambience, because a Film
+ * is read aloud and a Book is not.
  */
 export function FilmChoiceRows({
     choices,
@@ -32,7 +36,6 @@ export function FilmChoiceRows({
             <Row term="How it looks">
                 <SettingsStrip
                     settings={choices.settings}
-                    alwaysOpen
                     note="The drawing style is ours and stays the same in every film; these change the light, the mood and the shape of the picture."
                     onChange={(settings: StorySettings) =>
                         onChange({ ...choices, settings })

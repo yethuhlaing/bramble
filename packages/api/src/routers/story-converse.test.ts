@@ -9,6 +9,8 @@ import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import {
     ALLOW,
     seedConversation,
+    STORY_ARC,
+    STORY_BRIEF,
     STORY_PROFILE,
 } from "../testing/story-fixture";
 
@@ -518,6 +520,82 @@ describe("story router — the Conversation (E17.1, ADR 0009)", () => {
         expect(row?.brief?.summary).toBe(
             "Ayla starts at a new school on Monday.",
         );
+    });
+
+    /**
+     * The other way a conversation ends. The budget and the agent's own
+     * "enough" are not the Guardian's, and being marched to a plan on
+     * someone else's verdict is the same complaint as being kept from one.
+     */
+    describe("ending the talking by hand (story.ready)", () => {
+        it("calls an open thread ready and hands back the Brief it had", async () => {
+            const conversationId = await seedConversation(h.db, childId, {
+                said: "Ayla starts at a new school on Monday.",
+                status: "open",
+            });
+
+            const result = await h.caller.story.ready({
+                childId,
+                conversationId,
+            });
+
+            expect(result.brief.summary).toBe(STORY_BRIEF.summary);
+            const row = await threadRow(conversationId);
+            expect(row?.status).toBe("ready");
+        });
+
+        it("clears a plan written from an older Brief", async () => {
+            const conversationId = await seedConversation(h.db, childId, {
+                said: "Ayla starts at a new school on Monday.",
+                status: "open",
+            });
+            await h.db
+                .update(storyConversation)
+                .set({ arc: STORY_ARC })
+                .where(eq(storyConversation.id, conversationId));
+
+            await h.caller.story.ready({ childId, conversationId });
+
+            expect((await threadRow(conversationId))?.arc).toBeNull();
+        });
+
+        it("refuses a thread with nothing understood yet", async () => {
+            const conversationId = await seedConversation(h.db, childId, {
+                status: "open",
+                brief: null,
+            });
+
+            await expect(
+                h.caller.story.ready({ childId, conversationId }),
+            ).rejects.toThrow(/what's going on/i);
+            expect((await threadRow(conversationId))?.status).toBe("open");
+        });
+
+        it("refuses a thread that already made its Story", async () => {
+            const conversationId = await seedConversation(h.db, childId, {
+                said: "Ayla starts at a new school on Monday.",
+                status: "started",
+            });
+
+            await expect(
+                h.caller.story.ready({ childId, conversationId }),
+            ).rejects.toThrow(/already made a story/i);
+        });
+
+        it("is another Guardian's thread to nobody", async () => {
+            const other = await h.caller.child.create({
+                ...STORY_PROFILE,
+                name: "Noor",
+            });
+            const conversationId = await seedConversation(h.db, other.id, {
+                said: "Noor is anxious about the dentist.",
+                status: "open",
+            });
+
+            await expect(
+                h.caller.story.ready({ childId, conversationId }),
+            ).rejects.toThrow();
+        });
     });
 
     it("throws a telling away when a Guardian asks it to", async () => {

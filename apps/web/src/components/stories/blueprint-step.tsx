@@ -8,11 +8,12 @@ import { LabelText } from "@bramble/ui/components/label-text";
 import { Tag } from "@bramble/ui/components/tag";
 import { Textarea } from "@bramble/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { BookOpen, Check, Film, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { READING_LEVEL_OPTIONS } from "@/components/children/options";
 import type { HomeChild } from "@/types/home";
 import type { FilmChoices } from "@/types/films";
 import type {
@@ -49,19 +50,23 @@ import { SettingsStrip } from "./settings-strip";
  * (ADR 0008): a Guardian reading "Using: your words" is the moment they
  * think of one.
  *
- * **Two columns on a wide screen.** The plan — what it is, what it is
- * about, who is in it, the arc — is read; the choices — how it looks, who
- * reads it, the family's words — are set. They are different kinds of
- * thing, so on a large screen they sit side by side, the plan on the left
- * and the choices on the right, and the one loud button is pinned to the
- * foot. On a phone the two stack, plan first, and the button stays pinned.
+ * **It is a pane, not a page.** On a wide screen it sits beside the
+ * Conversation (see `Workbench`) and on a phone it is the second of two
+ * tabs; either way the talking is still there and still live. So every
+ * split inside it is keyed on *its own* width (`@…/plan`) rather than the
+ * viewport's: the plan — what it is, what it is about, who is in it, the
+ * arc — is read, the choices — how long, how it looks, who reads it, the
+ * family's words — are set, and they sit side by side only when this pane
+ * is wide enough for both. The one loud button is pinned to the foot.
  *
- * **Book or Film is chosen here** (ADR 0013, amended), and only here: a
- * two-way control at the head of the choices, Book by default. Choosing
- * Film adds the Voice picker and the Ambience switch, shows every Story
- * Setting open as an explicit choice, and says plainly that nothing can be
- * changed after. Switching back and forth is free and loses nothing: the
- * Brief, the Arc and the transcript are the thread's. "Make the film" is
+ * **Book or Film is chosen here** (ADR 0013, amended), and only here: two
+ * cards across the top, before the plan, Book by default. They were a small
+ * two-way pill in the first row of the choices, which on a phone put the
+ * largest decision in the product below everything else on the screen.
+ * Choosing Film adds the Voice picker and the Ambience switch and says
+ * plainly that nothing can be changed after; the Story Settings are shown
+ * the same way for both. Switching back and forth is free and loses nothing:
+ * the Brief, the Arc and the transcript are the thread's. "Make the film" is
  * the confirmation: the flow forks the thread (`film.start`), hands the
  * choices on screen to `film.confirmSettings`, and then to `film.generate`,
  * which refuses a thread that has none. The summary and the notes are read
@@ -182,8 +187,10 @@ export function BlueprintStep({
 
     if (!blueprint) {
         return (
-            <main className={SHELL}>
-                <BackLink onBack={onBack} label="The conversation" />
+            <div className={SHELL}>
+                <div className="lg:hidden">
+                    <BackLink onBack={onBack} label="The conversation" />
+                </div>
                 <header>
                     <LabelText>One moment</LabelText>
                     <h1 className="type-h1 mt-3">
@@ -209,13 +216,17 @@ export function BlueprintStep({
                 ) : (
                     <PlanSketch />
                 )}
-            </main>
+            </div>
         );
     }
 
     return (
-        <main className={SHELL_WIDE}>
-            <BackLink onBack={onBack} label="The conversation" />
+        <div className={SHELL_WIDE}>
+            {/* The way back, only where there is one to take: beside the
+                Conversation the two are already on screen together. */}
+            <div className="lg:hidden">
+                <BackLink onBack={onBack} label="The conversation" />
+            </div>
             <header>
                 <LabelText>Before we make it</LabelText>
                 <h1 className="type-h1 mt-3">
@@ -230,11 +241,16 @@ export function BlueprintStep({
 
             {safety ? <SafetyNotice safety={safety} /> : null}
 
+            {/* Book or Film: the whole width, before the plan, because it
+                is the largest decision on the screen and it used to be a
+                small pill in a side column under everything else. */}
+            <FormChoice form={form} fixed={formFixed} onChange={onFormChange} />
+
             {/* The plan on the left, the choices on the right; one column
-                on anything narrower than a laptop. Each panel is a
-                container, so its rows lay themselves out by its own
-                width (see `Row`). */}
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+                whenever this pane is too narrow for two. Each panel is a
+                container as well, so its rows lay themselves out by their
+                own width (see `Row`). */}
+            <div className="grid items-start gap-6 @4xl/plan:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @6xl/plan:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
                 <Card className="py-1 md:py-1">
                     <dl className="@container flex flex-col divide-y divide-hairline-2">
                         <Row
@@ -330,22 +346,47 @@ export function BlueprintStep({
                         }
                         className="@container flex flex-col divide-y divide-hairline-2"
                     >
-                        <Row term="Make it a">
-                            <FormChoice
-                                form={form}
-                                fixed={formFixed}
-                                onChange={onFormChange}
-                            />
+                        <Row term="How long">
+                            <span className="block">A short story</span>
+                            <span className="type-small block text-ink-3">
+                                {film
+                                    ? "A few minutes, read aloud over its pictures."
+                                    : "A few minutes at bedtime, a page at a time."}
+                            </span>
                         </Row>
 
-                        {film ? (
-                            choices ? (
-                                <FilmChoiceRows
-                                    choices={choices}
-                                    voices={NARRATION_VOICES}
-                                    onChange={setPicked}
-                                />
-                            ) : null
+                        <Row
+                            term="Read like"
+                            action={
+                                <Button
+                                    variant="link"
+                                    size="sm"
+                                    className={NOTE_LINK}
+                                    render={
+                                        <Link href={`/children/${childId}`} />
+                                    }
+                                >
+                                    Change
+                                </Button>
+                            }
+                        >
+                            <span className="block">
+                                {READING_LEVEL_OPTIONS.find(
+                                    (option) =>
+                                        option.value === child.readingLevel,
+                                )?.label ?? `For ages ${child.ageBand}`}
+                            </span>
+                            <span className="type-small block text-ink-3">
+                                From {child.name}&rsquo;s profile.
+                            </span>
+                        </Row>
+
+                        {film && choices ? (
+                            <FilmChoiceRows
+                                choices={choices}
+                                voices={NARRATION_VOICES}
+                                onChange={setPicked}
+                            />
                         ) : (
                             <Row term="How it looks">
                                 <SettingsStrip
@@ -366,6 +407,20 @@ export function BlueprintStep({
                                     saveLexicon.mutate({ childId, lexicon })
                                 }
                             />
+                        </Row>
+
+                        {/* Why one of these columns is shorter than the
+                            other. A Book has fewer choices here because it
+                            has more of them later; a Film has them all now
+                            because it has none later (ADR 0013). Said
+                            plainly, so the difference reads as the bargain
+                            it is rather than as a thinner product. */}
+                        <Row term={film ? "After" : "And after"}>
+                            <span className="block text-ink-2">
+                                {film
+                                    ? "Nothing. A film is made in one go, exactly from this plan and these choices, and cannot be changed once it is made."
+                                    : `You'll read ${child.name}'s book before anyone else does, and can change any page — or ask for something different — as many times as you like.`}
+                            </span>
                         </Row>
                     </dl>
                 </Card>
@@ -390,21 +445,30 @@ export function BlueprintStep({
                     </Button>
                     {film ? (
                         <span className="type-small max-w-prose text-ink-2">
-                            Made from this plan and these choices exactly as
-                            they stand; nothing can be changed after.
+                            Exactly as it stands. Nothing can be changed after.
                         </span>
                     ) : null}
                 </div>
             </div>
-        </main>
+        </div>
     );
 }
 
 /**
- * Book or Film: the one choice point (ADR 0013, amended). A two-segment
- * control, Book pressed by default. Fixed once the thread holds a Film
- * Story, because the fork is the irreversible step and a thread makes one
- * thing.
+ * Book or Film: the one choice point (ADR 0013, amended), and now the
+ * loudest thing on the Blueprint.
+ *
+ * It was a two-segment pill in the first row of the side column — which on
+ * a phone put the largest decision in the product below the whole plan,
+ * two screens down, defaulted to Book and silently taken by anyone who did
+ * not scroll that far. It is two cards across the top instead, each saying
+ * not only what the thing is but what it costs: a Book is read first and
+ * changed afterwards, a Film is made in one go and never changed at all.
+ * That sentence is also the honest answer to why the Film asks more
+ * questions below.
+ *
+ * Fixed once the thread holds a Film Story, because the fork is the
+ * irreversible step and a thread makes one thing.
  */
 function FormChoice({
     form,
@@ -416,19 +480,37 @@ function FormChoice({
     onChange: (form: "book" | "film") => void;
 }) {
     const options = [
-        { value: "book", label: "Book", note: "read together, page by page" },
-        { value: "film", label: "Film", note: "read aloud over its pictures" },
+        {
+            value: "book",
+            label: "A book",
+            icon: BookOpen,
+            note: "Read together, page by page.",
+            after: "You read it first, and can change anything.",
+        },
+        {
+            value: "film",
+            label: "A film",
+            icon: Film,
+            note: "Read aloud over its pictures.",
+            after: "Made in one go; nothing changes after.",
+        },
     ] as const;
+
     return (
-        <fieldset className="flex flex-col gap-1.5">
-            <legend className="sr-only">Book or film</legend>
+        <fieldset>
+            <legend className="type-small mb-2 font-medium text-ink-2">
+                {fixed
+                    ? "This telling is already a film"
+                    : `Make it a book or a film`}
+            </legend>
             <div
                 role="radiogroup"
                 aria-label="Book or film"
-                className="grid w-fit grid-cols-2 rounded-full bg-canvas-deep p-1"
+                className="grid gap-3 @2xl/plan:grid-cols-2"
             >
                 {options.map((option) => {
                     const selected = form === option.value;
+                    const Icon = option.icon;
                     return (
                         <button
                             key={option.value}
@@ -437,22 +519,39 @@ function FormChoice({
                             aria-checked={selected}
                             disabled={fixed && !selected}
                             onClick={() => onChange(option.value)}
-                            className={`h-8 cursor-pointer rounded-full px-5 text-[14px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-sage disabled:cursor-default disabled:opacity-40 ${
+                            className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-40 ${
                                 selected
-                                    ? "bg-paper text-ink shadow-sm"
-                                    : "text-ink-2 hover:text-ink"
+                                    ? "border-sage bg-sage-soft"
+                                    : "border-hairline bg-paper hover:bg-canvas-deep"
                             }`}
                         >
-                            {option.label}
+                            <span
+                                className={`grid size-10 shrink-0 place-items-center rounded-xl ${
+                                    selected
+                                        ? "bg-paper text-sage-deep"
+                                        : "bg-canvas-deep text-ink-2"
+                                }`}
+                            >
+                                <Icon className="size-5" />
+                            </span>
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                                <span className="type-h3 flex items-center gap-2">
+                                    {option.label}
+                                    {selected ? (
+                                        <Check className="size-4 text-sage-deep" />
+                                    ) : null}
+                                </span>
+                                <span className="type-small text-ink-2">
+                                    {option.note}
+                                </span>
+                                <span className="type-small text-ink-3">
+                                    {option.after}
+                                </span>
+                            </span>
                         </button>
                     );
                 })}
             </div>
-            <p className="type-small text-ink-3">
-                {fixed
-                    ? "This telling is already a film."
-                    : options.find((option) => option.value === form)?.note}
-            </p>
         </fieldset>
     );
 }

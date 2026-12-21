@@ -4,6 +4,7 @@ import { Button } from "@bramble/ui/components/button";
 import { Composer } from "@bramble/ui/components/composer";
 import { Message } from "@bramble/ui/components/message";
 import { Dot, Tag } from "@bramble/ui/components/tag";
+import { ArrowRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import type { HomeChild } from "@/types/home";
@@ -19,6 +20,15 @@ import { SHELL_CHAT } from "./furniture";
  * agent writes the plan from what they said, and they read it on the
  * Blueprint before anything is made. Whether it becomes a Book or a Film is
  * chosen there, not here.
+ *
+ * **The end of the talking is not sprung on them.** Under the box sits how
+ * many more questions there is room for, and a way to stop now and go
+ * straight to the plan. Both exist because this screen used to simply
+ * vanish — the agent decided it had heard enough, or the turn budget ran
+ * out, and the Guardian was somewhere else mid-thought. Nothing takes them
+ * off this screen any more: when the plan is drawn it opens beside this one
+ * on a wide screen, and on a narrow one it is announced above the box and
+ * waits to be tapped.
  *
  * The Child is named **inside** the Composer, once: a chip per Child above
  * the box, the one it is for pressed down. With one Child the chip is shown
@@ -54,6 +64,12 @@ export function ConversationStep({
     knows,
     note,
     quick,
+    turnsLeft,
+    canFinish,
+    finishing,
+    onFinish,
+    planOpen,
+    onOpenPlan,
     onDraftChange,
     onSay,
     onTemplates,
@@ -77,6 +93,19 @@ export function ConversationStep({
     note?: string;
     /** Up to three Templates suited to the Child, as openers under the box. */
     quick: GalleryScenario[];
+    /**
+     * How many more questions there is room for, as the last turn left it.
+     * Null before the first answer and once the talking is over.
+     */
+    turnsLeft?: number | null;
+    /** Whether there is enough on the thread to end the talking by hand. */
+    canFinish: boolean;
+    finishing: boolean;
+    /** "That's enough — show me the plan." */
+    onFinish: () => void;
+    /** A plan exists; on a narrow screen it is one tap away, not on screen. */
+    planOpen: boolean;
+    onOpenPlan: () => void;
     onDraftChange: (value: string) => void;
     onSay: (text: string) => void;
     /** The whole catalogue, one tap further. */
@@ -118,7 +147,7 @@ export function ConversationStep({
     };
 
     return (
-        <main className={SHELL_CHAT}>
+        <div className={SHELL_CHAT}>
             {/* Everything above the composer scrolls here, not the page, so
                 the composer keeps the foot of the screen and the transcript
                 is opened at its end. */}
@@ -168,6 +197,25 @@ export function ConversationStep({
             {/* The composer: the last thing on the screen, holding its own
                 space under the transcript. */}
             <div className="flex shrink-0 flex-col gap-3 pt-3 pb-5">
+                {/* The hand-off, on a screen too narrow to hold both views.
+                    The plan is never switched to behind the Guardian's back:
+                    it is drawn, they are told, and they go when they like. */}
+                {planOpen ? (
+                    <button
+                        type="button"
+                        onClick={onOpenPlan}
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-sage bg-sage-soft px-4 py-3 text-left outline-hidden transition-colors hover:bg-sage-soft/70 focus-visible:ring-2 focus-visible:ring-sage lg:hidden"
+                    >
+                        <span className="flex flex-col">
+                            <span className="type-h3">The plan is ready</span>
+                            <span className="type-small text-ink-2">
+                                Read it before anything is made.
+                            </span>
+                        </span>
+                        <ArrowRight className="size-5 shrink-0 text-sage-deep" />
+                    </button>
+                ) : null}
+
                 <Composer
                     value={draft}
                     onChange={onDraftChange}
@@ -216,7 +264,7 @@ export function ConversationStep({
                     <QuickStarts items={quick} onPick={onPickTemplate} />
                 ) : null}
 
-                <div className="flex min-h-6 flex-wrap items-center gap-2">
+                <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
                     {knows.length > 0 ? (
                         <>
                             <span className="type-small text-ink-3">
@@ -236,9 +284,41 @@ export function ConversationStep({
                                 : "Press Enter to send."}
                         </span>
                     )}
+
+                    {/* How much talking is left, and the way to end it now.
+                        The conversation used to end on the agent's word
+                        alone — or run out of turns and end anyway — and
+                        either way it took the screen with it. Saying how
+                        near the end is, and offering it, is what makes the
+                        end expected instead of abrupt. */}
+                    {canFinish ? (
+                        <span className="flex flex-wrap items-center gap-2">
+                            {typeof turnsLeft === "number" && turnsLeft > 0 ? (
+                                <span className="type-small text-ink-3">
+                                    ·{" "}
+                                    {turnsLeft === 1
+                                        ? "One more question and we'll have it."
+                                        : `About ${turnsLeft} more questions, or`}
+                                </span>
+                            ) : null}
+                            <Button
+                                variant="link"
+                                size="sm"
+                                className="-mx-3.5 h-auto py-0.5 text-ink-2"
+                                disabled={finishing || working}
+                                onClick={onFinish}
+                            >
+                                {finishing
+                                    ? "Drawing up the plan…"
+                                    : planOpen
+                                      ? "Re-plan from what we have"
+                                      : "That's enough — show me the plan"}
+                            </Button>
+                        </span>
+                    ) : null}
                 </div>
             </div>
-        </main>
+        </div>
     );
 }
 

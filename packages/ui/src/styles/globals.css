@@ -9,15 +9,16 @@
  *
  * Light only. The product is read by a parent at the end of the day, and
  * the one thing it sells is a quiet, careful voice — so the surface is a
- * plain sheet of paper with one green for emphasis, and nothing else.
+ * plain sheet of paper with one warm burnt orange for emphasis — the
+ * colour of the lamp it is read by — and nothing else.
  *
  * Palette tokens (use these, never raw hex):
  *   --paper      cards, inputs, nav        --canvas       the page
  *   --canvas-deep section bands, hover fills
  *   --ink        headings, primary button  --ink-2  body  --ink-3  captions
  *   --hairline   borders                   --hairline-2   dividers in cards
- *   --sage       icons, dots, active, link hover
- *   --sage-deep  text on sage-soft, focus ring
+ *   --sage       icons, dots, active, link hover   (burnt orange; the
+ *   --sage-deep  text on sage-soft, focus ring       name is historical)
  *   --sage-soft  highlight fill            --sage-mist    the lightest tint
  *
  *   --night      dark band base            --night-2  raised card on night
@@ -27,19 +28,19 @@
  *   --ember-soft fill on a card inside a night band
  *   --ember-mist the lighter of that pair
  *
- * Two accents, no overlap: SAGE owns light surfaces, EMBER owns dark ones.
- * Sage at 0.6 lightness on ink is 4.2:1 — muddy, and green-on-black reads
- * terminal, not bedtime. Ember on night is 9.5:1 and warm, which is the
- * lamp the product is read by.
+ * One hue, two strengths: SAGE (burnt orange) owns light surfaces, EMBER
+ * owns dark ones. Bright ember on white is ~1.8:1, so light surfaces take
+ * the deeper burnt orange instead: --sage-deep clears 4.5:1 for text,
+ * --sage clears 3:1 for icons and rings. Ember on night is 9.5:1.
  *
  * Accent budget: sage is an icon tint, one highlight card, a status dot, a
  * focus ring or a hover on a text link. Never a button background on light,
  * never body text. Ember is the same budget on dark, plus one filled CTA.
  *
- * Bands: .band-dawn (light) and .band-night (dark) are flat fields — no
- * gradients — and both carry .grain for a printed-paper texture. One hue
- * per band: dawn is warm, night is ember. Rectangular media goes on a
- * .media-plate, never straight onto a band.
+ * Bands: light sections sit straight on the page canvas. .band-night is
+ * the one dark field — flat, no gradient — and carries .grain for a
+ * printed-paper texture. Rectangular media goes on a .media-plate, never
+ * straight onto a band.
  *
  * One typeface: Geist. Andika is the story's own face and is loaded only
  * inside the reader.
@@ -60,11 +61,11 @@
     --hairline: oklch(0.9 0.004 100);
     --hairline-2: oklch(0.94 0.003 100);
 
-    /* Accent: sage */
-    --sage: oklch(0.6 0.1 152);
-    --sage-deep: oklch(0.46 0.09 152);
-    --sage-soft: oklch(0.95 0.025 152);
-    --sage-mist: oklch(0.975 0.012 152);
+    /* Accent on light: burnt orange (token names kept from the old sage) */
+    --sage: oklch(0.62 0.15 45);
+    --sage-deep: oklch(0.5 0.13 42);
+    --sage-soft: oklch(0.955 0.03 58);
+    --sage-mist: oklch(0.977 0.014 62);
 
     /* Night: the dark surfaces. Never pure black — a plum tilt keeps it
        from going flat, and gives the ember something to sit against. */
@@ -300,11 +301,6 @@
     }
 
     /* ------------------------------------------------------- the bands */
-
-    /* Light band: a flat warm sheet. No gradients on the landing page. */
-    .band-dawn {
-        background: oklch(0.968 0.012 80);
-    }
 
     /* Dark band: flat plum night. Ember is the accent on it. */
     .band-night {

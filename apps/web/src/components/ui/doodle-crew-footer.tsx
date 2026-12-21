@@ -1,5 +1,9 @@
 "use client";
 
+import { BrambleLogo } from "@bramble/ui/components/brand/logo";
+import { Button } from "@bramble/ui/components/button";
+import type { Route } from "next";
+import NextLink from "next/link";
 import * as React from "react";
 
 /**
@@ -7,7 +11,7 @@ import * as React from "react";
  * The brand's name is stamped across it in giant dry-brush ink, and a crew of
  * hand-drawn characters lives on the letters: one leans against the first
  * letter, one sits on top with its legs dangling, one peeks over the edge.
- * Little ink doodles (flames, snacks, stars) drift down around them.
+ * Little ink doodles (stars, hearts, sparkles) drift down around them.
  *
  * Scroll it into view and it plays out like a short storyboard: the ground line
  * draws itself, the letters stamp down one by one with a puff of ink, the crew
@@ -21,6 +25,10 @@ import * as React from "react";
  *
  * No dependencies and nothing fetched: React is the only import, every drawing
  * is inline SVG, and the ink texture is an SVG filter.
+ *
+ * Bramble only: a warm dawn gradient under --ink lines, ember for every
+ * accent, Geist for every word, the brand Button for every action. No
+ * presets, no other faces, no raw hex.
  */
 
 // #region crew
@@ -221,17 +229,8 @@ export const timeline = (
 
 // #endregion
 
-export type CrewKind = "yeti" | "kid" | "bird" | "cat" | "ghost" | "mushroom";
-export type DoodleKind =
-    | "flame"
-    | "sandwich"
-    | "star"
-    | "heart"
-    | "bolt"
-    | "sparkle"
-    | "spiral"
-    | "plane";
-export type DoodleCrewPreset = "auto" | "paper" | "night" | "riso" | "sunny";
+export type CrewKind = "kid" | "bird" | "cat" | "mushroom";
+export type DoodleKind = "star" | "heart" | "sparkle" | "spiral";
 
 export interface CrewMember {
     kind: CrewKind;
@@ -264,16 +263,15 @@ export interface FooterColumn {
 export interface FooterAction {
     label: string;
     href?: string;
-    icon?: DoodleKind;
     variant?: "solid" | "outline";
     onClick?: () => void;
 }
 
 export interface DoodleCrewFooterProps {
     /** The giant word. Short, upper case, 4–9 letters reads best. */
-    wordmark?: string;
+    wordmark: string;
     /** Brand name, top left. */
-    brand?: string;
+    brand: string;
     /** One or two sentences under the brand. */
     blurb?: string;
     /** The line under the wordmark. */
@@ -292,20 +290,11 @@ export interface DoodleCrewFooterProps {
     doodles?: DoodleKind[];
     /** How many doodles at a time. Defaults to 12. */
     doodleCount?: number;
-    /** `auto` follows the page's --color-background / --color-foreground tokens. */
-    preset?: DoodleCrewPreset;
-    palette?: { background?: string; ink?: string; accent?: string };
-    /** Display face for the wordmark. Heavy grotesks stamp best. */
-    fontFamily?: string;
     /**
      * Per-letter fills for the wordmark, cycled when shorter than the word.
-     * Any CSS color, including `var(--coral)` tokens. Omit for plain ink.
+     * Brand tokens only, e.g. `var(--ember)`. Omit for plain ink.
      */
     letterColors?: string[];
-    /** Face for the tagline and blurb. */
-    serifFamily?: string;
-    /** Face for the UI chrome: brand line, columns, buttons, bottom bar. */
-    sansFamily?: string;
     /** Letter spacing of the wordmark, in em. Defaults to -0.02. */
     tracking?: number;
     /** Pointer, hover and click play. Defaults to true. */
@@ -315,142 +304,22 @@ export interface DoodleCrewFooterProps {
     className?: string;
 }
 
-const PRESETS = {
-    auto: {
-        background: "var(--color-background, #ffffff)",
-        ink: "var(--color-foreground, #0d0d0d)",
-        accent: "#ff6b2c",
-    },
-    paper: { background: "#ffffff", ink: "#0d0d0d", accent: "#ff6b2c" },
-    night: { background: "#0e0e10", ink: "#f4f1ea", accent: "#ff8a3d" },
-    riso: { background: "#f4f2ff", ink: "#2433c9", accent: "#ff4f8b" },
-    sunny: { background: "#ffd94a", ink: "#141414", accent: "#e8402a" },
+/**
+ * `background` is a solid: the crew, bubbles and pebbles are filled with it
+ * and the soft ink is mixed from it, so it reads as paper cut-outs. The
+ * gradient is the field behind them, set on the root only.
+ */
+const COLORS = {
+    background: "var(--paper)",
+    ink: "var(--ink)",
+    accent: "var(--ember-deep)",
 };
 
-const DEFAULT_CREW: CrewMember[] = [
-    {
-        kind: "yeti",
-        letter: 0,
-        seat: "front",
-        offset: -0.32,
-        name: "Bruno",
-        says: "Hungry. Got snacks?",
-    },
-    {
-        kind: "bird",
-        letter: 1,
-        seat: "top",
-        offset: 0.02,
-        name: "Pip",
-        says: "Tweet us! Seriously.",
-    },
-    {
-        kind: "mushroom",
-        letter: 2,
-        seat: "front",
-        offset: 0.12,
-        scale: 0.95,
-        name: "Morel",
-        says: "I'm a fun guy.",
-    },
-    {
-        kind: "kid",
-        letter: 4,
-        seat: "top",
-        offset: -0.05,
-        name: "Juno",
-        says: "Up here! Best seat in the house.",
-    },
-    {
-        kind: "ghost",
-        letter: 6,
-        seat: "behind",
-        offset: 0,
-        name: "Boo",
-        says: "Boo! …sorry. Hi.",
-    },
-    {
-        kind: "cat",
-        letter: 7,
-        seat: "front",
-        offset: 0.42,
-        flip: true,
-        name: "Patch",
-        says: "Arr. Nice cursor.",
-    },
-];
-
-const DEFAULT_COLUMNS: FooterColumn[] = [
-    {
-        title: "Play",
-        links: [
-            { label: "Download", href: "#" },
-            { label: "Patch notes", href: "#" },
-            { label: "Roadmap", href: "#" },
-            { label: "Wiki", href: "#" },
-        ],
-    },
-    {
-        title: "Shop",
-        links: [
-            { label: "Sticker packs", href: "#" },
-            { label: "Plushies", href: "#" },
-            { label: "Art prints", href: "#" },
-            { label: "Gift cards", href: "#" },
-        ],
-    },
-    {
-        title: "Community",
-        links: [
-            { label: "Discord", href: "#" },
-            { label: "Fan art", href: "#" },
-            { label: "Events", href: "#" },
-            { label: "Creators", href: "#" },
-        ],
-    },
-    {
-        title: "Studio",
-        links: [
-            { label: "About", href: "#" },
-            { label: "Careers", href: "#" },
-            { label: "Press kit", href: "#" },
-            { label: "Contact", href: "#" },
-        ],
-    },
-];
-
-const DEFAULT_ACTIONS: FooterAction[] = [
-    {
-        label: "Grab a sticker pack",
-        href: "#",
-        icon: "sandwich",
-        variant: "outline",
-    },
-    { label: "Play free", href: "#", icon: "bolt", variant: "solid" },
-];
-
-const DEFAULT_DOODLES: DoodleKind[] = [
-    "flame",
-    "sandwich",
-    "star",
-    "flame",
-    "heart",
-    "sandwich",
-    "bolt",
-    "sparkle",
-];
-
-const ACCENT = {
-    flame: "#ff7a1a",
-    flameCore: "#ffd23f",
-    gold: "#ffd23f",
-    heart: "#ff5c7a",
-    bread: "#f2c48d",
-    crumb: "#fff1d6",
-    leaf: "#5fb247",
-    beak: "#ff9f1c",
-    cap: "#ff4d4d",
-};
+/** Canvas at the top so it meets the page seamlessly, warming to ember at the foot. */
+const FIELD =
+    "radial-gradient(70% 60% at 18% 100%, color-mix(in oklab, var(--ember) 30%, transparent) 0%, transparent 70%)," +
+    "radial-gradient(45% 50% at 88% 92%, color-mix(in oklab, var(--ember-glow) 45%, transparent) 0%, transparent 70%)," +
+    "linear-gradient(180deg, var(--canvas) 0%, var(--ember-mist) 45%, var(--ember-soft) 100%)";
 
 // ---- the crew's drawings --------------------------------------------------------
 // Each kind is drawn in its own units: base centre at (0, 0), up is negative,
@@ -470,67 +339,6 @@ type Art = {
 };
 
 const ART: { [k: string]: Art } = {
-    yeti: {
-        k: 1,
-        box: { l: -72, r: 60, t: -140, b: 6 },
-        seat: "front",
-        eyes: [
-            { x: -15, y: -86, r: 8, pupil: 3.6, max: 3.6 },
-            { x: 13, y: -88, r: 8, pupil: 3.6, max: 3.6 },
-        ],
-        body: (hatch) => (
-            <>
-                <ellipse className="dcf-shadow" cx="0" cy="2" rx="54" ry="5" />
-                <path d="M-40 -92 C-62 -92 -70 -76 -68 -56 L-66 -30 C-64 -18 -54 -16 -44 -20 Z" />
-                <path
-                    d="M-40 -92 C-62 -92 -70 -76 -68 -56 L-66 -30 C-64 -18 -54 -16 -44 -20 Z"
-                    fill={hatch}
-                    stroke="none"
-                />
-                <path className="n" d="M-67 -64 C-58 -59 -50 -59 -43 -64" />
-                <path d="M-30 -104 C-40 -112 -44 -124 -40 -138 C-32 -129 -22 -122 -13 -114 Z" />
-                <path d="M18 -114 C26 -124 36 -130 47 -133 C45 -120 41 -110 32 -101 Z" />
-                <path className="n" d="M-38 -124 L-28 -119 M39 -125 L33 -116" />
-                <path d="M-44 -2 C-54 -28 -54 -66 -42 -90 C-32 -110 -14 -118 2 -118 C22 -118 40 -108 48 -88 C58 -64 58 -28 48 -2 C30 4 -26 4 -44 -2 Z" />
-                <path
-                    d="M40 -96 C54 -66 54 -30 46 -4 C40 -2 34 -1 30 0 C40 -30 42 -64 33 -101 Z"
-                    fill={hatch}
-                    stroke="none"
-                />
-                <path
-                    className="n"
-                    d="M-7 -117 C-5 -126 1 -128 3 -120 C5 -127 11 -126 11 -116"
-                />
-                <path
-                    className="n thin"
-                    d="M-14 -24 l-3 4 M8 -40 l3 4 M14 -46 l3 3 M20 -30 l3 3"
-                />
-                <path
-                    className="n"
-                    d="M-48 -62 C-22 -50 10 -32 49 -26 M-50 -52 C-24 -40 8 -22 49 -16"
-                />
-                <rect
-                    x="-12"
-                    y="-46"
-                    width="15"
-                    height="13"
-                    rx="2.5"
-                    transform="rotate(26 -4.5 -39.5)"
-                />
-                <path d="M-46 -60 C-62 -50 -63 -29 -51 -19 C-45 -15 -38 -19 -40 -28 C-43 -36 -40 -46 -36 -52" />
-                <path d="M46 -58 C61 -46 61 -26 51 -18 C45 -14 38 -18 40 -26 C43 -34 41 -44 37 -50" />
-                <path d="M-37 -2 C-41 -14 -23 -19 -16 -7 C-14 0 -26 4 -37 -2 Z" />
-                <path d="M37 -2 C41 -14 23 -19 16 -7 C14 0 26 4 37 -2 Z" />
-                <path
-                    className="n thin"
-                    d="M-30 -4 l1 -4 M-24 -3 l1 -4 M30 -4 l-1 -4 M24 -3 l-1 -4"
-                />
-                <path className="n" d="M-23 -98 L-9 -96 M6 -98 L20 -100" />
-                <path className="n" d="M-12 -70 C-6 -64 6 -64 12 -71" />
-                <path d="M3 -66.5 L5.5 -60 L8 -67.5 Z" />
-            </>
-        ),
-    },
     kid: {
         k: 1.28,
         box: { l: -30, r: 30, t: -88, b: 42 },
@@ -660,38 +468,6 @@ const ART: { [k: string]: Art } = {
             </>
         ),
     },
-    ghost: {
-        k: 1.3,
-        box: { l: -26, r: 26, t: -70, b: 0 },
-        seat: "behind",
-        eyes: [
-            { x: -8, y: -44, r: 6.5, pupil: 3.2, max: 3 },
-            { x: 9, y: -44, r: 6.5, pupil: 3.2, max: 3 },
-        ],
-        idle: "dcf-bob",
-        body: (hatch) => (
-            <>
-                <path d="M-23 -14 L-23 -40 C-23 -59 -12 -67 0 -67 C12 -67 23 -59 23 -40 L23 -14 C12 -10 -12 -10 -23 -14 Z" />
-                <path
-                    d="M13 -61 C21 -54 23 -46 23 -36 L23 -15 L15 -13 L15 -36 C15 -46 15 -54 13 -61 Z"
-                    fill={hatch}
-                    stroke="none"
-                />
-                <path className="n thin" d="M-16 -56 C-12 -61 -6 -63 -2 -63" />
-                <path className="k" d="M-5 -33 C-3 -27 4 -27 6 -33 Z" />
-                <path
-                    className="n thin"
-                    d="M-17 -35 l3 -2 M-14 -34 l3 -2 M14 -35 l3 -2 M17 -34 l3 -2"
-                />
-            </>
-        ),
-        front: () => (
-            <>
-                <path d="M-25 -32 C-27 -38 -21 -42 -17 -38 C-15 -42 -10 -41 -10 -36 L-11 -30 C-15 -28 -22 -28 -25 -32 Z" />
-                <path d="M25 -32 C27 -38 21 -42 17 -38 C15 -42 10 -41 10 -36 L11 -30 C15 -28 22 -28 25 -32 Z" />
-            </>
-        ),
-    },
     mushroom: {
         k: 1.12,
         box: { l: -27, r: 27, t: -56, b: 4 },
@@ -728,72 +504,24 @@ const ART: { [k: string]: Art } = {
 /** Each doodle in a 32-unit box centred on (0, 0). */
 const Doodle = ({ kind }: { kind: DoodleKind }) => {
     switch (kind) {
-        case "flame":
-            return (
-                <>
-                    <path
-                        fill={ACCENT.flame}
-                        d="M0 14 C-9 14 -12 6 -10 0 C-8 -5 -4 -6 -4 -12 C1 -9 3 -5 2 -1 C4 -3 5 -6 5 -8 C10 -3 11 4 8 9 C6 12 3 14 0 14 Z"
-                    />
-                    <path
-                        fill={ACCENT.flameCore}
-                        d="M0 11.5 C-4 11.5 -6 8 -5 5 C-4 2 -1 1 -1 -3 C2 -1 4 3 3 6 C4 5 5 4 5 3 C7 6 5 11.5 0 11.5 Z"
-                    />
-                </>
-            );
-        case "sandwich":
-            return (
-                <>
-                    <path
-                        fill={ACCENT.bread}
-                        d="M-13 5 L13 5 L12.5 9.5 C4 11 -4 11 -12.5 9.5 Z"
-                    />
-                    <path
-                        fill={ACCENT.gold}
-                        d="M-12 2 L12 2 L11 5 L5 5 L3 9 L1 5 L-12 5 Z"
-                    />
-                    <path
-                        fill="none"
-                        stroke={ACCENT.leaf}
-                        strokeWidth="2.6"
-                        d="M-13 1 q2.2 2.4 4.4 0 q2.2 2.4 4.4 0 q2.2 2.4 4.4 0 q2.2 2.4 4.4 0 q2.2 2.4 4.4 0 q2.2 2.4 4.4 0"
-                    />
-                    <path
-                        fill={ACCENT.bread}
-                        d="M-13 -1 C-14 -8 -10 -11 -6 -10 C-3 -13.5 3 -13.5 6 -10 C10 -11 14 -8 13 -1 Z"
-                    />
-                    <path
-                        fill="none"
-                        strokeWidth="1.2"
-                        d="M-6 -6 l1.5 -1 M0 -8 l1.5 -1 M6 -6 l1.5 -1"
-                    />
-                </>
-            );
         case "star":
             return (
                 <path
-                    fill={ACCENT.gold}
+                    fill="var(--ember)"
                     d="M0 -13 L3.6 -4.4 L13 -4 L5.8 2.2 L8.2 12 L0 6.6 L-8.2 12 L-5.8 2.2 L-13 -4 L-3.6 -4.4 Z"
                 />
             );
         case "heart":
             return (
                 <path
-                    fill={ACCENT.heart}
+                    fill="var(--ember-deep)"
                     d="M0 11 C-6 6 -13 1 -13 -5 C-13 -10 -8 -13 -4 -11 C-2 -10 -1 -8 0 -6 C1 -8 2 -10 4 -11 C8 -13 13 -10 13 -5 C13 1 6 6 0 11 Z"
-                />
-            );
-        case "bolt":
-            return (
-                <path
-                    fill={ACCENT.gold}
-                    d="M3 -14 L-8 2 L-1 2 L-4 14 L8 -3 L1 -3 Z"
                 />
             );
         case "sparkle":
             return (
                 <path
-                    fill="#8fdcff"
+                    fill="var(--ember-glow)"
                     d="M0 -13 C1 -4 4 -1 13 0 C4 1 1 4 0 13 C-1 4 -4 1 -13 0 C-4 -1 -1 -4 0 -13 Z"
                 />
             );
@@ -804,47 +532,15 @@ const Doodle = ({ kind }: { kind: DoodleKind }) => {
                     d="M0 0 C2 -2 4 0 3 3 C1 6 -4 5 -5 1 C-6 -4 -1 -8 4 -7 C9 -5 10 2 7 6"
                 />
             );
-        case "plane":
-            return (
-                <>
-                    <path
-                        className="dcf-paperfill"
-                        d="M-13 -1 L13 -10 L4 12 L0 3 Z"
-                    />
-                    <path fill="none" d="M0 3 L13 -10 M0 3 L-2 9 L2 5" />
-                </>
-            );
     }
     return null;
 };
 
-const DoodleIcon = ({
-    kind,
-    size = 18,
-}: {
-    kind: DoodleKind;
-    size?: number;
-}) => (
-    <svg
-        className="dcf-icon"
-        viewBox="-16 -16 32 32"
-        width={size}
-        height={size}
-        aria-hidden="true"
-    >
-        <Doodle kind={kind} />
-    </svg>
-);
-
 type Metrics = { advances: number[]; cap: number };
 
 const FONT_SIZE = 200;
-const DEFAULT_FONT =
-    '"Arial Black", "Inter Display", Inter, "Helvetica Neue", Helvetica, Arial, sans-serif';
-const DEFAULT_SERIF =
-    '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const DEFAULT_SANS =
-    "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Inter,Roboto,sans-serif";
+/** Geist, the one brand face, for the wordmark and every word around it. */
+const FONT = "var(--font-sans)";
 
 const estimate = (word: string): Metrics => ({
     advances: Array.from(word).map(
@@ -905,53 +601,28 @@ const useIso =
 
 const Link = ({ link, className }: { link: FooterLink; className?: string }) =>
     link.href ? (
-        <a className={className} href={link.href}>
-            <span>{link.label}</span>
-            <svg
-                className="dcf-squiggle"
-                viewBox="0 0 100 8"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-            >
-                <path
-                    pathLength={1}
-                    d="M1 5 C10 1 16 7 25 4 S40 1 50 4 S66 7 75 4 S90 1 99 4"
-                />
-            </svg>
-        </a>
+        <NextLink className={className} href={link.href as Route}>
+            {link.label}
+        </NextLink>
     ) : (
         <span className={className}>{link.label}</span>
     );
 
 export default function DoodleCrewFooter({
-    wordmark = "MISCHIEF",
-    brand = "mischief",
-    blurb = "We draw every frame by hand and ship a new chapter every season. Come make a little trouble with us.",
-    tagline = "A hand-drawn world for the troublemaker in all of us.",
-    columns = DEFAULT_COLUMNS,
-    actions = DEFAULT_ACTIONS,
-    copyright = "© 2026 Mischief Games. Drawn by hand in Lisbon.",
-    legal = [
-        { label: "Privacy", href: "#" },
-        { label: "Terms", href: "#" },
-        { label: "Cookies", href: "#" },
-    ],
-    socials = [
-        { label: "Discord", href: "#" },
-        { label: "YouTube", href: "#" },
-        { label: "TikTok", href: "#" },
-        { label: "X", href: "#" },
-    ],
+    wordmark,
+    brand,
+    blurb,
+    tagline = "",
+    columns = [],
+    actions = [],
+    copyright,
+    legal = [],
+    socials = [],
     backToTop = true,
-    crew = DEFAULT_CREW,
-    doodles = DEFAULT_DOODLES,
+    crew = [],
+    doodles = [],
     doodleCount = 12,
-    preset = "auto",
-    palette,
-    fontFamily = DEFAULT_FONT,
     letterColors,
-    serifFamily = DEFAULT_SERIF,
-    sansFamily = DEFAULT_SANS,
     tracking = -0.02,
     interactive = true,
     height = "760px",
@@ -960,7 +631,7 @@ export default function DoodleCrewFooter({
     const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
     const word = wordmark.toUpperCase();
     const chars = React.useMemo(() => Array.from(word), [word]);
-    const colors = { ...(PRESETS[preset] || PRESETS.auto), ...(palette || {}) };
+    const colors = COLORS;
 
     const rootRef = React.useRef(null as HTMLElement | null);
     const svgRef = React.useRef(null as SVGSVGElement | null);
@@ -981,7 +652,7 @@ export default function DoodleCrewFooter({
     // ---- measure the real face, again once late web fonts land ----
     useIso(() => {
         const run = () => {
-            const m = measure(word, fontFamily);
+            const m = measure(word, FONT);
             if (m) setMetrics(m);
         };
         run();
@@ -995,7 +666,7 @@ export default function DoodleCrewFooter({
             alive = false;
             fonts.removeEventListener?.("loadingdone", run);
         };
-    }, [word, fontFamily]);
+    }, [word]);
 
     const layout = React.useMemo(
         () => layoutWord(metrics.advances, tracking, FONT_SIZE),
@@ -1466,9 +1137,8 @@ export default function DoodleCrewFooter({
         "--dcf-bg": colors.background,
         "--dcf-ink": colors.ink,
         "--dcf-accent": colors.accent,
-        "--dcf-serif": serifFamily,
-        "--dcf-display": fontFamily,
-        "--dcf-sans": sansFamily,
+        "--dcf-sans": FONT,
+        "--dcf-field": FIELD,
         minHeight: height,
     } as React.CSSProperties;
 
@@ -1582,32 +1252,8 @@ export default function DoodleCrewFooter({
                 style={{ "--d": "0ms" } as React.CSSProperties}
             >
                 <div className="dcf-brand">
-                    <span className="dcf-logo" aria-hidden="true">
-                        <svg viewBox="-60 -150 120 120" width="30" height="30">
-                            <g className="dcf-art">
-                                <path d="M-30 -104 C-40 -112 -44 -124 -40 -138 C-32 -129 -22 -122 -13 -114 Z" />
-                                <path d="M18 -114 C26 -124 36 -130 47 -133 C45 -120 41 -110 32 -101 Z" />
-                                <path d="M-44 -30 C-54 -56 -54 -70 -42 -90 C-32 -110 -14 -118 2 -118 C22 -118 40 -108 48 -88 C58 -68 56 -54 48 -30 Z" />
-                                <circle
-                                    className="k"
-                                    cx="-15"
-                                    cy="-84"
-                                    r="5.5"
-                                />
-                                <circle
-                                    className="k"
-                                    cx="13"
-                                    cy="-86"
-                                    r="5.5"
-                                />
-                                <path
-                                    className="n"
-                                    d="M-12 -66 C-6 -60 6 -60 12 -67"
-                                />
-                            </g>
-                        </svg>
-                    </span>
-                    <span className="dcf-brandname">{brand}</span>
+                    <BrambleLogo />
+                    <span className="dcf-sr">{brand}</span>
                 </div>
                 {blurb && <p className="dcf-blurb">{blurb}</p>}
                 {columns.length > 0 && (
@@ -1823,7 +1469,7 @@ export default function DoodleCrewFooter({
                                             fontSize={FONT_SIZE}
                                             fontWeight={900}
                                             style={{
-                                                fontFamily,
+                                                fontFamily: FONT,
                                                 ...(letterColors?.length
                                                     ? {
                                                           fill: letterColors[
@@ -1988,43 +1634,31 @@ export default function DoodleCrewFooter({
                     </p>
                     {actions.length > 0 && (
                         <div className="dcf-actions">
-                            {actions.map((a, k) => {
-                                const inner = (
-                                    <>
-                                        {a.icon && <DoodleIcon kind={a.icon} />}
-                                        <span>{a.label}</span>
-                                    </>
-                                );
-                                const cls =
-                                    "dcf-btn dcf-pop " +
-                                    (a.variant === "outline"
-                                        ? "is-outline"
-                                        : "is-solid");
-                                const st = {
-                                    "--d": tl.action(k) + "ms",
-                                } as React.CSSProperties;
-                                return a.href ? (
-                                    <a
-                                        key={a.label}
-                                        className={cls}
-                                        style={st}
-                                        href={a.href}
-                                        onClick={a.onClick}
-                                    >
-                                        {inner}
-                                    </a>
-                                ) : (
-                                    <button
-                                        key={a.label}
-                                        type="button"
-                                        className={cls}
-                                        style={st}
-                                        onClick={a.onClick}
-                                    >
-                                        {inner}
-                                    </button>
-                                );
-                            })}
+                            {actions.map((a, k) => (
+                                <Button
+                                    key={a.label}
+                                    size="lg"
+                                    variant={
+                                        a.variant === "outline"
+                                            ? "outline"
+                                            : "primary"
+                                    }
+                                    className="dcf-pop"
+                                    style={
+                                        {
+                                            "--d": tl.action(k) + "ms",
+                                        } as React.CSSProperties
+                                    }
+                                    onClick={a.onClick}
+                                    render={
+                                        a.href ? (
+                                            <NextLink href={a.href as Route} />
+                                        ) : undefined
+                                    }
+                                >
+                                    {a.label}
+                                </Button>
+                            ))}
                         </div>
                     )}
                 </div>
@@ -2054,17 +1688,9 @@ export default function DoodleCrewFooter({
                     </ul>
                 )}
                 {backToTop && (
-                    <button type="button" className="dcf-totop" onClick={toTop}>
-                        <span>Back to top</span>
-                        <svg
-                            viewBox="0 0 24 24"
-                            width="18"
-                            height="18"
-                            aria-hidden="true"
-                        >
-                            <path d="M12 20 C11 14 12.5 9 12 4 M6 10 C8 8 10 6 12 4 C14 6 16 8 18.5 9.5" />
-                        </svg>
-                    </button>
+                    <Button variant="ghost" size="sm" onClick={toTop}>
+                        Back to top
+                    </Button>
                 )}
             </div>
         </footer>
@@ -2072,7 +1698,7 @@ export default function DoodleCrewFooter({
 }
 
 const CSS =
-    ".dcf{position:relative;isolation:isolate;overflow:hidden;overflow:clip;width:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dcf-bg);color:var(--dcf-ink);font-family:var(--dcf-sans,ui-sans-serif,system-ui,sans-serif);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;--dcf-soft:color-mix(in oklab,var(--dcf-ink) 62%,var(--dcf-bg));--dcf-line:color-mix(in oklab,var(--dcf-ink) 14%,var(--dcf-bg));--dcf-pad:clamp(16px,4vw,56px)}" +
+    ".dcf{position:relative;isolation:isolate;overflow:hidden;overflow:clip;width:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dcf-field);color:var(--dcf-ink);font-family:var(--dcf-sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;--dcf-soft:color-mix(in oklab,var(--dcf-ink) 62%,var(--dcf-bg));--dcf-line:color-mix(in oklab,var(--dcf-ink) 14%,var(--dcf-bg));--dcf-pad:clamp(16px,4vw,56px)}" +
     ":where(.dcf) *,:where(.dcf) *::before,:where(.dcf) *::after{box-sizing:border-box}" +
     ":where(.dcf) a{color:inherit;text-decoration:none}" +
     ":where(.dcf) button{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer}" +
@@ -2083,26 +1709,19 @@ const CSS =
     ".dcf-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}" +
     // top band
     ".dcf-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr);grid-template-rows:auto 1fr;column-gap:clamp(24px,5vw,80px);row-gap:14px;padding:clamp(28px,4.5vw,56px) var(--dcf-pad) 0;max-width:1360px;width:100%;margin:0 auto;position:relative;z-index:3}" +
-    ".dcf-brand{display:flex;align-items:center;gap:10px;grid-column:1;grid-row:1}" +
-    ".dcf-logo{display:grid;place-items:center;width:40px;height:40px;border-radius:999px;border:2px solid var(--dcf-ink);background:var(--dcf-bg);transform:rotate(-6deg);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}" +
-    ".dcf-brand:hover .dcf-logo{transform:rotate(8deg) scale(1.06)}" +
-    ".dcf-brandname{font-weight:800;font-size:19px;letter-spacing:-.02em}" +
-    ".dcf-blurb{grid-column:1;grid-row:2;font-family:var(--dcf-serif);font-size:15px;line-height:1.55;color:var(--dcf-soft);max-width:34ch}" +
+    ".dcf-brand{display:flex;align-items:center;gap:10px;grid-column:1;grid-row:1}" +    ".dcf-blurb{grid-column:1;grid-row:2;font-size:15px;line-height:1.55;color:var(--dcf-soft);max-width:34ch}" +
     ".dcf-cols{grid-column:2;grid-row:1/span 2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}" +
     ".dcf-coltitle{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}" +
     ".dcf-col li{margin:0 0 7px}" +
     ".dcf-link{position:relative;display:inline-block;font-size:14px;font-weight:550;color:var(--dcf-soft);padding:2px 0;transition:color .2s}" +
     ".dcf-link:hover{color:var(--dcf-ink)}" +
-    ".dcf-squiggle{position:absolute;left:-2px;right:-2px;bottom:-4px;width:calc(100% + 4px);height:7px;pointer-events:none}" +
-    ".dcf-squiggle path{fill:none;stroke:var(--dcf-accent);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .35s cubic-bezier(.4,0,.2,1)}" +
-    ".dcf-link:hover .dcf-squiggle path,.dcf-link:focus-visible .dcf-squiggle path{stroke-dashoffset:0}" +
     // world
     ".dcf-world{position:relative;flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(22px,4vw,48px) var(--dcf-pad) 0;max-width:1360px;width:100%;margin:0 auto}" +
     ".dcf-stage{position:relative;z-index:1}" +
     ".dcf-svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}" +
     ".dcf-svg text{fill:var(--dcf-ink)}" +
     ".dcf-art{fill:var(--dcf-bg);stroke:var(--dcf-ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}" +
-    ".dcf-art .n{fill:none}.dcf-art .k{fill:var(--dcf-ink)}.dcf-art .a{fill:var(--dcf-accent)}.dcf-art .o{fill:#ff9f1c}.dcf-art .r{fill:#ff4d4d}" +
+    ".dcf-art .n{fill:none}.dcf-art .k{fill:var(--dcf-ink)}.dcf-art .a{fill:var(--dcf-accent)}.dcf-art .o{fill:var(--ember)}.dcf-art .r{fill:var(--ember-deep)}" +
     ".dcf-art .thin{stroke-width:1.5}.dcf-art .thick{stroke-width:3.4}" +
     ".dcf-art .dcf-glint{fill:var(--dcf-bg);stroke:none}" +
     ".dcf-art .dcf-shadow{fill:var(--dcf-ink);stroke:none;opacity:.14}" +
@@ -2132,33 +1751,20 @@ const CSS =
     ".dcf-doodle{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;will-change:transform;touch-action:manipulation}" +
     ".dcf-doodle-in{display:block;width:100%;height:100%}" +
     ".dcf[data-interactive='0'] .dcf-doodle{pointer-events:none}" +
-    ".dcf-doodle svg,.dcf-icon{display:block;stroke:var(--dcf-ink);stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}" +
+    ".dcf-doodle svg{display:block;stroke:var(--dcf-ink);stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}" +
     ".dcf-doodle svg{width:100%;height:100%;filter:drop-shadow(2px 2px 0 color-mix(in oklab,var(--dcf-ink) 18%,transparent))}" +
     ".dcf-paperfill{fill:var(--dcf-bg)}" +
     // cta
     ".dcf-cta{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:20px;padding:clamp(20px,3vw,34px) 0 clamp(30px,4vw,48px);text-align:center}" +
-    ".dcf-tagline{font-family:var(--dcf-serif);font-size:clamp(17px,1.9vw,22px);line-height:1.4;letter-spacing:-.005em;max-width:44ch;text-wrap:balance}" +
+    ".dcf-tagline{font-size:clamp(17px,1.9vw,22px);line-height:1.4;letter-spacing:-.005em;max-width:44ch;text-wrap:balance}" +
     ".dcf-word{display:inline-block;white-space:pre}" +
     ".dcf-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}" +
-    ".dcf-btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px 0 16px;border-radius:999px;border:2px solid var(--dcf-ink);font-size:14.5px;font-weight:750;letter-spacing:-.01em;box-shadow:0 3px 0 var(--dcf-ink);transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .18s cubic-bezier(.3,1.4,.5,1)}" +
-    ".dcf-btn.is-outline{background:var(--dcf-bg);color:var(--dcf-ink)}" +
-    ".dcf-btn.is-solid{background:var(--dcf-ink);color:var(--dcf-bg);box-shadow:0 3px 0 var(--dcf-accent)}" +
-    ".dcf-btn.is-solid .dcf-icon{stroke:var(--dcf-bg)}" +
-    ".dcf-btn:hover{transform:translateY(-2px) rotate(-1.2deg);box-shadow:0 5px 0 var(--dcf-ink)}" +
-    ".dcf-btn.is-solid:hover{box-shadow:0 5px 0 var(--dcf-accent)}" +
-    ".dcf-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--dcf-ink);transition-duration:.06s}" +
-    ".dcf-btn.is-solid:active{box-shadow:0 1px 0 var(--dcf-accent)}" +
-    ".dcf-btn:hover .dcf-icon{animation:dcf-wiggle .5s ease-in-out}" +
     // bar
     ".dcf-bar{position:relative;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;padding:18px var(--dcf-pad) 22px;max-width:1360px;width:100%;margin:0 auto;border-top:1.5px dashed var(--dcf-line);font-size:13px}" +
     ".dcf-copy{color:var(--dcf-soft);margin-right:auto}" +
     ".dcf-inline{display:flex;flex-wrap:wrap;gap:4px 18px}" +
     ".dcf-inline .dcf-link{font-size:13px}" +
     ".dcf-socials .dcf-link{color:var(--dcf-ink);font-weight:700}" +
-    ".dcf-totop{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;border:1.5px solid var(--dcf-ink);transition:transform .2s cubic-bezier(.3,1.5,.5,1)}" +
-    ".dcf-totop svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}" +
-    ".dcf-totop:hover{transform:translateY(-2px)}" +
-    ".dcf-totop:hover svg{animation:dcf-up .6s ease-in-out infinite}" +
     // storyboard: hidden until play, then each piece runs at its own --d
     ".dcf[data-play='0'] .dcf-letter,.dcf[data-play='0'] .dcf-arrive,.dcf[data-play='0'] .dcf-word,.dcf[data-play='0'] .dcf-pop,.dcf[data-play='0'] .dcf-rise,.dcf[data-play='0'] .dcf-fade,.dcf[data-play='0'] .dcf-doodle-in{opacity:0}" +
     ".dcf[data-play='0'] .dcf-draw{stroke-dasharray:1;stroke-dashoffset:1}" +
@@ -2194,5 +1800,5 @@ const CSS =
     "@keyframes dcf-wiggle{0%,100%{transform:none}30%{transform:rotate(-14deg) scale(1.15)}60%{transform:rotate(10deg)}}" +
     "@keyframes dcf-up{0%,100%{transform:none}50%{transform:translateY(-3px)}}" +
     "@media (max-width:860px){.dcf-top{grid-template-columns:1fr;grid-template-rows:auto}.dcf-brand,.dcf-blurb,.dcf-cols{grid-column:1;grid-row:auto}.dcf-cols{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;row-gap:22px}.dcf-copy{width:100%;margin-right:0}}" +
-    "@media (max-width:480px){.dcf-btn{height:42px;font-size:13.5px;padding:0 16px 0 13px}.dcf-bubble{font-size:12px;padding:6px 10px}.dcf-totop span{display:none}}" +
+    "@media (max-width:480px){.dcf-bubble{font-size:12px;padding:6px 10px}}" +
     "@media (prefers-reduced-motion:reduce){.dcf *,.dcf *::before,.dcf *::after{animation:none!important;transition:none!important}.dcf .dcf-letter,.dcf .dcf-arrive,.dcf .dcf-word,.dcf .dcf-pop,.dcf .dcf-rise,.dcf .dcf-fade,.dcf .dcf-doodle-in{opacity:1!important}.dcf .dcf-draw{stroke-dashoffset:0!important}.dcf .dcf-dust{opacity:0!important}}";

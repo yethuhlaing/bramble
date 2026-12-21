@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { Cutout } from "./cutout";
-import { BAND_CLASS, BAND_NIGHT_CLASS } from "./hero-band";
+import { BAND_NIGHT_CLASS } from "./hero-band";
 import { FEATURED, SHELF, type SamplePage, type SampleStory } from "./samples";
 import { Section, SectionTitle } from "./section";
 
@@ -13,16 +13,13 @@ import { Section, SectionTitle } from "./section";
  * The thing itself. One story, shown twice: the film you press play on
  * and the pages you print. Under it, three more off the shelf.
  *
- * This is the one light band on the page below the hero, because the
- * outputs are what the page is selling. Every piece of media sits on a
- * plate inside it, never straight on the band.
+ * Sits straight on the page background. Every piece of media sits on
+ * its own plate.
  */
 export function Showcase() {
     return (
         <Section id="showcase">
-            <div
-                className={`overflow-hidden rounded-[28px] px-5 py-14 md:px-12 md:py-20 ${BAND_CLASS}`}
-            >
+            <div>
                 <SectionTitle
                     label="What you get tonight"
                     line1="A book to hold,"

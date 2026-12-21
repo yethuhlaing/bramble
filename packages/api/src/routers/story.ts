@@ -19,6 +19,7 @@ import {
     ARC_BEAT_COUNTS,
     arcFromBlueprint,
     arcSteers,
+    briefIsUsable,
     buildBlueprint,
     buildPagePlan,
     castFromProfile,
@@ -502,6 +503,63 @@ export const storyRouter = router({
             }
             await saveThread(ctx.db, thread.id, { form: input.form });
             return { form: input.form };
+        }),
+
+    /**
+     * "That's enough — show me the plan."
+     *
+     * The budget and the agent's own `enough` are not the only two ways a
+     * Conversation can end. A Guardian who has said what they came to say
+     * should not have to sit through another question to get to the plan,
+     * and being marched to one on the agent's say-so is the same problem
+     * from the other side: the end of the talking belongs to them too.
+     *
+     * It ends the talking and nothing else. The Brief is whatever the turns
+     * so far left on the thread — thin, if they stopped early, which makes a
+     * thinner plan they then correct for free (`story.blueprint` is a query
+     * with no model behind it). It writes no plan of its own: the Blueprint
+     * asks for one when it has a Brief to draw it from, exactly as it does
+     * when the agent ends the conversation itself.
+     *
+     * The Arc is cleared for the same reason reaching `ready` again does
+     * (see `converseTurn`): a plan written from an older Brief is not the
+     * plan for this one.
+     */
+    ready: childProcedure
+        .input(z.object({ conversationId: z.string().min(1) }))
+        .mutation(async ({ ctx, input }) => {
+            const thread = await threadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
+            if (
+                thread.storyId ||
+                (thread.status !== "open" && thread.status !== "ready")
+            ) {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message:
+                        "This conversation already made a story. Start a new one to tell it again.",
+                });
+            }
+            // Nothing understood is not a Brief to plan from, however
+            // ready the Guardian feels: the agent has to have heard
+            // something first.
+            if (!thread.brief || !briefIsUsable(thread.brief)) {
+                throw new TRPCError({
+                    code: "BAD_REQUEST",
+                    message:
+                        "Tell us a little about what's going on and we'll draw up the plan.",
+                });
+            }
+            if (thread.status !== "ready") {
+                await saveThread(ctx.db, thread.id, {
+                    status: "ready",
+                    arc: null,
+                });
+            }
+            return { brief: thread.brief };
         }),
 
     /**

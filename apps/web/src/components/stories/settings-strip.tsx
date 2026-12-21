@@ -6,65 +6,38 @@ import {
     STORY_SETTING_LABELS,
     type StorySettings,
 } from "@bramble/story";
-import { Button } from "@bramble/ui/components/button";
 import { Tag } from "@bramble/ui/components/tag";
-import { useState } from "react";
 
 /**
  * The Story Settings strip (ADR 0012): the five per-Story choices that shape
  * how a Story is told and drawn — Format, Mood, Setting, Light, Season —
  * and nothing else about how it looks.
  *
- * Collapsed by default and never asked (ADR 0008): every axis has a default,
- * and a Guardian who never opens this gets a fine book. Opening it shows
- * every value as a pill; tapping one re-renders the Blueprint for free. The
- * Conversation can set the same fields from plain words ("make it a wide
- * book, something silly, at bedtime"), which is why this edits the Brief
- * rather than holding state of its own.
+ * Never *asked* (ADR 0008): every axis has a default, and a Guardian who
+ * touches none of them gets a fine book. But it is shown, open, with the
+ * defaults already pressed. It used to be folded behind "Change how it looks
+ * and feels" on a Book and open on a Film, which left the Book's side of the
+ * Blueprint looking like the product had nothing to offer it and the Film's
+ * like the real thing. Showing a pre-filled choice is not interrogation; it
+ * is the difference between a default and a secret.
+ *
+ * Tapping a pill re-renders the Blueprint for free. The Conversation can set
+ * the same fields from plain words ("make it a wide book, something silly,
+ * at bedtime"), which is why this edits the Brief rather than holding state
+ * of its own.
  */
 export function SettingsStrip({
     settings,
     onChange,
-    alwaysOpen = false,
     note,
 }: {
     /** As the Brief holds them; defaults fill in whatever is unset. */
     settings: Partial<StorySettings> | undefined;
     onChange: (settings: StorySettings) => void;
-    /**
-     * Every axis shown as a choice from the start, never collapsed: a Film
-     * is made blind (ADR 0013), so its settings are an explicit pass.
-     */
-    alwaysOpen?: boolean;
     /** The line under the pills, when the Book's is not the right one. */
     note?: string;
 }) {
     const resolved = resolveStorySettings(settings);
-    const [open, setOpen] = useState(alwaysOpen || settings !== undefined);
-
-    const summary = STORY_SETTING_AXES.map((axis) => {
-        const values = STORY_SETTING_LABELS[axis].values as Record<
-            string,
-            string
-        >;
-        return values[resolved[axis]] ?? resolved[axis];
-    }).join(" · ");
-
-    if (!open) {
-        return (
-            <div className="flex flex-col items-start gap-1">
-                <span>{summary}</span>
-                <Button
-                    variant="link"
-                    size="sm"
-                    className="-ml-3.5 h-auto py-1 text-ink-2"
-                    onClick={() => setOpen(true)}
-                >
-                    Change how it looks and feels
-                </Button>
-            </div>
-        );
-    }
 
     return (
         <div className="flex flex-col gap-4">

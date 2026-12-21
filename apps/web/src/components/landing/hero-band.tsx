@@ -2,28 +2,22 @@ import { Cutout } from "./cutout";
 import { HeroChat } from "./hero-chat";
 
 /**
- * The band field, reused by the comparison, production, included and CTA
- * bands. `.band-dawn` is the flat warm light field and `.grain` adds a
- * printed-paper texture. Both live in the UI package's globals.css.
+ * The dark band field: flat plum night, with `.grain` for a printed-paper
+ * texture. Both live in the UI package's globals.css.
  */
-export const BAND_CLASS = "band-dawn grain";
-
-/** The dark counterpart: flat plum night. */
 export const BAND_NIGHT_CLASS = "band-night grain";
 
 /**
- * The wide band under the headline: a soft dawn field, two kids standing
- * at its feet, and the conversation floating between them.
+ * The wide band under the headline: two kids standing at its feet on the
+ * page background, and the conversation floating between them.
  */
 export function HeroBand() {
     return (
-        <div
-            className={`relative aspect-[4/5] overflow-hidden rounded-[28px] md:aspect-[16/6] ${BAND_CLASS}`}
-        >
-            <div className="absolute bottom-0 left-[4%] hidden h-[42%] w-[22%] drop-shadow-[0_20px_30px_oklch(0_0_0/0.12)] md:block">
+        <div className="relative aspect-[4/5] overflow-hidden md:aspect-[16/6]">
+            <div className="absolute bottom-0 left-0 hidden h-[78%] w-[26%] drop-shadow-[0_20px_30px_oklch(0_0_0/0.12)] md:block">
                 <Cutout n={5} priority />
             </div>
-            <div className="absolute right-[4%] bottom-0 h-[38%] w-[40%] drop-shadow-[0_20px_30px_oklch(0_0_0/0.12)] md:h-[46%] md:w-[24%]">
+            <div className="absolute right-0 bottom-0 h-[48%] w-[50%] drop-shadow-[0_20px_30px_oklch(0_0_0/0.12)] md:h-[78%] md:w-[26%]">
                 <Cutout n={2} priority />
             </div>
 

@@ -28,7 +28,7 @@ import { RoutedStep, ScenarioTile } from "./composer-step";
 import { ConversationStep } from "./conversation-step";
 import { TemplateStep } from "./template-step";
 import { BackLink, SHELL } from "./furniture";
-import { ThreadList } from "./thread-list";
+import { Workbench, type WorkbenchView } from "./workbench";
 
 /**
  * The Home is the Conversation (W5, E17.1 and 17.5; ADR 0009, ADR 0013
@@ -38,13 +38,24 @@ import { ThreadList } from "./thread-list";
  * screen between talking and making. The Guardian says what is going on,
  * the product asks back, an agent writes the plan — and **on the Blueprint,
  * and only there,** they choose whether it is made as a Book or a Film.
- * Choosing Film opens the Voice, Ambience and Story Setting choices a Film
- * needs; nothing else changes. One button makes whichever was chosen.
+ * Choosing Film opens the Voice and Ambience choices a Film needs; nothing
+ * else changes. One button makes whichever was chosen.
+ *
+ * **The Conversation and the Blueprint are two views, not two stages.**
+ * They used to be a sequence, and it was a trap at both ends. Reaching the
+ * Blueprint unmounted the Conversation the instant an agent decided it had
+ * heard enough — mid-sentence, from the Guardian's side — and stepping back
+ * to say one more thing unmounted the Blueprint with no way forward to it
+ * again short of reloading the page. Both are mounted now, side by side on
+ * a wide screen and as two tabs on a phone (see `Workbench`), and the move
+ * between them is free in both directions and never made on the Guardian's
+ * behalf. What the agent's "enough" now does is *offer* the plan; what the
+ * Guardian's "that's enough" does is ask for it (`story.ready`).
  *
  * Two doors open onto the Blueprint: the conversation, and a Template (a
  * filled-in starting point, not a different kind of story; ADR 0009). The
- * Child is named once, inside the Composer. The desk beside it lists every
- * open telling, Book and Film together.
+ * Child is named once, inside the Composer. The desk beside both views
+ * lists every open telling, Book and Film together.
  *
  * **The telling is kept.** The first thing said opens a thread, the URL
  * becomes that thread's address under the Home, and the server holds the
@@ -79,12 +90,18 @@ export type StoryFlowProps = {
 
 export type StoryForm = "book" | "film";
 
-type Stage =
-    | { kind: "talk"; note?: string }
+/**
+ * What has taken the whole screen, when something has.
+ *
+ * Crisis Routing and the Templates are not views of the telling: the first
+ * ends it and the second has not begun one. They are the only things left
+ * that replace the Workbench outright.
+ */
+type Overlay =
+    | null
     | { kind: "routed"; resources: readonly ResourceLink[] }
     | { kind: "templates" }
-    | { kind: "filling"; scenario: GalleryScenario }
-    | { kind: "blueprint" };
+    | { kind: "filling"; scenario: GalleryScenario };
 
 export default function StoryFlow({
     children,
@@ -110,17 +127,58 @@ export default function StoryFlow({
             : null;
         return named ?? threads[0]?.childId ?? children[0]?.id ?? null;
     });
-    const [stage, setStage] = useState<Stage>(() => {
-        if (
-            conversation &&
-            (conversation.arc || conversation.status === "ready")
-        ) {
-            return { kind: "blueprint" };
-        }
+    /**
+     * Whether there is a plan to look at.
+     *
+     * This is the thread's `ready`, and it is one-way on purpose: once a
+     * plan has been drawn there is never a moment afterwards when the
+     * Guardian is not allowed back to it. It gates the second view rather
+     * than replacing the first, and it also gates the one model call on
+     * this screen — `story.plan` costs something, so the Blueprint is not
+     * opened speculatively half way through a conversation.
+     */
+    const [planOpen, setPlanOpen] = useState<boolean>(
+        () =>
+            conversation !== null &&
+            (conversation.arc !== null || conversation.status === "ready"),
+    );
+    /**
+     * Which of the two views is in front. Only consulted on a screen too
+     * narrow to hold both; a wide one shows them together and ignores it.
+     * A telling picked up again at its address opens on its plan, because
+     * that is where it was left.
+     */
+    const [view, setView] = useState<WorkbenchView>(() =>
+        conversation !== null &&
+        (conversation.arc !== null || conversation.status === "ready")
+            ? "plan"
+            : "talk",
+    );
+    const [overlay, setOverlay] = useState<Overlay>(() => {
         const picked = scenarios.find((item) => item.id === initialScenarioId);
-        if (picked) return { kind: "filling", scenario: picked };
-        return { kind: "talk" };
+        return picked ? { kind: "filling", scenario: picked } : null;
     });
+    /** Why the Guardian is back in the box: set when they ask to start over. */
+    const [talkNote, setTalkNote] = useState<string | undefined>(undefined);
+    /**
+     * How many questions the last turn left room for. Shown under the box so
+     * the end of the conversation is something a Guardian can see coming.
+     */
+    const [turnsLeft, setTurnsLeft] = useState<number | null>(null);
+    /**
+     * Bumped every time the plan on screen stops being the plan for what
+     * has been said — a second "ready", a Template filled in, a Guardian
+     * ending the talking by hand.
+     *
+     * The effect that writes the plan cannot be keyed on the Blueprint
+     * being open any more, because it no longer opens and closes: a
+     * Guardian who goes on talking from the plan reaches `ready` again
+     * while it is already open, and nothing in `planOpen` or `brief !==
+     * null` would have changed to re-run it. They would have sat watching
+     * a spinner over a plan that was never going to be redrawn. This is
+     * the thing that changed, said out loud.
+     */
+    const [planEpoch, setPlanEpoch] = useState(0);
 
     /**
      * The thread this telling belongs to. Null until the first thing is
@@ -188,6 +246,15 @@ export default function StoryFlow({
         trpc.story.chooseForm.mutationOptions({ onError: complain }),
     );
     /**
+     * "That's enough — show me the plan." The other way a conversation
+     * ends, and the only one the Guardian owns. Costs nothing by itself:
+     * it ends the talking, and the Blueprint writes the plan as it would
+     * have done had the agent ended it.
+     */
+    const finishTalking = useMutation(
+        trpc.story.ready.mutationOptions({ onError: complain }),
+    );
+    /**
      * The Character Sheet is the Hero's likeness, and every Page is drawn
      * from it — so a Story cannot be started without one, and both starts
      * refuse outright. It is minted once per Profile Version and this call
@@ -232,7 +299,7 @@ export default function StoryFlow({
      * carries is still there when the Blueprint asks for it two steps later.
      */
     const openTemplateId =
-        stage.kind === "filling" ? stage.scenario.id : templateId;
+        overlay?.kind === "filling" ? overlay.scenario.id : templateId;
     const templateQuery = useQuery(
         trpc.story.template.queryOptions(
             {
@@ -298,7 +365,7 @@ export default function StoryFlow({
                             setConversationId(result.conversationId);
 
                             if (result.outcome === "routed") {
-                                setStage({
+                                setOverlay({
                                     kind: "routed",
                                     resources: result.resources,
                                 });
@@ -320,15 +387,28 @@ export default function StoryFlow({
                             ]);
                             setBrief(result.brief);
 
-                            if (result.outcome === "ready") {
-                                setTemplateId(null);
-                                setArc(null);
-                                // A conversation that got here again is a
-                                // new telling: the plan is written from
-                                // what was said, and more has been said.
-                                planned.current = false;
-                                setStage({ kind: "blueprint" });
+                            if (result.outcome === "asking") {
+                                setTurnsLeft(result.turnsLeft);
+                                return;
                             }
+
+                            // The agent has heard enough. The plan is
+                            // drawn and the second view opens — beside the
+                            // conversation on a wide screen, and as a
+                            // banner over the box on a narrow one. The
+                            // Guardian is never moved to it: they are
+                            // still mid-conversation and it is still
+                            // theirs to leave.
+                            setTurnsLeft(null);
+                            setTalkNote(undefined);
+                            setTemplateId(null);
+                            setArc(null);
+                            // A conversation that got here again is a new
+                            // telling: the plan is written from what was
+                            // said, and more has been said.
+                            planned.current = false;
+                            setPlanEpoch((epoch) => epoch + 1);
+                            setPlanOpen(true);
                         },
                         onError(error) {
                             sub.unsubscribe();
@@ -364,15 +444,18 @@ export default function StoryFlow({
      * same address and the same way back as one that began from talking.
      */
     async function openFilled(summary: string, notes: BriefNote[]) {
-        if (stage.kind !== "filling" || !childId) return;
+        if (overlay?.kind !== "filling" || !childId) return;
         const filled: StoryBrief = { summary, notes };
-        const scenarioId = stage.scenario.id;
+        const scenarioId = overlay.scenario.id;
 
         setBrief(filled);
         setTemplateId(scenarioId);
         setArc(null);
         planned.current = false;
-        setStage({ kind: "blueprint" });
+        setPlanEpoch((epoch) => epoch + 1);
+        setPlanOpen(true);
+        setView("plan");
+        setOverlay(null);
 
         const opened = await fromTemplate.mutateAsync({
             childId,
@@ -401,6 +484,30 @@ export default function StoryFlow({
                     : undefined,
         });
         setArc(result.arc);
+    }
+
+    /**
+     * The Guardian ends the talking.
+     *
+     * Everything a conversation had already gathered is on the thread, so
+     * this asks the server to call it ready and nothing more. On the way
+     * back the plan is written from the Brief as it stands — thin, if they
+     * stopped early, which they then correct for free.
+     */
+    async function finishNow() {
+        if (!childId || !conversationId) return;
+        const { brief: settled } = await finishTalking.mutateAsync({
+            childId,
+            conversationId,
+        });
+        setBrief(settled);
+        setTurnsLeft(null);
+        setTalkNote(undefined);
+        setArc(null);
+        planned.current = false;
+        setPlanEpoch((epoch) => epoch + 1);
+        setPlanOpen(true);
+        setView("plan");
     }
 
     /**
@@ -478,14 +585,15 @@ export default function StoryFlow({
      */
     const planned = useRef(arc !== null);
     useEffect(() => {
-        if (stage.kind !== "blueprint") return;
+        if (!planOpen) return;
         if (!brief || !childId) return;
         if (planned.current) return;
         planned.current = true;
         safely(writePlan());
-        // Deliberately keyed on arriving at the Blueprint with a Brief.
+        // Deliberately keyed on the plan opening with a Brief to draw from,
+        // and on every later moment that made the last plan stale.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [stage.kind, childId, brief !== null]);
+    }, [planOpen, childId, brief !== null, planEpoch]);
 
     /**
      * What an old link's `situation` carried over is the opening line, sent
@@ -502,7 +610,7 @@ export default function StoryFlow({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [childId]);
 
-    /* ----------------------------------------------------------- screens */
+    /* ------------------------------------------------------------- views */
 
     if (children.length === 0 || !childId) {
         return <NoChildYet />;
@@ -510,21 +618,63 @@ export default function StoryFlow({
 
     const child = children.find((item) => item.id === childId) ?? children[0]!;
 
-    if (stage.kind === "routed") {
-        return <RoutedStep resources={stage.resources} />;
+    // Crisis Routing ends the telling; the Templates have not begun one.
+    // Neither is a view of this thread, so both take the whole screen.
+    if (overlay?.kind === "routed") {
+        return <RoutedStep resources={overlay.resources} />;
     }
 
-    if (stage.kind === "talk") {
-        // Three quick starts suited to this kid's age; the whole catalogue
-        // is one tap further.
-        const suited = scenarios.filter((item) =>
-            item.ageBands.includes(child.ageBand),
-        );
-        const quick = (suited.length > 0 ? suited : scenarios).slice(0, 3);
-        const desk = threads.filter((thread) => thread.id !== conversationId);
-
+    if (overlay?.kind === "templates") {
         return (
-            <Home desk={desk}>
+            <TemplatesStep
+                childName={child.name}
+                ageBand={child.ageBand}
+                scenarios={scenarios}
+                onPick={(item) =>
+                    setOverlay({ kind: "filling", scenario: item })
+                }
+                onBack={() => setOverlay(null)}
+            />
+        );
+    }
+
+    if (overlay?.kind === "filling") {
+        return (
+            <TemplateStep
+                childName={child.name}
+                scenario={overlay.scenario}
+                opening={templateQuery.data ?? null}
+                onBack={() => setOverlay({ kind: "templates" })}
+                onReady={(summary, notes) => safely(openFilled(summary, notes))}
+            />
+        );
+    }
+
+    // Three quick starts suited to this kid's age; the whole catalogue is
+    // one tap further.
+    const suited = scenarios.filter((item) =>
+        item.ageBands.includes(child.ageBand),
+    );
+    const quick = (suited.length > 0 ? suited : scenarios).slice(0, 3);
+    const desk = threads.filter((thread) => thread.id !== conversationId);
+
+    /**
+     * Whether the Guardian may end the talking themselves. Not on an empty
+     * box — there would be nothing to plan from — and not while a turn is
+     * in flight, which would race the agent's own verdict.
+     */
+    const canFinish =
+        conversationId !== null &&
+        (brief?.summary.trim().length ?? 0) >= 3 &&
+        !thinking;
+
+    return (
+        <Workbench
+            desk={desk}
+            view={view}
+            onView={setView}
+            planOpen={planOpen}
+            talk={
                 <ConversationStep
                     child={child}
                     children={children}
@@ -538,112 +688,68 @@ export default function StoryFlow({
                     working={thinking}
                     streamed={streamed}
                     knows={brief?.notes ?? []}
-                    note={stage.note}
+                    note={talkNote}
                     quick={quick}
+                    turnsLeft={turnsLeft}
+                    canFinish={canFinish}
+                    finishing={finishTalking.isPending}
+                    onFinish={() => safely(finishNow())}
+                    planOpen={planOpen}
+                    onOpenPlan={() => setView("plan")}
                     onDraftChange={setDraft}
                     onSay={(text) => safely(say(text))}
-                    onTemplates={() => setStage({ kind: "templates" })}
+                    onTemplates={() => setOverlay({ kind: "templates" })}
                     onPickTemplate={(item) =>
-                        setStage({ kind: "filling", scenario: item })
+                        setOverlay({ kind: "filling", scenario: item })
                     }
                 />
-            </Home>
-        );
-    }
-
-    if (stage.kind === "templates") {
-        return (
-            <TemplatesStep
-                childName={child.name}
-                ageBand={child.ageBand}
-                scenarios={scenarios}
-                onPick={(item) => setStage({ kind: "filling", scenario: item })}
-                onBack={() => setStage({ kind: "talk" })}
-            />
-        );
-    }
-
-    if (stage.kind === "filling") {
-        return (
-            <TemplateStep
-                childName={child.name}
-                scenario={stage.scenario}
-                opening={templateQuery.data ?? null}
-                onBack={() => setStage({ kind: "templates" })}
-                onReady={(summary, notes) => safely(openFilled(summary, notes))}
-            />
-        );
-    }
-
-    if (!brief) {
-        return <LoadingStory onBack={() => setStage({ kind: "talk" })} />;
-    }
-
-    return (
-        <BlueprintStep
-            form={form}
-            formFixed={storyId !== null}
-            onFormChange={pickForm}
-            childId={childId}
-            child={child}
-            brief={brief}
-            arc={arc}
-            templateId={templateId}
-            // Only a Template carries a notice: a Story composed from a
-            // conversation has no catalogue entry to inherit one from, and
-            // the per-turn gate is what stands in its place.
-            safety={templateId ? (templateQuery.data?.safety ?? null) : null}
-            composing={plan.isPending}
-            working={working}
-            onBriefChange={setBrief}
-            onBack={() => setStage({ kind: "talk" })}
-            onStartOver={() =>
-                setStage({
-                    kind: "talk",
-                    note: "We've kept what you told us. Say a bit more and we'll plan it again.",
-                })
             }
-            onRevise={(instruction) => safely(writePlan(instruction))}
-            onMake={(choices) => safely(begin(choices))}
+            plan={
+                brief ? (
+                    <BlueprintStep
+                        form={form}
+                        formFixed={storyId !== null}
+                        onFormChange={pickForm}
+                        childId={childId}
+                        child={child}
+                        brief={brief}
+                        arc={arc}
+                        templateId={templateId}
+                        // Only a Template carries a notice: a Story composed
+                        // from a conversation has no catalogue entry to
+                        // inherit one from, and the per-turn gate is what
+                        // stands in its place.
+                        safety={
+                            templateId
+                                ? (templateQuery.data?.safety ?? null)
+                                : null
+                        }
+                        composing={plan.isPending}
+                        working={working}
+                        onBriefChange={setBrief}
+                        // Only ever a way back on a screen showing one view
+                        // at a time; beside the conversation it draws nothing.
+                        onBack={() => setView("talk")}
+                        onStartOver={() => {
+                            setTalkNote(
+                                "We've kept what you told us. Say a bit more and we'll plan it again.",
+                            );
+                            setView("talk");
+                        }}
+                        onRevise={(instruction) =>
+                            safely(writePlan(instruction))
+                        }
+                        onMake={(choices) => safely(begin(choices))}
+                    />
+                ) : (
+                    <LoadingStory onBack={() => setView("talk")} />
+                )
+            }
         />
     );
 }
 
 /* ---------------------------------------------------------------- the steps */
-
-/**
- * The Home's shape: the desk rail beside the Composer. On a wide screen the
- * desk is a column on the right; on a phone it is a drawer above the box,
- * so the Composer fills the screen.
- */
-function Home({
-    desk,
-    children,
-}: {
-    desk: ThreadSummary[];
-    children: React.ReactNode;
-}) {
-    return (
-        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            {desk.length > 0 ? (
-                <details className="border-b border-hairline px-5 py-3 lg:hidden">
-                    <summary className="type-small cursor-pointer font-medium text-ink-2">
-                        On the desk ({desk.length})
-                    </summary>
-                    <div className="pt-3">
-                        <ThreadList threads={desk} withChildName title="" />
-                    </div>
-                </details>
-            ) : null}
-            {children}
-            {desk.length > 0 ? (
-                <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-hairline px-5 py-8 lg:block">
-                    <ThreadList threads={desk} withChildName limit={12} />
-                </aside>
-            ) : null}
-        </div>
-    );
-}
 
 function NoChildYet() {
     return (

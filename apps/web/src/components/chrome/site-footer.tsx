@@ -8,31 +8,21 @@ import DoodleCrewFooter from "@/components/ui/doodle-crew-footer";
  * deliberately the only place that loud. Everything above it is a parent
  * doing an errand; this is the signature at the bottom of the note.
  *
- * `preset="auto"` makes it read the page's own --color-background and
- * --color-foreground, so it turns over with the theme switch and never needs
- * its own palette. The crew is small (four, not six): the wordmark is seven
- * letters and a crowded one stops reading as a word.
+ * The field is a warm dawn gradient that starts at the page's own canvas,
+ * so the night CTA card above sits on it and the page warms into the foot.
+ * Grain breaks the gradient's 8-bit steps. Ink lines, ember accents, Geist
+ * throughout, brand Buttons. The crew is small (four, not six): the
+ * wordmark is seven letters and a crowded one stops reading as a word.
  */
 export function SiteFooter() {
     return (
         <DoodleCrewFooter
+            className="grain"
             wordmark="BRAMBLE"
             brand="bramble"
-            /* Everything set in the brand's own faces, straight from the
-               theme tokens: the display face for the wordmark, the heading
-               face for the blurb and tagline, the body face for the chrome.
-               The four crayon brights cycle letter by letter — coral, sun,
-               sage, sky — like a child colouring each letter with a
-               different crayon. */
-            fontFamily="var(--font-display)"
-            serifFamily="var(--font-heading)"
-            sansFamily="var(--font-sans)"
-            letterColors={[
-                "var(--coral)",
-                "var(--sun)",
-                "var(--sage)",
-                "var(--sky)",
-            ]}
+            /* One hue: the letters alternate the two ember tones that hold
+               up on a light field, like one crayon pressed harder and softer. */
+            letterColors={["var(--ember-deep)", "var(--ember)"]}
             blurb="Bedtime stories written around one child — their name, their people, the thing they are actually worried about this week. Written by you, drawn by us."
             tagline="The hero of the story already lives in your house."
             height="620px"
@@ -104,13 +94,11 @@ export function SiteFooter() {
                 {
                     label: "Make a story",
                     href: "/home",
-                    icon: "star",
                     variant: "solid",
                 },
                 {
                     label: "See the Library",
                     href: "/library",
-                    icon: "heart",
                     variant: "outline",
                 },
             ]}

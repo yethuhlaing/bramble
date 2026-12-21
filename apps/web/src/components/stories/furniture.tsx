@@ -22,13 +22,19 @@ export const SHELL_CHAT =
     "relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-5 sm:px-8";
 
 /**
- * The Blueprint's frame: wider than the rest of the flow, because on a
- * large screen the plan and the choices sit side by side. No tail padding
- * for the same reason the chat has none — its one loud button is pinned to
- * the foot and holds its own space.
+ * The Blueprint's frame.
+ *
+ * It is a **container**, not a page: the Blueprint sits in a side pane
+ * beside the Conversation on a wide screen and fills a phone on a narrow
+ * one, so what it may lay side by side is decided by the width it was
+ * given rather than by the viewport's. Everything inside it that splits
+ * into columns is keyed on `@…/plan`, which is this.
+ *
+ * No tail padding, for the same reason the chat has none — its one loud
+ * button is pinned to the foot and holds its own space.
  */
 export const SHELL_WIDE =
-    "relative mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-5 pt-8 sm:px-8";
+    "@container/plan relative mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-5 pt-8 sm:px-8";
 
 /**
  * The way back: a small plain pill at the top left, above the heading — the
