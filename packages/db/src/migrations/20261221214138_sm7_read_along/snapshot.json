@@ -1,0 +1,167 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "77d55ad9-a52e-4e9d-b9aa-483a4e3539a6",
+  "prevIds": [
+    "da9e3eb8-97ed-4cad-906d-5daac6e3a01e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "film",
+        "motion"
+      ],
+      "writes": [
+        "s|col|public.film.motion",
+        "n|col|public.film.motion",
+        "e|col|public.film.motion"
+      ],
+      "reads": [
+        "n|tbl|public.film",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "edition",
+        "voice"
+      ],
+      "writes": [
+        "s|col|public.edition.voice",
+        "n|col|public.edition.voice",
+        "e|col|public.edition.voice"
+      ],
+      "reads": [
+        "n|tbl|public.edition",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "edition",
+        "duration_seconds"
+      ],
+      "writes": [
+        "s|col|public.edition.duration_seconds",
+        "n|col|public.edition.duration_seconds",
+        "e|col|public.edition.duration_seconds"
+      ],
+      "reads": [
+        "n|tbl|public.edition",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "edition",
+        "edition_read_along_voice_idx"
+      ],
+      "writes": [
+        "s|idx|public.edition_read_along_voice_idx",
+        "n|idx|public.edition_read_along_voice_idx",
+        "e|idx|public.edition_read_along_voice_idx",
+        "n|rel|public.edition_read_along_voice_idx"
+      ],
+      "reads": [
+        "n|tbl|public.edition",
+        "n|sch|public",
+        "n|col|public.edition.book_id",
+        "n|col|public.edition.voice"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "film",
+        "name": "motion",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'camera_move'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "edition",
+        "name": "voice",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "edition",
+        "name": "duration_seconds",
+        "type": "real",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "edition",
+        "name": "edition_read_along_voice_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "book_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "voice",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"medium\" = 'read_along'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

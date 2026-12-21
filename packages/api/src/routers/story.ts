@@ -14,19 +14,12 @@ import {
 } from "@bramble/db/schema/story";
 import {
     textPlacementSchema,
-    acceptArc,
     acceptEditActions,
-    ARC_BEAT_COUNTS,
-    arcFromBlueprint,
     arcSteers,
     briefIsUsable,
     buildBlueprint,
     buildPagePlan,
-    castFromProfile,
-    composePrompt,
     composedArcSchema,
-    composerOutputSchemaFor,
-    composeSystem,
     EDIT_SYSTEM,
     editPrompt,
     editSchema,
@@ -51,19 +44,16 @@ import {
     PREMISE_MAX_LENGTH,
     SHAPES,
     HARD_FEELING,
-    parseShapeId,
     SHAPE_IDS,
+    shapeIdSchema,
     type BlueprintTemplate,
     type EditVerdict,
-    type EngineProfile,
     type StoryBrief,
 } from "@bramble/story";
-import { AiParseError } from "@bramble/ai";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import type { Context } from "../context";
 import {
     converseOnce,
     converseTurn,
@@ -80,10 +70,14 @@ import { writePageText } from "../jobs/writePage";
 import { GuardianFacingError } from "../failure";
 import { preGenerationGate } from "../safety";
 import {
+    assertShapeSwitchable,
     assertStorylineConfirmable,
     decideLock,
     storedLock,
 } from "../storyline";
+import { auditBlueprint, composePlan, engineProfileFrom } from "../composer";
+import { quote, spend, spendCountOn } from "../credits";
+import { bookProduct, priceOf } from "../credits/prices";
 import { childProcedure } from "../procedures/child";
 import { RETRY_BUDGETS, resolveTier } from "../tier";
 import { router } from "../index";
@@ -181,19 +175,6 @@ export async function assertCharacterSheetExists(
 type ScenarioRow = typeof scenario.$inferSelect;
 type ProfileVersionRow = typeof profileVersion.$inferSelect;
 
-/** The slice of a Profile Version the engine and the Blueprint read. */
-export function engineProfileFrom(profile: ProfileVersionRow): EngineProfile {
-    return {
-        name: profile.name,
-        pronouns: profile.pronouns,
-        ageBand: profile.ageBand,
-        readingLevel: profile.readingLevel,
-        familyStructure: profile.familyStructure,
-        worldDetails: profile.worldDetails,
-        lexicon: profile.lexicon,
-    } as EngineProfile;
-}
-
 /**
  * The Child's current Profile Version, which a new Story pins.
  *
@@ -238,26 +219,6 @@ export async function currentProfileOrThrow(
  * simply no Arc: the Blueprint writes a fresh one, which costs a model call
  * and never shows a Guardian something unchecked.
  */
-/** What the composer handed back, as far as it can be trusted to have shape. */
-type ProposedComposition = {
-    shape?: unknown;
-    premise?: unknown;
-    takeaway?: unknown;
-    title?: unknown;
-    beats?: readonly unknown[];
-};
-
-/**
- * The Shape a refused composition named, if it named one: the contract
- * refused the whole answer, but which kind of story it was is still the
- * best guess at which plain arc to fall back to.
- */
-function shapeNamedBy(error: unknown): string | undefined {
-    if (!(error instanceof AiParseError)) return undefined;
-    const raw = error.raw as { shape?: unknown } | null | undefined;
-    return parseShapeId(raw?.shape) ?? undefined;
-}
-
 export function acceptStoredArc(stored: unknown) {
     if (!stored) return null;
     const parsed = composedArcSchema.safeParse(stored);
@@ -354,21 +315,22 @@ async function editThreadFor(
 }
 
 /**
- * The free tier is the complete Short Story (ADR 0004): no card, no tier
- * check. A FULL Book is the one-off unlock, answered by Polar — never by a
- * column of ours.
+ * A plan can be changed until it is made: once its thread holds a Story,
+ * has started one, or was routed to resources, the plan is a record.
  */
-export async function assertKindAllowed(
-    ctx: Context,
-    kind: "full" | "short",
-): Promise<void> {
-    if (kind !== "full") return;
-    const tier = await resolveTier(ctx);
-    if (tier !== "paid") {
+function assertPlanOpen(thread: {
+    storyId: string | null;
+    status: string;
+}): void {
+    if (
+        thread.storyId ||
+        thread.status === "started" ||
+        thread.status === "routed"
+    ) {
         throw new TRPCError({
-            code: "FORBIDDEN",
+            code: "CONFLICT",
             message:
-                "A full Book needs the one-off unlock; the free tier tells the complete short story",
+                "This plan has already been made into a story, so it cannot be changed",
         });
     }
 }
@@ -716,7 +678,6 @@ export const storyRouter = router({
             }),
         )
         .query(async ({ ctx, input }) => {
-            await assertKindAllowed(ctx, input.kind);
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
             const template = await templateOf(ctx.db, input.templateId);
             const thread = input.conversationId
@@ -740,6 +701,16 @@ export const storyRouter = router({
                         undefined,
                     locked: storedLock(thread),
                 }),
+                /**
+                 * What making it as a Book costs and what the Guardian has
+                 * (SM10), shown before they confirm. A Film is not charged
+                 * by this door yet.
+                 */
+                cost: await quote(
+                    ctx.db,
+                    ctx.session.user.id,
+                    bookProduct(input.kind),
+                ),
             };
         }),
 
@@ -776,17 +747,7 @@ export const storyRouter = router({
                 ctx.child.id,
                 input.conversationId,
             );
-            if (
-                thread.storyId ||
-                thread.status === "started" ||
-                thread.status === "routed"
-            ) {
-                throw new TRPCError({
-                    code: "CONFLICT",
-                    message:
-                        "This plan has already been made into a story, so it cannot be changed",
-                });
-            }
+            assertPlanOpen(thread);
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
             const current =
                 storedStoryline(thread.storyline) ??
@@ -905,9 +866,7 @@ export const storyRouter = router({
             }),
         )
         .mutation(async ({ ctx, input }) => {
-            await assertKindAllowed(ctx, input.kind);
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
-            const engineProfile = engineProfileFrom(profile);
             const thread = input.conversationId
                 ? await threadOrThrow(
                       ctx.db,
@@ -916,27 +875,11 @@ export const storyRouter = router({
                   )
                 : null;
             const template = await templateOf(ctx.db, thread?.scenarioId);
-            const transcript =
-                thread && thread.transcript.length > 0
-                    ? thread.transcript
-                    : undefined;
-
-            const audit = (
-                outcome: "succeeded" | "refused" | "failed",
-                outputs: unknown,
-            ) =>
-                recordGenerationEvent(ctx.db, {
-                    requestId: ctx.requestId,
-                    childId: ctx.child.id,
-                    kind: "blueprint",
-                    inputs: {
-                        summary: input.brief.summary,
-                        template: template?.slug ?? null,
-                        revision: input.revision?.instruction ?? null,
-                    },
-                    outputs,
-                    outcome,
-                });
+            const auditInputs = {
+                summary: input.brief.summary,
+                template: template?.slug ?? null,
+                revision: input.revision?.instruction ?? null,
+            };
 
             /**
              * A revision is new Guardian text, so it meets the same gate a
@@ -953,7 +896,9 @@ export const storyRouter = router({
                     { requestId: ctx.requestId },
                 );
                 if (!gate.ok) {
-                    await audit("refused", { reason: gate.reason });
+                    await auditBlueprint(ctx, auditInputs, "refused", {
+                        reason: gate.reason,
+                    });
                     throw new TRPCError({
                         code: "BAD_REQUEST",
                         message:
@@ -968,117 +913,80 @@ export const storyRouter = router({
              * The heavy-topic lock (SM3), decided here on the server and
              * kept on the thread. A locked Story is composed with Hard
              * feeling's instructions only, and a composition that comes back
-             * as any other Shape is not used at all: its invented events
-             * are exactly what the lock exists to keep out.
+             * as any other Shape is not used at all.
              */
             const { locked, topic } = await decideLock(ctx.ai, thread, {
                 requestId: ctx.requestId,
             });
 
-            let proposed: ProposedComposition | undefined;
-            try {
-                const { value } = await ctx.ai.text.generate(
-                    {
-                        role: "text.bulk",
-                        schema: composerOutputSchemaFor(input.kind),
-                        system: composeSystem(
-                            locked ? [HARD_FEELING] : SHAPE_IDS,
-                        ),
-                        prompt: composePrompt({
-                            child: {
-                                name: profile.name,
-                                ageBand: profile.ageBand,
-                                pronouns: profile.pronouns,
-                                cast: castFromProfile(engineProfile),
-                            },
-                            brief: input.brief,
-                            beatCount: ARC_BEAT_COUNTS[input.kind],
-                            avoidTopics: profile.sensitivities.topicsToAvoid,
-                            transcript,
-                            revision: input.revision
-                                ? {
-                                      instruction: input.revision.instruction,
-                                      current: input.revision.current.beats,
-                                      storyline: input.revision.storyline,
-                                  }
-                                : undefined,
-                        }),
-                    },
-                    { requestId: ctx.requestId },
-                );
-                proposed = value;
-            } catch (error) {
-                /**
-                 * A Blueprint that could not be composed is still a
-                 * Blueprint: the plain arc of its Shape is generic and a
-                 * Guardian can correct it. Failing the whole screen over the
-                 * agent would make the front door less reliable than the
-                 * shelf it replaced. When the contract refused an answer
-                 * that did name a Shape, that Shape's plain arc is used.
-                 */
-                await audit("failed", {
-                    error: error instanceof Error ? error.message : "unknown",
-                });
-                proposed = { shape: shapeNamedBy(error) };
-            }
-            if (locked && proposed?.shape !== HARD_FEELING) {
-                proposed = undefined;
-            }
-
-            const shape = parseShapeId(proposed?.shape) ?? HARD_FEELING;
-            const { arc, composed } = acceptArc({
-                kind: input.kind,
-                proposed,
-                childName: profile.name,
-                shape,
-            });
-
-            const blueprint = buildBlueprint({
+            return composePlan(ctx, {
                 kind: input.kind,
                 brief: input.brief,
-                profile: engineProfile,
-                arc,
-                sensitivities: profile.sensitivities,
+                profile,
                 template,
-                // Said rather than guessed: this is the one place that knows
-                // whether an agent actually wrote anything.
-                composed,
-                storyline: proposed,
+                thread,
                 locked,
-            });
-
-            await audit("succeeded", {
-                composed: blueprint.composed,
-                rejected: blueprint.rejected,
-                title: blueprint.title,
-                arc: blueprint.arc,
-                storyline: blueprint.storyline,
+                shapes: locked ? [HARD_FEELING] : SHAPE_IDS,
+                revision: input.revision
+                    ? {
+                          instruction: input.revision.instruction,
+                          current: input.revision.current.beats,
+                          storyline: input.revision.storyline,
+                      }
+                    : undefined,
+                auditInputs,
                 topic,
             });
+        }),
 
-            const arcShown = arcFromBlueprint(blueprint);
-            if (thread) {
-                // What was shown is what the thread remembers, so coming
-                // back to this URL shows the same plan rather than writing
-                // a second one. The Storyline carries the lock with it.
-                await saveThread(ctx.db, thread.id, {
-                    arc: arcShown,
-                    brief: input.brief,
-                    storyline: blueprint.storyline,
-                });
-            }
+    /**
+     * Switching the Shape (SM6): the same plan recomposed as another kind of
+     * story — a gentle Story turned into an adventure — from the same
+     * Conversation and Brief, before anything is made.
+     *
+     * A text call and free, like asking for a change: new Beats, premise and
+     * Takeaway, the exact Beat count for the kind, and the same checks and
+     * fallback as a first plan. A switch to Hard feeling drops the Takeaway.
+     *
+     * The heavy-topic lock is read from what the thread stored, never from
+     * the request, and a locked Story is refused any switch, with the reason
+     * a Guardian is shown on the Blueprint. Nothing is written when it is.
+     */
+    switchShape: childProcedure
+        .input(
+            z.object({
+                kind: skeletonKindSchema,
+                brief: storyBriefSchema,
+                /** The thread whose plan this is: where the lock is kept. */
+                conversationId: z.string().min(1),
+                shape: shapeIdSchema,
+            }),
+        )
+        .mutation(async ({ ctx, input }) => {
+            const thread = await threadOrThrow(
+                ctx.db,
+                ctx.child.id,
+                input.conversationId,
+            );
+            assertPlanOpen(thread);
+            assertShapeSwitchable(storedLock(thread));
 
-            return {
-                blueprint,
-                /**
-                 * The Arc and the Storyline as they survived their checks.
-                 * The browser carries these back to `blueprint` and
-                 * `start`, so what it holds is always what was shown —
-                 * never a line already refused.
-                 */
-                arc: arcShown,
-                storyline: blueprint.storyline,
-            };
+            const profile = await currentProfileOrThrow(ctx.db, ctx.child);
+            const template = await templateOf(ctx.db, thread.scenarioId);
+            return composePlan(ctx, {
+                kind: input.kind,
+                brief: input.brief,
+                profile,
+                template,
+                thread,
+                locked: false,
+                shapes: [input.shape],
+                auditInputs: {
+                    summary: input.brief.summary,
+                    template: template?.slug ?? null,
+                    shape: input.shape,
+                },
+            });
         }),
 
     /**
@@ -1113,7 +1021,6 @@ export const storyRouter = router({
             }),
         )
         .mutation(async ({ ctx, input }) => {
-            await assertKindAllowed(ctx, input.kind);
             const profile = await currentProfileOrThrow(ctx.db, ctx.child);
             const engineProfile = engineProfileFrom(profile);
             const thread = input.conversationId
@@ -1284,15 +1191,43 @@ export const storyRouter = router({
                 });
             }
 
+            /**
+             * The charge (SM10): the Book's price, spent in the same
+             * transaction as the Story's move into generating — both or
+             * neither. Without the Credits it is refused here, before a job
+             * is published or a model called. Keyed by the Story and the
+             * attempt, so a double-click is one charge, and starting a
+             * failed Story again (its charge refunded) is another.
+             */
+            const product = bookProduct(
+                existing.blueprint.kind === "full" ? "full" : "short",
+            );
+            const attempt =
+                (await spendCountOn(ctx.db, existing.id, product)) + 1;
+            await spend(
+                ctx.db,
+                {
+                    holderId: ctx.session.user.id,
+                    product,
+                    credits: priceOf(product),
+                    subjectId: existing.id,
+                    key: `book:${existing.id}:${attempt}`,
+                },
+                [
+                    ctx.db
+                        .update(story)
+                        .set({
+                            status: "generating",
+                            failureReason: null,
+                            failureCode: null,
+                        })
+                        .where(eq(story.id, existing.id)),
+                ],
+            );
             const [updated] = await ctx.db
-                .update(story)
-                .set({
-                    status: "generating",
-                    failureReason: null,
-                    failureCode: null,
-                })
-                .where(eq(story.id, existing.id))
-                .returning();
+                .select({ updatedAt: story.updatedAt })
+                .from(story)
+                .where(eq(story.id, existing.id));
 
             const result = await ctx.jobs.publish(
                 "story/generate",

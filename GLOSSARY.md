@@ -350,10 +350,19 @@ regenerable without the other.
 
 **Edition**:
 One rendering of a Book for a particular medium — web reader, screen PDF,
-print-at-home, hardcover. Several Editions, one Book. Rendered by a job the
-moment a Story is finalised, so a Book is readable and downloadable without
-anyone asking for it. A Film is not an Edition: it is its own thing, made by
-its own flow.
+print-at-home, hardcover, Read-Along. Several Editions, one Book. The web
+reader and the screen PDF are rendered by a job the moment a Story is
+finalised, so a Book is readable and downloadable without anyone asking for
+it; a Read-Along is made when asked for. A Film is not an Edition: it is its
+own thing, made by its own flow.
+
+**Read-Along**:
+An Edition of a finalised Book: the Book read aloud as a video. Its Pages as
+baked frames with their words in the Text Well, moved by a Camera Move, with
+Narration in a Voice the Guardian picks when asking for it, and the Cover as
+it opens. No new art and no new text; no Ambience. One per Book and Voice.
+What "Film" meant before Films moved (ADR 0014).
+*Avoid*: Film, video edition, audiobook, slideshow
 
 **Film**:
 A Story told as a short watched thing rather than a read one: every Page's
@@ -468,8 +477,16 @@ Story for that Child. Not yet asked (E19, R3).
 *Avoid*: feedback, rating, review
 
 **Credit**:
-The unit a Guardian spends to generate. What one Credit buys, and whether
-regenerating consumes one, is a billing decision rather than a domain one.
+The unit a Guardian spends. Every price is in Credits and held in one table:
+a Short Book 20, a Full Book 40, a Read-Along 15 or 25, a Short Film 100
+(20 at Storyboard, 80 at Animate), a Full Film 180 (20 and 160), a Shot
+redo beyond the three included 5. Kept in the Credit ledger, which is the
+truth about what an Account Holder can make: each grant is a lot with an
+expiry (or none), a spend draws from the lots that expire soonest, and the
+balance is what remains in unexpired lots, never below zero. A failure on
+Bramble's side refunds the charge in full. Blueprint and Storyline edits
+are free. A new Account Holder is given 20, which never expire.
+*Avoid*: token, coin, point, unlock
 
 **Seat**:
 One Clinician's access under an organisation's subscription.

@@ -6,6 +6,7 @@ import {
 import { runEditStory } from "@bramble/api/jobs/editStory";
 import { runGenerateFilm } from "@bramble/api/jobs/generateFilm";
 import { runGenerateStory } from "@bramble/api/jobs/generateStory";
+import { runReadAlong } from "@bramble/api/jobs/readAlong";
 import { runRenderEditions } from "@bramble/api/jobs/renderEditions";
 import { runRenderFilm } from "@bramble/api/jobs/renderFilm";
 import { createAuth, createPayments, hasGoogleOAuth } from "@bramble/auth";
@@ -217,6 +218,30 @@ const renderFilm = inngest.createFunction(
     },
 );
 
+/**
+ * The Read-Along (SM7, ADR 0014): a finalised Book read aloud, in the Voice
+ * the Guardian asked for — a frame and a Narration per Page, then the same
+ * stitch a Film's Pages go through. Frames and clips are this machine's
+ * work, so the Read-Along shares the image ceiling.
+ */
+const readAlong = inngest.createFunction(
+    {
+        id: "book-read-along",
+        name: "Make a Book's Read-Along in one Voice",
+        concurrency: { limit: jobsConfig.INNGEST_CONCURRENCY_LIMIT },
+        triggers: [EVENTS["book/read-along"]],
+    },
+    ({ event, step }) => {
+        tagRequest(event.data.requestId);
+        return runReadAlong(
+            { db, ai, cache, storage, stitcher },
+            event.data,
+            step,
+            AI_CONCURRENCY.image,
+        );
+    },
+);
+
 export const jobFunctions = [
     ...createJobFunctions(inngest, cache, jobsConfig, {
         // The request identifier arrives on the event payload, so a failure in
@@ -228,4 +253,5 @@ export const jobFunctions = [
     renderEditions,
     generateFilm,
     renderFilm,
+    readAlong,
 ];

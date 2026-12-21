@@ -1,6 +1,7 @@
 "use client";
 
 import { NARRATION_VOICES } from "@bramble/ai/voices";
+import type { ShapeId } from "@bramble/story";
 import { Button } from "@bramble/ui/components/button";
 import { Card } from "@bramble/ui/components/card";
 import { Input } from "@bramble/ui/components/input";
@@ -100,6 +101,7 @@ export function BlueprintStep({
     onBack,
     onStartOver,
     onRevise,
+    onSwitchShape,
     onMake,
 }: {
     /** What it will be made as. Chosen here. */
@@ -131,6 +133,8 @@ export function BlueprintStep({
     onStartOver: () => void;
     /** Hands a Guardian's correction back to the agent. */
     onRevise: (instruction: string) => void;
+    /** Asks the agent to recompose the plan as another Shape (SM6). */
+    onSwitchShape: (shape: ShapeId) => void;
     /**
      * Makes it. A Film carries the choices on screen, which the flow
      * records before it generates (ADR 0013); a Book carries nothing, its
@@ -170,6 +174,10 @@ export function BlueprintStep({
         ),
     );
     const blueprint: BlueprintView | null = query.data?.blueprint ?? null;
+    /** What the Book costs and what the Guardian has (SM10). */
+    const cost = query.data?.cost ?? null;
+    /** A Book the balance does not cover is not offered a confirm that fails. */
+    const short = !film && cost !== null && cost.shortBy > 0;
     const blueprintKey = trpc.story.blueprint.queryKey();
 
     /**
@@ -301,6 +309,8 @@ export function BlueprintStep({
                             conversationId={conversationId}
                             storyline={blueprint.storyline}
                             onChange={onStorylineChange}
+                            onSwitchShape={onSwitchShape}
+                            switching={composing}
                         />
 
                         <Row term="What it's about">
@@ -457,22 +467,36 @@ export function BlueprintStep({
                 from anywhere on the plan. */}
             <div className="sticky bottom-4 z-10 mt-auto self-start">
                 <div className="glass flex flex-wrap items-center gap-x-5 gap-y-2 rounded-full p-2 pr-5">
-                    <Button
-                        size="lg"
-                        onClick={() => onMake(film ? choices : null)}
-                        disabled={working || composing || (film && !choices)}
-                    >
-                        {film
-                            ? working
-                                ? "Off to the film desk…"
-                                : "Make the film"
-                            : working
-                              ? "Off to the drawing desk…"
-                              : "Make the book"}
-                    </Button>
+                    {short && cost ? (
+                        <span className="type-small max-w-prose px-3 py-2 text-ink-2">
+                            This book costs {cost.price} Credits and you have{" "}
+                            {cost.balance}. You need {cost.shortBy} more to make
+                            it.
+                        </span>
+                    ) : (
+                        <Button
+                            size="lg"
+                            onClick={() => onMake(film ? choices : null)}
+                            disabled={
+                                working || composing || (film && !choices)
+                            }
+                        >
+                            {film
+                                ? working
+                                    ? "Off to the film desk…"
+                                    : "Make the film"
+                                : working
+                                  ? "Off to the drawing desk…"
+                                  : "Make the book"}
+                        </Button>
+                    )}
                     {film ? (
                         <span className="type-small max-w-prose text-ink-2">
                             Exactly as it stands. Nothing can be changed after.
+                        </span>
+                    ) : !short && cost ? (
+                        <span className="type-small max-w-prose text-ink-2">
+                            {cost.price} Credits. You have {cost.balance}.
                         </span>
                     ) : null}
                 </div>

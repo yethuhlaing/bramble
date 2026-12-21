@@ -2,8 +2,10 @@
 
 import {
     PREMISE_MAX_LENGTH,
+    SHAPE_IDS,
     SHAPES,
     TAKEAWAY_MAX_LENGTH,
+    type ShapeId,
 } from "@bramble/story";
 import { Button } from "@bramble/ui/components/button";
 import { Textarea } from "@bramble/ui/components/textarea";
@@ -16,6 +18,7 @@ import type { StorylineView } from "@/types/stories";
 import { useTRPC } from "@/utils/trpc";
 
 import { Row } from "./furniture";
+import { ChoicePill } from "./settings-strip";
 
 /** The quiet in-row action: a text link in the body colour. */
 const NOTE_LINK = "-mx-3.5 h-auto py-0.5 text-ink-2";
@@ -32,8 +35,10 @@ const NOTE_LINK = "-mx-3.5 h-auto py-0.5 text-ink-2";
  * reason, and a Takeaway it cannot use is replaced by a plain one, which is
  * said out loud so the Guardian sees what was kept.
  *
- * A Story about something heavy is held to a hard feeling: it shows no
- * Takeaway and says plainly why its kind cannot change.
+ * The kind of story can be switched (SM6): picking another Shape asks the
+ * planner to recompose the whole Arc for it, which is a free text call
+ * like "ask for a change". A Story about something heavy is held to a hard
+ * feeling: it offers no switch, shows no Takeaway, and says plainly why.
  */
 export function StorylineRows({
     childId,
@@ -41,6 +46,8 @@ export function StorylineRows({
     conversationId,
     storyline,
     onChange,
+    onSwitchShape,
+    switching,
 }: {
     childId: string;
     childName: string;
@@ -49,6 +56,10 @@ export function StorylineRows({
     /** The Storyline as the server last checked it. */
     storyline: StorylineView;
     onChange: (storyline: StorylineView) => void;
+    /** Recomposes the Arc as another Shape. */
+    onSwitchShape: (shape: ShapeId) => void;
+    /** The planner is writing the plan right now. */
+    switching: boolean;
 }) {
     const trpc = useTRPC();
     const edit = useMutation(
@@ -68,7 +79,7 @@ export function StorylineRows({
         if (!conversationId) return;
         edit.mutate({ childId, conversationId, edit: change });
     };
-    const editable = conversationId !== null && !edit.isPending;
+    const editable = conversationId !== null && !edit.isPending && !switching;
     const shape = SHAPES[storyline.shape];
 
     return (
@@ -86,9 +97,12 @@ export function StorylineRows({
                         </span>
                     </span>
                 ) : (
-                    <span className="type-small block text-ink-3">
-                        {shape.movement}
-                    </span>
+                    <ShapePicker
+                        current={storyline.shape}
+                        disabled={!editable}
+                        rewriting={switching}
+                        onPick={onSwitchShape}
+                    />
                 )}
             </Row>
 
@@ -117,6 +131,55 @@ export function StorylineRows({
                 </Row>
             ) : null}
         </>
+    );
+}
+
+/**
+ * The five kinds of story, the current one pressed. Picking another
+ * rewrites the plan, so it says so before it is pressed rather than after.
+ */
+function ShapePicker({
+    current,
+    disabled,
+    rewriting,
+    onPick,
+}: {
+    current: ShapeId;
+    disabled: boolean;
+    rewriting: boolean;
+    onPick: (shape: ShapeId) => void;
+}) {
+    return (
+        <fieldset className="mt-1 flex flex-col gap-1.5">
+            <legend className="sr-only">Kind of story</legend>
+            <span className="type-small block text-ink-3">
+                {SHAPES[current].movement}
+            </span>
+            <div
+                role="radiogroup"
+                aria-label="Kind of story"
+                className="flex flex-wrap gap-1.5"
+            >
+                {SHAPE_IDS.map((id) => (
+                    <ChoicePill
+                        key={id}
+                        selected={id === current}
+                        disabled={disabled}
+                        title={SHAPES[id].movement}
+                        onClick={() => {
+                            if (id !== current) onPick(id);
+                        }}
+                    >
+                        {SHAPES[id].label}
+                    </ChoicePill>
+                ))}
+            </div>
+            <span className="type-small block text-ink-3">
+                {rewriting
+                    ? "Rewriting the plan…"
+                    : "Picking another kind rewrites the plan for it. It costs nothing."}
+            </span>
+        </fieldset>
     );
 }
 

@@ -29,7 +29,8 @@ export function FilmPlayer({
     film,
     url,
 }: {
-    film: MadeFilm;
+    /** A made Film, or anything played the same way: a Read-Along (SM8). */
+    film: Pick<MadeFilm, "title" | "format" | "durationSeconds" | "watermark">;
     url: string | null;
 }) {
     const title = film.title ?? "Untitled film";
@@ -52,8 +53,8 @@ export function FilmPlayer({
                     />
                 ) : (
                     <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-white/80">
-                        The film is on the shelf but its link could not be made
-                        just now. Try again in a moment.
+                        It is on the shelf but its link could not be made just
+                        now. Try again in a moment.
                     </p>
                 )}
             </div>

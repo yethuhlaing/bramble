@@ -96,6 +96,12 @@ export function storedLock(thread: Thread | null): boolean {
     return storedStoryline(thread?.storyline)?.locked ?? true;
 }
 
+/** Why a locked Story's Shape cannot change, in the Guardian's terms. */
+const LOCKED_SHAPE_REASON =
+    "This story is about something heavy, so it is told as a hard feeling met; its shape cannot be changed";
+const LOCKED_TAKEAWAY_REASON =
+    "This story is about something heavy, so it carries no takeaway";
+
 /**
  * Refuses a confirm that asks a locked Story for another Shape or for a
  * Takeaway. Refused, not corrected: a request carrying either has been
@@ -111,7 +117,17 @@ export function assertStorylineConfirmable(
         code: "BAD_REQUEST",
         message:
             violation === "shape"
-                ? "This story is about something heavy, so it is told as a hard feeling met; its shape cannot be changed"
-                : "This story is about something heavy, so it carries no takeaway",
+                ? LOCKED_SHAPE_REASON
+                : LOCKED_TAKEAWAY_REASON,
     });
+}
+
+/**
+ * Refuses any switch of Shape on a locked Story (SM6), even one to Hard
+ * feeling: a locked Blueprint offers no switch, so a request for one has
+ * not come from it.
+ */
+export function assertShapeSwitchable(locked: boolean): void {
+    if (!locked) return;
+    throw new TRPCError({ code: "BAD_REQUEST", message: LOCKED_SHAPE_REASON });
 }

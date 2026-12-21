@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import DownloadPdfButton from "@/components/library/download-pdf-button";
+import { ReadAlongButton } from "@/components/library/read-along";
 import RecordReread from "@/components/library/record-reread";
 import ReviseButton from "@/components/library/revise-button";
 import { PictureBookReader } from "@/components/reader/picture-book-reader";
@@ -15,9 +16,9 @@ export const metadata = {
  * Library belongs to the Child (ADR 0001) and every read of it goes through
  * `childProcedure`.
  *
- * Two things happen here and nothing else: the Web Edition (S11) is read, and
- * the open is counted as a re-read (S13, from the browser — see
- * `RecordReread`). The reading itself is W5's `PictureBookReader`, the one
+ * The Web Edition (S11) is read, and the open is counted as a re-read (S13,
+ * from the browser — see `RecordReread`). Beside the PDF sits the Book's
+ * other Edition, the Read-Along (SM8), asked for in a Voice. The reading itself is W5's `PictureBookReader`, the one
  * page-turn reader — a Book reads exactly as the Preview did, because it is
  * the same component on the same payload shape.
  */
@@ -53,11 +54,21 @@ export default async function ReadBookPage({
             <div className="absolute top-4 left-4 z-20">
                 <BackToShelf childId={childId} />
             </div>
-            <div className="absolute top-4 right-4 z-20 flex gap-2">
+            {/* Wraps under itself on a phone rather than running into the
+                way back on the left. */}
+            <div className="absolute top-4 right-4 z-20 flex max-w-[calc(100%-11rem)] flex-wrap justify-end gap-2">
                 <ReviseButton childId={childId} bookId={bookId} />
                 <DownloadPdfButton
                     childId={childId}
                     bookId={bookId}
+                    className="glass text-ink"
+                />
+                <ReadAlongButton
+                    childId={childId}
+                    bookId={bookId}
+                    title={edition.title}
+                    format={edition.format}
+                    watermark={edition.watermark}
                     className="glass text-ink"
                 />
             </div>

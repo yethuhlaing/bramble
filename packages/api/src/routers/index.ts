@@ -7,6 +7,7 @@ import { filmRouter } from "./film";
 import { libraryRouter } from "./library";
 import { platformRouter } from "./platform";
 import { preferencesRouter } from "./preferences";
+import { readAlongRouter } from "./read-along";
 import { scenarioRouter } from "./scenario";
 import { storyRouter } from "./story";
 import { waitlistRouter } from "./waitlist";
@@ -30,6 +31,7 @@ export const appRouter = router({
     film: filmRouter,
     characterSheet: characterSheetRouter,
     edition: editionRouter,
+    readAlong: readAlongRouter,
     library: libraryRouter,
     waitlist: waitlistRouter,
 });

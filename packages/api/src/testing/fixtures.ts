@@ -2,6 +2,7 @@ import type { Session } from "@bramble/auth";
 import type { Database } from "@bramble/db";
 import { user } from "@bramble/db/schema/auth";
 
+import { grant } from "../credits";
 import { createHarness, type Harness, type HarnessOptions } from "./harness";
 
 /**
@@ -60,16 +61,37 @@ export async function createUserFixture(
 export type AuthedHarness = Harness & UserFixture;
 
 /**
+ * Credits an authed fixture is given on top of the sign-up grant, unless a
+ * test says otherwise: enough that a test about making things is never
+ * about paying for them. A test about Credits passes `credits: 0` and
+ * starts where a new Account Holder does.
+ */
+const FIXTURE_CREDITS = 100_000;
+
+/**
  * A harness whose caller is a signed-in Account Holder backed by a real
  * `user` row. For multiple actors (a Guardian and a stranger), create one
  * authed harness per actor.
  */
 export async function createAuthedHarness(
-    options: Omit<HarnessOptions, "session"> & { name?: string } = {},
+    options: Omit<HarnessOptions, "session"> & {
+        name?: string;
+        /** Credits granted beyond the sign-up grant. */
+        credits?: number;
+    } = {},
 ): Promise<AuthedHarness> {
-    const { name, ...harnessOptions } = options;
+    const { name, credits = FIXTURE_CREDITS, ...harnessOptions } = options;
     const bootstrap = createHarness();
     const fixture = await createUserFixture(bootstrap.db, { name });
+    if (credits > 0) {
+        await grant(bootstrap.db, {
+            holderId: fixture.userId,
+            credits,
+            expiresAt: null,
+            reason: "test",
+            key: `test-fixture:${fixture.userId}`,
+        });
+    }
     const harness = createHarness({
         ...harnessOptions,
         session: fixture.session,

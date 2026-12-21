@@ -3,6 +3,7 @@ import { user } from "@bramble/db/schema/auth";
 import { child, guardianship } from "@bramble/db/schema/child";
 import { eq, inArray } from "drizzle-orm";
 
+import { summary as creditSummary } from "../credits";
 import { protectedProcedure, router } from "../index";
 import { purgeChildStorage } from "../purge";
 
@@ -77,6 +78,12 @@ export const accountRouter = router({
         return {
             childrenDeleted: orphaned.length,
             childrenHandedOver: shared.size,
+            /**
+             * What this Account Holder can spend (SM9): the balance, when
+             * the next Credits expire, and every grant, spend, refund and
+             * expiry, newest first.
+             */
+            credits: await creditSummary(ctx.db, ctx.session.user.id),
         };
     }),
 
@@ -96,7 +103,8 @@ export const accountRouter = router({
      *     delete another person's child.
      *
      * Then the `user` row, whose own cascades remove the sessions, the OAuth
-     * accounts and any Guardianship rows not already gone.
+     * accounts, the Credit ledger and any Guardianship rows not already
+     * gone.
      *
      * Polar first: this bypasses Better Auth, so the Polar plugin's delete
      * hook never runs. A leftover customer blocks the email from signing up

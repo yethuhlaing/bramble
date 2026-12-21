@@ -108,16 +108,11 @@ describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
         expect(reader.pages).toHaveLength(6);
     });
 
-    it("a full Book needs the paid tier: refused for free, allowed once Polar says paid — with no tier column written anywhere", async () => {
+    it("a full Book is gated by its price, not the unlock: a free-tier Guardian with the Credits starts one (SM10)", async () => {
         const { childId } = await startedStory("short");
 
-        await expect(
-            h.caller.story.start(startComposedStory(childId, "full")),
-        ).rejects.toMatchObject({ code: "FORBIDDEN" });
-
-        // The unlock flips in Polar (the fake here) and NOWHERE in our
-        // database: the same call now passes with no row updated.
-        h.payments.setUnlocked(h.userId);
+        // No `setUnlocked`: the one-off unlock no longer stands between a
+        // Guardian and a full Book. What it costs is charged at generate.
         const started = await h.caller.story.start(
             startComposedStory(childId, "full"),
         );

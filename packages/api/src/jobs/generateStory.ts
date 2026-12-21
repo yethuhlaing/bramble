@@ -36,6 +36,7 @@ import {
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { refundAllOn } from "../credits";
 import { describeFailure, logFailure } from "../failure";
 import { widenSensitivities } from "../household";
 import { notifyStoryReady } from "../notify";
@@ -739,8 +740,9 @@ export async function generateStoryContent(
  *
  * A failure marks the Story `failed` with a Guardian-facing reason and a
  * terminal progress event, and the job returns normally: the failure is a
- * recorded outcome, not an unhandled crash. Nothing is charged — no charge
- * logic exists yet.
+ * recorded outcome, not an unhandled crash. The Book's charge (SM10) is
+ * refunded in full in the same transaction that marks it failed, keyed by
+ * the charge, so a re-run step gives nothing back twice.
  */
 export async function runGenerateStory(
     services: GenerateStoryServices,
@@ -834,14 +836,16 @@ export async function runGenerateStory(
         logFailure("story/generate", { requestId, storyId }, failure);
 
         await step.run("mark-failed", async () => {
-            await db
-                .update(story)
-                .set({
-                    status: "failed",
-                    failureReason: failure.reason,
-                    failureCode: failure.code,
-                })
-                .where(eq(story.id, storyId));
+            await refundAllOn(db, storyId, [
+                db
+                    .update(story)
+                    .set({
+                        status: "failed",
+                        failureReason: failure.reason,
+                        failureCode: failure.code,
+                    })
+                    .where(eq(story.id, storyId)),
+            ]);
             await audit(refused ? "refused" : "failed", {
                 code: failure.code,
                 detail: failure.detail,

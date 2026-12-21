@@ -10,6 +10,7 @@ import {
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { balance } from "../credits";
 import { runGenerateStory } from "../jobs/generateStory";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import {
@@ -641,6 +642,202 @@ describe("story router — Shape, Storyline and Takeaway (SM3–SM5)", () => {
                     conversationId: result.conversationId,
                     edit: { premise: "Something else." },
                 }),
+            ).rejects.toMatchObject({ code: "CONFLICT" });
+        });
+    });
+
+    /* ------------------------------------------------ SM6: switching Shape */
+
+    describe("switching the Shape", () => {
+        const ADVENTURE_PREMISE =
+            "Ayla sets out to find the lost number and brings it home.";
+        const ADVENTURE_TAKEAWAY = "I can be brave with numbers.";
+        const adventure = (extra: Record<string, unknown> = {}) => ({
+            shape: "adventure",
+            premise: ADVENTURE_PREMISE,
+            takeaway: ADVENTURE_TAKEAWAY,
+            ...STORY_ARC,
+            ...extra,
+        });
+
+        async function threadPlan(conversationId: string) {
+            const [row] = await h.db
+                .select({
+                    arc: storyConversation.arc,
+                    storyline: storyConversation.storyline,
+                })
+                .from(storyConversation)
+                .where(eq(storyConversation.id, conversationId));
+            return row;
+        }
+
+        const switchTo = (
+            childId: string,
+            conversationId: string,
+            shape: "hard_feeling" | "challenge" | "adventure" | "kindness",
+        ) =>
+            h.caller.story.switchShape({
+                childId,
+                kind: "short",
+                brief: STORY_BRIEF,
+                conversationId,
+                shape,
+            });
+
+        it("recomposes a Challenge as an Adventure with its own premise, Takeaway and the same Beat count", async () => {
+            const child = await createChild();
+            const result = await planned(child.id, MATHS_DAY, "school");
+            expect(result.storyline.shape).toBe("challenge");
+
+            h.ai.stubText(COMPOSE_KEY, adventure());
+            const switched = await switchTo(
+                child.id,
+                result.conversationId,
+                "adventure",
+            );
+
+            expect(switched.storyline).toEqual({
+                shape: "adventure",
+                premise: ADVENTURE_PREMISE,
+                takeaway: ADVENTURE_TAKEAWAY,
+                locked: false,
+            });
+            expect(switched.blueprint.composed).toBe(true);
+            expect(switched.arc.beats).toHaveLength(ARC_BEAT_COUNTS.short);
+            // What was shown is what the thread keeps, for the free
+            // re-render and for confirmation.
+            expect(await threadPlan(result.conversationId)).toEqual({
+                arc: switched.arc,
+                storyline: switched.storyline,
+            });
+        });
+
+        it("drops the Takeaway when switched to Hard feeling", async () => {
+            const child = await createChild();
+            const result = await planned(child.id, MATHS_DAY, "school");
+
+            h.ai.stubText(COMPOSE_KEY, {
+                ...STORY_ARC,
+                shape: "hard_feeling",
+                premise:
+                    "Ayla feels the worry about maths day and is met in it.",
+                takeaway: "",
+            });
+            const switched = await switchTo(
+                child.id,
+                result.conversationId,
+                "hard_feeling",
+            );
+
+            expect(switched.storyline).toMatchObject({
+                shape: "hard_feeling",
+                takeaway: null,
+                locked: false,
+            });
+        });
+
+        it("refuses a switch on a locked Blueprint with the reason, and changes nothing", async () => {
+            const child = await createChild();
+            const result = await planned(child.id, GRANDAD, "loss_or_death");
+            const before = await threadPlan(result.conversationId);
+
+            for (const shape of ["adventure", "hard_feeling"] as const) {
+                await expect(
+                    switchTo(child.id, result.conversationId, shape),
+                ).rejects.toMatchObject({
+                    code: "BAD_REQUEST",
+                    message: expect.stringMatching(/shape cannot be changed/),
+                });
+            }
+            expect(await threadPlan(result.conversationId)).toEqual(before);
+        });
+
+        it("refuses a locked Situation at confirm even when the browser sends another Shape", async () => {
+            const child = await createChild();
+            const result = await planned(child.id, GRANDAD, "loss_or_death");
+
+            await expect(
+                h.caller.story.start({
+                    childId: child.id,
+                    kind: "short",
+                    brief: STORY_BRIEF,
+                    arc: result.arc,
+                    conversationId: result.conversationId,
+                    storyline: {
+                        shape: "adventure",
+                        premise: ADVENTURE_PREMISE,
+                        takeaway: null,
+                    },
+                }),
+            ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+            expect(await storiesOf(child.id)).toHaveLength(0);
+        });
+
+        it("falls back to the new Shape's plain arc when the contract rejects the recomposition", async () => {
+            const child = await createChild();
+            const result = await planned(child.id, MATHS_DAY, "school");
+
+            h.ai.stubText(
+                COMPOSE_KEY,
+                adventure({ beats: STORY_ARC.beats.slice(0, 2) }),
+            );
+            const rejected = await switchTo(
+                child.id,
+                result.conversationId,
+                "adventure",
+            );
+
+            expect(rejected.blueprint.composed).toBe(false);
+            expect(rejected.storyline).toMatchObject({
+                shape: "adventure",
+                takeaway: SHAPES.adventure.fallbackTakeaway,
+            });
+            expect(rejected.blueprint.arc.map((step) => step.line)).toEqual(
+                fallbackArc("short", "adventure").map((beat) => beat.line),
+            );
+
+            // An answer naming another Shape is not what was asked for.
+            h.ai.stubText(COMPOSE_KEY, challenge());
+            const wrong = await switchTo(
+                child.id,
+                result.conversationId,
+                "kindness",
+            );
+            expect(wrong.blueprint.composed).toBe(false);
+            expect(wrong.storyline.shape).toBe("kindness");
+            expect(wrong.blueprint.arc.map((step) => step.line)).toEqual(
+                fallbackArc("short", "kindness").map((beat) => beat.line),
+            );
+        });
+
+        it("draws, speaks and charges nothing", async () => {
+            const child = await createChild();
+            const result = await planned(child.id, MATHS_DAY, "school");
+            h.reset();
+            const before = await balance(h.db, h.userId);
+
+            h.ai.stubText(COMPOSE_KEY, adventure());
+            await switchTo(child.id, result.conversationId, "adventure");
+
+            expect(h.ai.imageCalls).toHaveLength(0);
+            expect(h.ai.speechCalls).toHaveLength(0);
+            expect(await storiesOf(child.id)).toHaveLength(0);
+            expect(await balance(h.db, h.userId)).toBe(before);
+        });
+
+        it("refuses a switch once the plan is a Story", async () => {
+            const child = await createChild();
+            const result = await planned(child.id, MATHS_DAY, "school");
+            await h.caller.story.start({
+                childId: child.id,
+                kind: "short",
+                brief: STORY_BRIEF,
+                arc: result.arc,
+                conversationId: result.conversationId,
+                storyline: result.storyline,
+            });
+            await expect(
+                switchTo(child.id, result.conversationId, "adventure"),
             ).rejects.toMatchObject({ code: "CONFLICT" });
         });
     });

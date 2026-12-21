@@ -1,6 +1,6 @@
 "use client";
 
-import type { ResourceLink } from "@bramble/story";
+import type { ResourceLink, ShapeId } from "@bramble/story";
 import { Button } from "@bramble/ui/components/button";
 import { LabelText } from "@bramble/ui/components/label-text";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -250,6 +250,10 @@ export default function StoryFlow({
      */
     const plan = useMutation(
         trpc.story.plan.mutationOptions({ onError: complain }),
+    );
+    /** Recomposing the plan as another Shape (SM6). Free, like a change. */
+    const reshape = useMutation(
+        trpc.story.switchShape.mutationOptions({ onError: complain }),
     );
     const fromTemplate = useMutation(
         trpc.story.conversationFromTemplate.mutationOptions({
@@ -503,6 +507,24 @@ export default function StoryFlow({
                           storyline: storylineInput(storyline),
                       }
                     : undefined,
+        });
+        setArc(result.arc);
+        setStoryline(result.storyline);
+    }
+
+    /**
+     * The Guardian picks another kind of story. The server reads the
+     * heavy-topic lock off the thread and refuses a locked one, so this
+     * only ever asks; it never decides.
+     */
+    async function switchShape(shape: ShapeId) {
+        if (!childId || !brief || !conversationId) return;
+        const result = await reshape.mutateAsync({
+            childId,
+            kind: "short",
+            brief,
+            conversationId,
+            shape,
         });
         setArc(result.arc);
         setStoryline(result.storyline);
@@ -764,7 +786,7 @@ export default function StoryFlow({
                                 ? (templateQuery.data?.safety ?? null)
                                 : null
                         }
-                        composing={plan.isPending}
+                        composing={plan.isPending || reshape.isPending}
                         working={working}
                         onBriefChange={setBrief}
                         // Only ever a way back on a screen showing one view
@@ -779,6 +801,7 @@ export default function StoryFlow({
                         onRevise={(instruction) =>
                             safely(writePlan(instruction))
                         }
+                        onSwitchShape={(shape) => safely(switchShape(shape))}
                         onMake={(choices) => safely(begin(choices))}
                     />
                 ) : (

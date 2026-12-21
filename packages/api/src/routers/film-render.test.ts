@@ -12,7 +12,8 @@ import type { StorageKey } from "@bramble/storage";
 import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { RENDER_FAILURE_REASON, runRenderFilm } from "../jobs/renderFilm";
+import { runRenderFilm } from "../jobs/renderFilm";
+import { RENDER_FAILURE_REASON } from "../jobs/stitch";
 import {
     confirmedFilm,
     createFilmChild,

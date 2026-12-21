@@ -21,6 +21,8 @@ import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { engineProfileFrom } from "../composer";
+import type { Context } from "../context";
 import {
     saveThread,
     threadOrThrow,
@@ -34,9 +36,7 @@ import { downloadFileName, EDITION_URL_TTL_SECONDS } from "./edition";
 import {
     acceptStoredArc,
     assertCharacterSheetExists,
-    assertKindAllowed,
     currentProfileOrThrow,
-    engineProfileFrom,
     getStoryOrThrow,
     templateOf,
 } from "./story";
@@ -278,6 +278,25 @@ async function renderFilmBlueprint(
         },
         profileVersionId: profile.id,
     };
+}
+
+/**
+ * The free tier is the complete short Film (ADR 0004); a FULL Film is the
+ * one-off unlock, answered by Polar. The Book's kind is gated by its price
+ * since SM10; the Film keeps this door until SM17 charges it in Credits.
+ */
+async function assertKindAllowed(
+    ctx: Pick<Context, "session" | "payments">,
+    kind: "full" | "short",
+): Promise<void> {
+    if (kind !== "full") return;
+    if ((await resolveTier(ctx)) !== "paid") {
+        throw new TRPCError({
+            code: "FORBIDDEN",
+            message:
+                "A full Film needs the one-off unlock; the free tier tells the complete short story",
+        });
+    }
 }
 
 export const filmRouter = router({

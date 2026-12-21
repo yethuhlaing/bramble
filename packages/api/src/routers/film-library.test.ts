@@ -72,6 +72,8 @@ describe("Films in the Library, by signed URL, purged and emailed (FM7)", () => 
             .select()
             .from(film)
             .where(eq(film.storyId, storyId));
+        // Every Film made so far moves by Camera Move (SM7).
+        expect(row?.motion).toBe("camera_move");
         return row!;
     }
 

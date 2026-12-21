@@ -88,6 +88,24 @@ export const EVENTS = {
             storyId: z.string().min(1),
         }),
     }),
+    /**
+     * Make a Read-Along of a finalised Book in one Voice (SM7, ADR 0014):
+     * a baked frame and a Narration per Page from the Book's frozen
+     * content, stitched as a Film's Pages are. Published by
+     * `readAlong.request`; progress is published under the Read-Along's own
+     * channel, one per Book and Voice.
+     */
+    "book/read-along": eventType("book/read-along", {
+        schema: z.object({
+            requestId,
+            bookId: z.string().min(1),
+            childId: z.string().min(1),
+            /** An id from `NARRATION_VOICES`. */
+            voice: z.string().min(1),
+            /** Resolved where there is a session, as the Book's Editions are. */
+            watermark: z.boolean(),
+        }),
+    }),
     "book/render-editions": eventType("book/render-editions", {
         schema: z.object({
             requestId,
@@ -129,6 +147,7 @@ const assertEveryEventCarriesRequestId: {
     "film/generate": true,
     "film/render": true,
     "book/render-editions": true,
+    "book/read-along": true,
 };
 void assertEveryEventCarriesRequestId;
 

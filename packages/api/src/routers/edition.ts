@@ -40,7 +40,7 @@ import { resolveTier } from "../tier";
 export const EDITION_URL_TTL_SECONDS = 15 * 60;
 
 /** Signs a private-bucket key for a short-lived read, null passing through. */
-async function signArt(
+export async function signArt(
     storage: Storage,
     key: string | null,
 ): Promise<string | null> {
@@ -53,7 +53,11 @@ async function signArt(
         : null;
 }
 
-async function getBookOrThrow(db: Database, bookId: string, childId: string) {
+export async function getBookOrThrow(
+    db: Database,
+    bookId: string,
+    childId: string,
+) {
     const rows = await db
         .select()
         .from(book)

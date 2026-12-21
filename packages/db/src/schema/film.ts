@@ -40,6 +40,14 @@ export type FilmContent = {
     }>;
 };
 
+/**
+ * How a Film moves (SM7): its Pages' still frames panned by a Camera Move,
+ * as every Film made before the animated Film was; or generated motion, one
+ * Shot per Beat (SM17 onward).
+ */
+export const FILM_MOTIONS = ["camera_move", "generated"] as const;
+export type FilmMotion = (typeof FILM_MOTIONS)[number];
+
 export const film = pgTable(
     "film",
     {
@@ -75,6 +83,11 @@ export const film = pgTable(
         storageKey: text("storage_key").notNull(),
         /** Whether its frames carry the free-tier stamp (ADR 0004). */
         watermark: boolean("watermark").notNull(),
+        /** How it moves. Every Film made before SM17 is a Camera Move. */
+        motion: text("motion")
+            .$type<FilmMotion>()
+            .notNull()
+            .default("camera_move"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
     },
     (table) => [index("film_childId_idx").on(table.childId)],
