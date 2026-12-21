@@ -57,7 +57,7 @@ export default async function FilmPage({
                 <FilmPlayer film={page.film} url={page.url} />
                 <p className="type-small mt-6 text-center text-ink-3">
                     {page.film.watermark
-                        ? "This is the free film, complete and watermarked. Unlocking takes the mark off."
+                        ? "This is the free film, complete and watermarked. Films made after you buy Credits carry no mark."
                         : "Yours to keep and to send."}{" "}
                     <Link
                         href={`/library/${childId}`}

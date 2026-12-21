@@ -8,7 +8,11 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateFilm } from "../jobs/generateFilm";
 import { forkedFilm } from "../testing/film-fixture";
-import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import {
+    buy,
+    createAuthedHarness,
+    type AuthedHarness,
+} from "../testing/fixtures";
 import {
     ALLOW,
     pageTextOf,
@@ -225,7 +229,7 @@ describe("film generation job (FM5)", () => {
         const free = await confirmedFilm(childId);
         await generate(childId, free.storyId);
 
-        h.payments.setUnlocked(h.userId);
+        await buy(h);
         const paid = await confirmedFilm(childId);
         await generate(childId, paid.storyId);
 

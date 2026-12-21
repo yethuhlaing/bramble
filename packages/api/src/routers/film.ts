@@ -281,12 +281,13 @@ async function renderFilmBlueprint(
 }
 
 /**
- * The free tier is the complete short Film (ADR 0004); a FULL Film is the
- * one-off unlock, answered by Polar. The Book's kind is gated by its price
- * since SM10; the Film keeps this door until SM17 charges it in Credits.
+ * The free tier is the complete short Film (ADR 0004); a FULL Film is for
+ * a Guardian who has bought Credits (SM12). The Book's kind is gated by its
+ * price since SM10; the Film keeps this door until SM17 charges it in
+ * Credits.
  */
 async function assertKindAllowed(
-    ctx: Pick<Context, "session" | "payments">,
+    ctx: Pick<Context, "session" | "db">,
     kind: "full" | "short",
 ): Promise<void> {
     if (kind !== "full") return;
@@ -294,7 +295,7 @@ async function assertKindAllowed(
         throw new TRPCError({
             code: "FORBIDDEN",
             message:
-                "A full Film needs the one-off unlock; the free tier tells the complete short story",
+                "A full Film needs Credits bought; the free tier tells the complete short story",
         });
     }
 }
@@ -313,8 +314,8 @@ export const filmRouter = router({
      * the old Film door.
      *
      * Kind follows the Book's rule (ADR 0004): the free tier is the
-     * complete short Film, which the render stamps; a full Film is the
-     * one-off unlock.
+     * complete short Film, which the render stamps; a full Film is for a
+     * Guardian who has bought Credits (SM12).
      */
     start: childProcedure
         .input(
@@ -619,7 +620,8 @@ export const filmRouter = router({
      * same Voice, the same pinned Profile Version — generated afresh under
      * its own progress channel. The failed Story stays in the record,
      * linked from the new one, and never reaches the Library. Nothing is
-     * consumed: the tier is a one-off unlock (ADR 0004), not a ledger.
+     * charged: this Film door predates Credits and stays free until SM17
+     * replaces it.
      *
      * Asking twice returns the same new Story rather than making a second.
      * A refused Film is not tried again, for `generate`'s reason: a safety

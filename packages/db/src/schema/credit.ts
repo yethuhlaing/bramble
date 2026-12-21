@@ -55,7 +55,10 @@ export const creditLedger = pgTable(
          */
         sequence: integer("sequence").notNull(),
         kind: text("kind").$type<CreditEntryKind>().notNull(),
-        /** Credits moved, always positive; the kind says which way. */
+        /**
+         * Credits moved; the kind says which way. Positive, but for an
+         * expiry closing a lot already spent to nothing, which moves none.
+         */
         credits: integer("credits").notNull(),
         /**
          * Credits this row holds as a lot of its own: all of a grant's;
@@ -86,6 +89,44 @@ export const creditLedger = pgTable(
         uniqueIndex("credit_ledger_holder_sequence_idx").on(
             table.accountHolderId,
             table.sequence,
+        ),
+    ],
+);
+
+/**
+ * A payment event that verified as the provider's but granted nothing
+ * (SM11): its product is not one Bramble sells, its Account Holder is not
+ * one Bramble knows, or it refunds an order that granted nothing. Kept so
+ * a purchase that went astray can be found and put right by hand.
+ *
+ * No reference to `user`: an unknown Account Holder is the point.
+ */
+export const REJECTED_PAYMENT_REASONS = [
+    "unknown_product",
+    "unknown_account_holder",
+    "unknown_order",
+] as const;
+export type RejectedPaymentReason = (typeof REJECTED_PAYMENT_REASONS)[number];
+
+export const rejectedPaymentEvent = pgTable(
+    "rejected_payment_event",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        /** Which event it was: `order_paid` or `order_refunded`. */
+        eventType: text("event_type").notNull(),
+        orderId: text("order_id").notNull(),
+        reason: text("reason").$type<RejectedPaymentReason>().notNull(),
+        accountHolderId: text("account_holder_id"),
+        productId: text("product_id"),
+        receivedAt: timestamp("received_at").defaultNow().notNull(),
+    },
+    // A repeat delivery of the same event is recorded once.
+    (table) => [
+        uniqueIndex("rejected_payment_event_order_type_idx").on(
+            table.orderId,
+            table.eventType,
         ),
     ],
 );

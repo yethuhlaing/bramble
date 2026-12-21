@@ -5,6 +5,8 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 
+import { SIGNUP_GRANT_CREDITS } from "@/lib/pricing";
+
 import { Section } from "./section";
 
 /**
@@ -31,7 +33,7 @@ const FAQS = [
     },
     {
         q: "Is it a subscription?",
-        a: "Placeholder answer: no. The first story is free, and the full storybook is one payment. Nothing renews, nothing recurs.",
+        a: `Placeholder answer: it doesn't have to be. Signing up gives you ${SIGNUP_GRANT_CREDITS} Credits, enough for one Short Book. After that, buy a pack whose Credits last twelve months, or choose a monthly plan you can cancel any time.`,
     },
 ] as const;
 

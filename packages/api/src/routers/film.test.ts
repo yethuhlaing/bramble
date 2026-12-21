@@ -4,7 +4,11 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { forkedFilm, plannedThread } from "../testing/film-fixture";
-import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import {
+    buy,
+    createAuthedHarness,
+    type AuthedHarness,
+} from "../testing/fixtures";
 import {
     seedConversation,
     startComposedStory,
@@ -200,13 +204,13 @@ describe("film router (FM4)", () => {
             ).rejects.toMatchObject({ code: "NOT_FOUND" });
         });
 
-        it("the free tier forks a short Film; a full one needs the unlock", async () => {
+        it("the free tier forks a short Film; a full one needs Credits bought", async () => {
             const childId = await createChild();
             const conversationId = await plannedThread(h, childId);
             await expect(
                 h.caller.film.start({ childId, conversationId, kind: "full" }),
             ).rejects.toMatchObject({ code: "FORBIDDEN" });
-            h.payments.setUnlocked(h.userId);
+            await buy(h);
             const forked = await h.caller.film.start({
                 childId,
                 conversationId,

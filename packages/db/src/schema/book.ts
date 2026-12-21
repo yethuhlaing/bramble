@@ -1,4 +1,4 @@
-import { jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { child } from "./child";
 import { story, type StoryParentLetter, type TextPlacement } from "./story";
@@ -55,6 +55,13 @@ export const book = pgTable("book", {
         .unique()
         .references(() => story.id, { onDelete: "cascade" }),
     content: jsonb("content").$type<BookContent>().notNull(),
+    /**
+     * Whether every Edition of this Book carries the free-tier mark (ADR
+     * 0004), frozen at Finalise with the rest of it (ADR 0002): a Book made
+     * before its Guardian paid keeps its mark after (SM12). A Book made
+     * before this was frozen was made on the free tier.
+     */
+    watermark: boolean("watermark").notNull().default(true),
     createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

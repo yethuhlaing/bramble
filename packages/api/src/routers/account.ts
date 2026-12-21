@@ -2,8 +2,10 @@ import type { Database } from "@bramble/db";
 import { user } from "@bramble/db/schema/auth";
 import { child, guardianship } from "@bramble/db/schema/child";
 import { eq, inArray } from "drizzle-orm";
+import { z } from "zod";
 
-import { summary as creditSummary } from "../credits";
+import { purchaseGrantFor, summary as creditSummary } from "../credits";
+import { labelHistory } from "../credits/history";
 import { protectedProcedure, router } from "../index";
 import { purgeChildStorage } from "../purge";
 
@@ -75,17 +77,44 @@ export const accountRouter = router({
             ctx.db,
             ctx.session.user.id,
         );
+        const credits = await creditSummary(ctx.db, ctx.session.user.id);
         return {
             childrenDeleted: orphaned.length,
             childrenHandedOver: shared.size,
             /**
-             * What this Account Holder can spend (SM9): the balance, when
-             * the next Credits expire, and every grant, spend, refund and
-             * expiry, newest first.
+             * What this Account Holder can spend (SM9, SM13): the balance,
+             * how many Credits expire soonest and when, whether a monthly
+             * plan is running, and every grant, spend, refund and expiry,
+             * newest first, each in the Guardian's terms.
              */
-            credits: await creditSummary(ctx.db, ctx.session.user.id),
+            credits: {
+                ...credits,
+                history: await labelHistory(ctx.db, credits.history),
+            },
         };
     }),
+
+    /**
+     * Whether a checkout's Credits have landed (SM13): what the page the
+     * provider returns to asks until they have. The grant arrives by the
+     * provider's event, which can trail the Guardian back by a moment.
+     */
+    purchase: protectedProcedure
+        .input(z.object({ checkoutId: z.string().min(1) }))
+        .query(async ({ ctx, input }) => {
+            const holderId = ctx.session.user.id;
+            const granted = await purchaseGrantFor(
+                ctx.db,
+                holderId,
+                input.checkoutId,
+            );
+            const { balance } = await creditSummary(ctx.db, holderId);
+            return {
+                landed: granted !== null,
+                credits: granted?.credits ?? null,
+                balance,
+            };
+        }),
 
     /**
      * Close the account and take the data with it.

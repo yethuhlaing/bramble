@@ -32,8 +32,10 @@ export type Context = {
      */
     email: Email;
     /**
-     * Reads payment state from Polar (S12). Polar is the only source of
-     * truth for who has paid; nothing in our database duplicates it.
+     * The payment provider (SM11): verifies its events, which the payment
+     * entry point turns into Credit ledger writes, and forgets a customer
+     * on account deletion. Never asked who has paid: the ledger says
+     * (SM12).
      */
     payments: Payments;
     /**

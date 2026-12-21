@@ -8,7 +8,11 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
 import { runReadAlong } from "../jobs/readAlong";
-import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import {
+    buy,
+    createAuthedHarness,
+    type AuthedHarness,
+} from "../testing/fixtures";
 import {
     seedStory,
     startComposedStory,
@@ -169,7 +173,6 @@ describe("Read-Along: request, render, store (SM7)", () => {
 
     it("hands the stitcher a clip per Page with its frozen words baked in and Narration in the Voice, plus the Cover, and calls no text or image model", async () => {
         const { childId, bookId } = await finalisedBook();
-        h.payments.setUnlocked(h.userId);
 
         await request(childId, bookId, GEORGE!.id);
 
@@ -181,7 +184,7 @@ describe("Read-Along: request, render, store (SM7)", () => {
 
         const frames = handedFrames();
         for (let index = 0; index < content.pages.length; index += 1) {
-            const frame = await expectedFrame(content, index, false);
+            const frame = await expectedFrame(content, index, true);
             expect(frames.some((handed) => handed.equals(frame))).toBe(true);
         }
 
@@ -259,8 +262,9 @@ describe("Read-Along: request, render, store (SM7)", () => {
         const stamped = await expectedFrame(content, 0, true);
         expect(handedFrames().some((f) => f.equals(stamped))).toBe(true);
 
+        // Bought since: a Read-Along made from then on is clean (SM12).
         forgetCalls();
-        h.payments.setUnlocked(h.userId);
+        await buy(h);
         await request(childId, bookId, GEORGE!.id);
         const clean = await expectedFrame(content, 0, false);
         expect(handedFrames().some((f) => f.equals(clean))).toBe(true);

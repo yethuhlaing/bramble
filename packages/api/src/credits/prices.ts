@@ -1,3 +1,5 @@
+import type { Purchase } from "@bramble/auth";
+
 /**
  * The price table (SM9): what everything costs, in Credits, in one place.
  *
@@ -26,6 +28,12 @@ export const PRICES = {
 } as const satisfies Record<string, number>;
 
 export type Product = keyof typeof PRICES;
+
+/**
+ * What every new Account Holder is given, once, and never loses: enough
+ * for one Short Book (ADR 0004).
+ */
+export const SIGNUP_GRANT_CREDITS = PRICES.short_book;
 
 /** What a Guardian reads in their history for each product. */
 export const PRODUCT_LABELS: Record<Product, string> = {
@@ -71,4 +79,34 @@ export function filmPrice(kind: Kind): {
         animate,
         total: PRICES[storyboard] + PRICES[animate],
     };
+}
+
+/**
+ * What Bramble sells (SM11), beside what things cost: each purchase, the
+ * Credits it grants and what the Guardian pays for it. The provider holds
+ * only the product; which provider product each is lives in configuration.
+ *
+ * A pack is bought once and its Credits last twelve months. A plan is
+ * billed monthly and each month's Credits carry over one month.
+ */
+export type PurchaseOffer = {
+    kind: "pack" | "plan";
+    credits: number;
+    /** What the Guardian pays, in whole US dollars; a plan's is per month. */
+    dollars: number;
+};
+
+export const PURCHASE_OFFERS = {
+    pack_100: { kind: "pack", credits: 100, dollars: 15 },
+    pack_300: { kind: "pack", credits: 300, dollars: 39 },
+    plan_150: { kind: "plan", credits: 150, dollars: 15 },
+    plan_320: { kind: "plan", credits: 320, dollars: 29 },
+} as const satisfies Record<Purchase, PurchaseOffer>;
+
+/** What a Guardian reads in their history for each purchase. */
+export function purchaseLabel(purchase: Purchase): string {
+    const offer = PURCHASE_OFFERS[purchase];
+    return offer.kind === "pack"
+        ? `Pack of ${offer.credits} Credits`
+        : `Monthly plan, ${offer.credits} Credits`;
 }

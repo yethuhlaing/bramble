@@ -21,7 +21,11 @@ import {
     filmJobHandlers,
     makeFilm,
 } from "../testing/film-fixture";
-import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import {
+    buy,
+    createAuthedHarness,
+    type AuthedHarness,
+} from "../testing/fixtures";
 import { pageTextOf, STORY_ARC, stubSafeStory } from "../testing/story-fixture";
 
 /**
@@ -448,9 +452,9 @@ describe("film render job (FM6)", () => {
             );
         });
 
-        it("consumes nothing on the paid tier: the retry is clean and the unlock is still there", async () => {
+        it("consumes nothing on the paid tier: the retry is clean and moves no Credits", async () => {
             const childId = await createFilmChild(h);
-            h.payments.setUnlocked(h.userId);
+            await buy(h);
 
             const failed = await failedFilm(childId);
             const retried = await h.caller.film.retry({
@@ -459,7 +463,11 @@ describe("film render job (FM6)", () => {
             });
             const [made] = await filmRows(retried.storyId);
             expect(made?.watermark).toBe(false);
-            expect(await h.payments.hasUnlocked(h.userId)).toBe(true);
+            expect(
+                (await h.caller.account.summary()).credits.history.filter(
+                    (entry) => entry.kind === "spent",
+                ),
+            ).toEqual([]);
         });
 
         it("refuses a Film that did not fail, and one a safety check stopped", async () => {

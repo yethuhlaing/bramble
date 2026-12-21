@@ -1,6 +1,12 @@
-import { resolveTier, type Tier } from "@bramble/api/tier";
+import { resolveTier } from "@bramble/api/tier";
 
-import BillingPanel from "@/components/account/billing-panel";
+import BuyCredits from "@/components/account/buy-credits";
+import {
+    Balance,
+    History,
+    PriceList,
+    type Credits,
+} from "@/components/account/credit-summary";
 import DeleteAccount from "@/components/account/delete-account";
 import SignOutButton from "@/components/account/sign-out-button";
 import { PageHeading, PageShell } from "@/components/chrome/page";
@@ -9,29 +15,31 @@ import {
     SettingsSection,
 } from "@/components/settings/settings-layout";
 import { createCaller, requireSession } from "@/server/session";
-import { payments } from "@/services";
+import { db } from "@/services";
 
 export const metadata = {
     title: "Account",
 };
 
 /**
- * The account screen (W7): who is signed in, what they paid for, and how to
- * leave. What we hold about each child lives at `/settings`.
+ * The account screen (W7, SM13): who is signed in, their Credits — what
+ * they have, what things cost, where Credits went and how to buy more —
+ * and how to leave. What we hold about each child lives at `/settings`.
  *
- * It owns no domain logic. The tier comes from S12's `resolveTier`, the
- * billing buttons are the Polar plugin's own endpoints, and closing the
- * account is `account.delete`.
+ * It owns no domain logic. The Credits are `account.summary`, the prices
+ * are the price table's, the buy buttons are the Polar plugin's own
+ * endpoints, and closing the account is `account.delete`.
  */
 export default async function AccountPage() {
     const session = await requireSession();
-    const { tier, childCount, sharedCount } = await loadAccount(session);
+    const { credits, paid, childCount, sharedCount } =
+        await loadAccount(session);
 
     return (
         <PageShell width="prose">
             <PageHeading
                 title="Account"
-                note="Your profile, plan and billing."
+                note="Your profile, Credits and billing."
             />
 
             <div className="space-y-10">
@@ -43,16 +51,37 @@ export default async function AccountPage() {
                     />
                 </SettingsSection>
 
-                <SettingsSection title="Plan">
-                    <BillingPanel tier={tier} />
+                <SettingsSection
+                    title="Credits"
+                    description="Everything you make is paid for in Credits."
+                >
+                    {credits ? (
+                        <Balance credits={credits} />
+                    ) : (
+                        <SettingsRow
+                            label="Your balance"
+                            description="Your Credits could not be read just now. Try again in a moment."
+                        />
+                    )}
+                    <PriceList />
                 </SettingsSection>
+
+                <SettingsSection title="Buy Credits">
+                    <BuyCredits subscriber={credits?.subscriber ?? false} />
+                </SettingsSection>
+
+                {credits ? (
+                    <SettingsSection title="History">
+                        <History credits={credits} />
+                    </SettingsSection>
+                ) : null}
 
                 <SettingsSection title="Danger zone" tone="danger">
                     <DeleteAccount
                         email={session.user.email}
                         childCount={childCount}
                         sharedCount={sharedCount}
-                        paid={tier === "paid"}
+                        paid={paid}
                     />
                 </SettingsSection>
             </div>
@@ -61,28 +90,32 @@ export default async function AccountPage() {
 }
 
 /**
- * One read per concern, and neither is allowed to take the screen down with
- * it: a Guardian who cannot reach the database still needs the sign-out
- * button, and a Polar outage already means "free" everywhere else (S12), so
- * it means "free" here too.
- *
- * The child tallies only make the closing confirmation specific, so a failed
- * read falls back to zero and the confirmation simply says less.
+ * One read, and it is not allowed to take the screen down with it: a
+ * Guardian who cannot reach the database still needs the sign-out button.
+ * The child tallies only make the closing confirmation specific, so a
+ * failed read falls back to zero and the confirmation simply says less.
  */
 async function loadAccount(
     session: Awaited<ReturnType<typeof requireSession>>,
-): Promise<{ tier: Tier; childCount: number; sharedCount: number }> {
-    const tier = await resolveTier({ session, payments });
-
+): Promise<{
+    credits: Credits | null;
+    paid: boolean;
+    childCount: number;
+    sharedCount: number;
+}> {
     try {
         const caller = await createCaller(session);
-        const summary = await caller.account.summary();
+        const [summary, tier] = await Promise.all([
+            caller.account.summary(),
+            resolveTier({ session, db }),
+        ]);
         return {
-            tier,
+            credits: summary.credits,
+            paid: tier === "paid",
             childCount: summary.childrenDeleted,
             sharedCount: summary.childrenHandedOver,
         };
     } catch {
-        return { tier, childCount: 0, sharedCount: 0 };
+        return { credits: null, paid: false, childCount: 0, sharedCount: 0 };
     }
 }

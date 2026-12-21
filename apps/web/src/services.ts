@@ -48,7 +48,11 @@ export const auth = createAuth(ENV, db);
  */
 export const googleEnabled = hasGoogleOAuth(ENV);
 
-/** Payment state is read from Polar per request, never stored here (S12). */
+/**
+ * The payment provider (SM11): verifies the events Polar delivers to the
+ * webhook route, which turns them into Credit ledger writes. Nobody asks
+ * it who has paid: the ledger says (SM12).
+ */
 export const payments = createPayments(ENV);
 
 export const cache = createCache(ENV, { onWarning: warnDegraded });

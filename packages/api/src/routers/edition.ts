@@ -14,7 +14,6 @@ import {
 } from "../editions/store";
 import { router } from "../index";
 import { childProcedure } from "../procedures/child";
-import { resolveTier } from "../tier";
 
 /**
  * Editions (S11, ADR 0002; ADR 0012): rendering a Book for a medium
@@ -30,7 +29,8 @@ import { resolveTier } from "../tier";
  * through the same code the job runs.
  *
  * Rendered output is Child content: PRIVATE bucket, short-lived signed URL.
- * S12 turns `watermark` on for free-tier Books (ADR 0004).
+ * A Book made on the free tier carries the watermark on every Edition
+ * (ADR 0004), as frozen on the Book at Finalise (SM12).
  */
 
 /**
@@ -103,10 +103,10 @@ export const editionRouter = router({
                 input.bookId,
                 ctx.child.id,
             );
-            // A free-tier Book is ALWAYS watermarked (S12, ADR 0004); a paid
-            // Guardian renders clean unless a watermark was asked for.
-            const tier = await resolveTier(ctx);
-            const watermark = tier === "free" ? true : input.watermark;
+            // A Book made on the free tier is ALWAYS watermarked (ADR 0004),
+            // frozen at Finalise (SM12); a paid one renders clean unless a
+            // watermark was asked for.
+            const watermark = found.watermark || input.watermark;
 
             const row = await renderAndStoreEdition(
                 { db: ctx.db, storage: ctx.storage },
@@ -184,12 +184,11 @@ export const editionRouter = router({
                 input.bookId,
                 ctx.child.id,
             );
-            const watermark = (await resolveTier(ctx)) === "free";
             const row = await ensureEdition(
                 { db: ctx.db, storage: ctx.storage },
                 found,
                 "screen_pdf",
-                { watermark },
+                { watermark: found.watermark },
             );
             return {
                 editionId: row.id,
@@ -215,12 +214,11 @@ export const editionRouter = router({
                 input.bookId,
                 ctx.child.id,
             );
-            const watermark = (await resolveTier(ctx)) === "free";
             const row = await ensureEdition(
                 { db: ctx.db, storage: ctx.storage },
                 found,
                 "web",
-                { watermark },
+                { watermark: found.watermark },
             );
             const stored = await ctx.storage.get(
                 "private",

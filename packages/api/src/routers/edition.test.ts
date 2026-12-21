@@ -2,13 +2,17 @@ import { book } from "@bramble/db/schema/book";
 import { story } from "@bramble/db/schema/story";
 import { eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { edition } from "@bramble/db/schema/edition";
 
 import { runGenerateStory } from "../jobs/generateStory";
 import { runRenderEditions } from "../jobs/renderEditions";
-import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import {
+    buy,
+    createAuthedHarness,
+    type AuthedHarness,
+} from "../testing/fixtures";
 import {
     pageTextOf,
     startComposedStory,
@@ -72,10 +76,6 @@ describe("Editions: web, screen PDF, print PDF, watermarking (S11)", () => {
 
     afterEach(() => h.reset());
 
-    // These are S11's medium tests, not tier tests: run them as a paid
-    // Guardian so the S12 free-tier watermark (tier.test.ts) stays out of
-    // the way and `watermark` is exactly what each test asks for.
-    beforeEach(() => h.payments.setUnlocked(h.userId));
 
     beforeAll(async () => {
         h = await createAuthedHarness({
@@ -106,6 +106,10 @@ describe("Editions: web, screen PDF, print PDF, watermarking (S11)", () => {
         });
         const health = await h.caller.platform.health();
         expect(health.dependencies.database).toBe(true);
+        // These are S11's medium tests, not tier tests: run them as a paid
+        // Guardian so the free-tier watermark (tier.test.ts) stays out of
+        // the way and `watermark` is exactly what each test asks for.
+        await buy(h);
     });
 
     it("Finalise renders the web Edition and the screen PDF by job, one step each, so a Book is readable and downloadable unasked (ADR 0012)", async () => {

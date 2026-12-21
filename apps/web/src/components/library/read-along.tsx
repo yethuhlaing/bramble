@@ -6,6 +6,7 @@ import { LabelText } from "@bramble/ui/components/label-text";
 import { Tag } from "@bramble/ui/components/tag";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +15,7 @@ import { FilmPlayer } from "@/components/films/film-player";
 import type { FilmFormat } from "@/components/films/format";
 import { ChoicePill } from "@/components/stories/settings-strip";
 import { useStoryProgress } from "@/components/stories/use-story-progress";
-import type { ReadAlongView } from "@/types/read-along";
+import type { ReadAlongCost, ReadAlongView } from "@/types/read-along";
 import { useTRPC } from "@/utils/trpc";
 
 /**
@@ -26,6 +27,10 @@ import { useTRPC } from "@/utils/trpc";
  * be saved. A Voice that already has one offers play and save, never a
  * second request. Everything shown is the server's account
  * (`readAlong.forBook`), so leaving and coming back shows the same thing.
+ *
+ * Making one costs Credits (SM14): the price and the balance are shown
+ * before the Guardian confirms, and the shortfall in place of a confirm
+ * that would be refused.
  */
 export function ReadAlongButton({
     childId,
@@ -215,6 +220,7 @@ function ReadAlongSheet({
                                 book={book}
                                 voiceName={voiceName}
                                 state={current}
+                                cost={query.data?.cost ?? null}
                                 asking={request.isPending}
                                 onAsk={() =>
                                     request.mutate({
@@ -233,12 +239,58 @@ function ReadAlongSheet({
     );
 }
 
+/**
+ * What asking costs, and the confirm — or, when the balance does not cover
+ * it, how far short the Guardian is and where to buy more.
+ */
+function Confirm({
+    cost,
+    asking,
+    label,
+    pendingLabel,
+    onAsk,
+}: {
+    cost: ReadAlongCost | null;
+    asking: boolean;
+    label: string;
+    pendingLabel: string;
+    onAsk: () => void;
+}) {
+    if (cost && cost.shortBy > 0) {
+        return (
+            <p className="text-ink-2">
+                A Read-Along of this Book costs {cost.price} Credits and you
+                have {cost.balance}. You need {cost.shortBy} more.{" "}
+                <Link
+                    href="/account"
+                    className="text-ink underline underline-offset-4 hover:text-sage"
+                >
+                    Get Credits
+                </Link>
+            </p>
+        );
+    }
+    return (
+        <>
+            {cost ? (
+                <p className="type-small text-ink-3">
+                    {cost.price} Credits. You have {cost.balance}.
+                </p>
+            ) : null}
+            <Button onClick={onAsk} disabled={asking}>
+                {asking ? pendingLabel : label}
+            </Button>
+        </>
+    );
+}
+
 /** What one Voice's Read-Along offers, by where it stands. */
 function VoicePanel({
     childId,
     book,
     voiceName,
     state,
+    cost,
     asking,
     onAsk,
     onSettled,
@@ -247,6 +299,7 @@ function VoicePanel({
     book: BookFacts;
     voiceName: string;
     state: ReadAlongView;
+    cost: ReadAlongCost | null;
     asking: boolean;
     onAsk: () => void;
     onSettled: () => void;
@@ -272,10 +325,16 @@ function VoicePanel({
         case "failed":
             return (
                 <div className="flex flex-col items-start gap-3">
-                    <p className="text-ink-2">{state.reason}</p>
-                    <Button onClick={onAsk} disabled={asking}>
-                        {asking ? "Asking again…" : "Try again"}
-                    </Button>
+                    <p className="text-ink-2">
+                        {state.reason} Your Credits were given back.
+                    </p>
+                    <Confirm
+                        cost={cost}
+                        asking={asking}
+                        label="Try again"
+                        pendingLabel="Asking again…"
+                        onAsk={onAsk}
+                    />
                 </div>
             );
         case "none":
@@ -285,9 +344,13 @@ function VoicePanel({
                         It takes a few minutes. You can close this and come
                         back; it carries on without you.
                     </p>
-                    <Button onClick={onAsk} disabled={asking}>
-                        {asking ? "Starting…" : `Make it, read by ${voiceName}`}
-                    </Button>
+                    <Confirm
+                        cost={cost}
+                        asking={asking}
+                        label={`Make it, read by ${voiceName}`}
+                        pendingLabel="Starting…"
+                        onAsk={onAsk}
+                    />
                 </div>
             );
     }

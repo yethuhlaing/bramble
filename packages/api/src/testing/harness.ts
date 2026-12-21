@@ -2,6 +2,7 @@ import { createFakeAi, type FakeAi } from "@bramble/ai";
 import {
     createFakePayments,
     type FakePayments,
+    type PaymentDelivery,
     type Session,
 } from "@bramble/auth";
 import { createFakeCache, type FakeCache } from "@bramble/cache";
@@ -17,6 +18,7 @@ import {
 import { createFakeStorage, type FakeStorage } from "@bramble/storage";
 
 import type { Context } from "../context";
+import { receivePayment, type PaymentOutcome } from "../payments";
 import { appRouter, type AppRouter } from "../routers/index";
 
 /**
@@ -57,8 +59,16 @@ export type Harness = {
     storage: FakeStorage;
     ai: FakeAi;
     jobs: FakeJobs;
-    /** Polar's answer about who has paid, under the test's control (S12). */
+    /**
+     * The payment provider, faked (SM11): it hands out signed deliveries of
+     * paid orders and refunds, for `deliverPayment`.
+     */
     payments: FakePayments;
+    /**
+     * Delivers a provider event through the same entry point the real
+     * webhook calls. Deliver one twice to test a repeat delivery.
+     */
+    deliverPayment(delivery: PaymentDelivery): Promise<PaymentOutcome>;
     /** Every message the code under test tried to send (W8). */
     email: FakeEmail;
     /**
@@ -108,6 +118,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
         ai,
         jobs,
         payments,
+        deliverPayment: (delivery) => receivePayment(context, delivery),
         email,
         stitcher,
         reset() {

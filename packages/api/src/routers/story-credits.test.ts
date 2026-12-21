@@ -97,7 +97,8 @@ describe("A Book costs Credits (SM10)", () => {
         expect(spends[0]).toMatchObject({
             credits: 20,
             subjectId: storyId,
-            label: "Short Book",
+            // In the Guardian's terms (SM13): the Book and whose it is.
+            label: `Short Book for ${STORY_PROFILE.name}`,
         });
     });
 

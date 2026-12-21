@@ -1,19 +1,29 @@
+import { PURCHASES, type Purchase } from "@bramble/auth";
 import type { Database } from "@bramble/db";
 import { creditLedger } from "@bramble/db/schema/credit";
 import { TRPCError } from "@trpc/server";
 import type { BatchItem } from "drizzle-orm/batch";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 import {
     balanceOf,
     historyOf,
+    planClose,
     planRefund,
     planSpend,
-    soonestExpiry,
+    soonestExpiring,
     type HistoryEntry,
     type LedgerRow,
 } from "./ledger";
-import { PRODUCT_LABELS, priceOf, type Product } from "./prices";
+import {
+    PRICES,
+    PRODUCT_LABELS,
+    SIGNUP_GRANT_CREDITS,
+    priceOf,
+    PURCHASE_OFFERS,
+    purchaseLabel,
+    type Product,
+} from "./prices";
 
 /**
  * Credit operations (SM9): the one module routers and jobs move Credits
@@ -32,11 +42,12 @@ import { PRODUCT_LABELS, priceOf, type Product } from "./prices";
  * second concurrent spend is planned against what the first left.
  */
 
+export { SIGNUP_GRANT_CREDITS };
+
 /** A statement committed with a ledger row, or not at all. */
 export type Alongside = BatchItem<"pg">;
 
-/** What every new Account Holder is given, once (ADR 0004: a Short Book). */
-export const SIGNUP_GRANT_CREDITS = 20;
+const SIGNUP_REASON = "signup";
 
 /** How many times a write is planned again after losing a race. */
 const MAX_ATTEMPTS = 5;
@@ -76,7 +87,10 @@ export function notEnoughMessage(shortfall: {
 type Written = { entry: LedgerRow; written: boolean };
 
 /** The row an idempotency key already wrote, if any. */
-async function byKey(db: Database, key: string): Promise<LedgerRow | null> {
+export async function entryByKey(
+    db: Database,
+    key: string,
+): Promise<(LedgerRow & { accountHolderId: string }) | null> {
     const [row] = await db
         .select()
         .from(creditLedger)
@@ -132,7 +146,7 @@ async function write(
     alongside: readonly Alongside[],
 ): Promise<Written> {
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-        const done = await byKey(db, key);
+        const done = await entryByKey(db, key);
         if (done) return { entry: done, written: false };
 
         const rows = await rowsOf(db, holderId);
@@ -173,7 +187,7 @@ async function ensureSignupGrant(db: Database, holderId: string) {
         holderId,
         credits: SIGNUP_GRANT_CREDITS,
         expiresAt: null,
-        reason: "signup",
+        reason: SIGNUP_REASON,
         key: `signup:${holderId}`,
     });
 }
@@ -184,7 +198,7 @@ export async function ledgerOf(
     holderId: string,
 ): Promise<LedgerRow[]> {
     const rows = await rowsOf(db, holderId);
-    if (rows.some((row) => row.reason === "signup")) return rows;
+    if (rows.some((row) => row.reason === SIGNUP_REASON)) return rows;
     await ensureSignupGrant(db, holderId);
     return rowsOf(db, holderId);
 }
@@ -219,8 +233,11 @@ export async function quote(
 
 export type CreditSummary = {
     balance: number;
-    soonestExpiry: Date | null;
-    history: Array<HistoryEntry & { label: string }>;
+    /** When the soonest-expiring Credits go, and how many: null if none do. */
+    soonestExpiry: { at: Date; credits: number } | null;
+    history: HistoryEntry[];
+    /** Whether a monthly plan has granted Credits that still count. */
+    subscriber: boolean;
 };
 
 /** Balance, when the next Credits expire, and everything that moved. */
@@ -232,18 +249,81 @@ export async function summary(
     const rows = await ledgerOf(db, holderId);
     return {
         balance: balanceOf(rows, now),
-        soonestExpiry: soonestExpiry(rows, now),
-        history: historyOf(rows, now).map((entry) => ({
-            ...entry,
-            label: labelOf(entry.reason),
-        })),
+        soonestExpiry: soonestExpiring(rows, now),
+        history: historyOf(rows, now),
+        subscriber: rows.some(
+            (row) =>
+                row.kind === "grant" &&
+                isPurchase(row.reason) &&
+                PURCHASE_OFFERS[row.reason].kind === "plan" &&
+                (row.expiresAt?.getTime() ?? 0) > now.getTime(),
+        ),
     };
 }
 
-/** What a Guardian reads for a ledger reason. */
-function labelOf(reason: string): string {
-    if (reason === "signup") return "Welcome Credits";
-    return PRODUCT_LABELS[reason as Product] ?? reason;
+/** Why a purchase's lot was closed early: it was refunded at the provider. */
+export const PURCHASE_REFUND_REASON = "purchase_refund";
+
+export function isPurchase(reason: string): reason is Purchase {
+    return (PURCHASES as readonly string[]).includes(reason);
+}
+
+/**
+ * What a Guardian reads for a ledger reason, before any subject is named:
+ * "Short Book", "Pack of 100 Credits", "Welcome Credits".
+ */
+export function reasonLabel(reason: string): string {
+    if (reason === SIGNUP_REASON) return "Welcome Credits";
+    if (reason === PURCHASE_REFUND_REASON) return "Purchase refunded";
+    if (isPurchase(reason)) return purchaseLabel(reason);
+    if (reason in PRICES) return PRODUCT_LABELS[reason as Product];
+    return reason;
+}
+
+/**
+ * Whether this Account Holder has ever bought Credits: a pack or a plan
+ * period, refunded later or not. Sign-up Credits are not a purchase.
+ */
+export async function hasPurchased(
+    db: Database,
+    holderId: string,
+): Promise<boolean> {
+    const [row] = await db
+        .select({ id: creditLedger.id })
+        .from(creditLedger)
+        .where(
+            and(
+                eq(creditLedger.accountHolderId, holderId),
+                eq(creditLedger.kind, "grant"),
+                inArray(creditLedger.reason, [...PURCHASES]),
+            ),
+        )
+        .limit(1);
+    return row !== undefined;
+}
+
+/**
+ * The purchase grant a checkout made, once its event has landed: what the
+ * page checkout returns to waits for.
+ */
+export async function purchaseGrantFor(
+    db: Database,
+    holderId: string,
+    checkoutId: string,
+): Promise<LedgerRow | null> {
+    const [row] = await db
+        .select()
+        .from(creditLedger)
+        .where(
+            and(
+                eq(creditLedger.accountHolderId, holderId),
+                eq(creditLedger.kind, "grant"),
+                eq(creditLedger.subjectId, checkoutId),
+                inArray(creditLedger.reason, [...PURCHASES]),
+            ),
+        )
+        .limit(1);
+    return row ?? null;
 }
 
 /** Adds a lot of Credits that last until `expiresAt` (null: for ever). */
@@ -255,9 +335,14 @@ export async function grant(
         expiresAt: Date | null;
         reason: string;
         key: string;
+        /** What granted it, when something did: a purchase's checkout. */
+        subjectId?: string | null;
     },
     alongside: readonly Alongside[] = [],
 ): Promise<Written> {
+    // The sign-up grant comes first in every ledger, so it never reads as
+    // newer than what was granted after it.
+    if (input.reason !== SIGNUP_REASON) await ledgerOf(db, input.holderId);
     return write(
         db,
         input.holderId,
@@ -268,10 +353,46 @@ export async function grant(
             lotCredits: input.credits,
             expiresAt: input.expiresAt,
             reason: input.reason,
+            subjectId: input.subjectId ?? null,
         }),
         alongside,
     );
 }
+
+/**
+ * Closes a lot early, taking whatever is left in it: a purchase refunded
+ * at the provider. Spent Credits are not clawed back, so the balance never
+ * goes negative. A lot closed already writes nothing.
+ */
+export async function closeLot(
+    db: Database,
+    input: { lot: LedgerRow & { accountHolderId: string }; key: string },
+): Promise<Written | null> {
+    try {
+        return await write(
+            db,
+            input.lot.accountHolderId,
+            input.key,
+            (rows) => {
+                const plan = planClose(rows, input.lot.id);
+                if (!plan) throw new NothingToClose();
+                return {
+                    kind: "expiry",
+                    credits: plan.credits,
+                    draws: plan.draws,
+                    reason: PURCHASE_REFUND_REASON,
+                    subjectId: input.lot.subjectId,
+                };
+            },
+            [],
+        );
+    } catch (error) {
+        if (error instanceof NothingToClose) return null;
+        throw error;
+    }
+}
+
+class NothingToClose extends Error {}
 
 /**
  * Spends Credits on a product, drawing from the lots that expire soonest.
@@ -414,6 +535,27 @@ export async function unrefundedSpendsOn(
         rows.filter((row) => row.kind === "refund").map((row) => row.refundOf),
     );
     return rows.filter((row) => row.kind === "spend" && !refunded.has(row.id));
+}
+
+/**
+ * The attempt a charge on a subject belongs to now: one past every charge
+ * given back. A charge not given back is still the current attempt's, so
+ * asking again under its key pays nothing twice.
+ */
+export async function attemptOn(
+    db: Database,
+    subjectId: string,
+): Promise<number> {
+    const refunds = await db
+        .select({ id: creditLedger.id })
+        .from(creditLedger)
+        .where(
+            and(
+                eq(creditLedger.subjectId, subjectId),
+                eq(creditLedger.kind, "refund"),
+            ),
+        );
+    return refunds.length + 1;
 }
 
 /** How many spends a subject has had: its attempts so far. */

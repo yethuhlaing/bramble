@@ -485,7 +485,12 @@ truth about what an Account Holder can make: each grant is a lot with an
 expiry (or none), a spend draws from the lots that expire soonest, and the
 balance is what remains in unexpired lots, never below zero. A failure on
 Bramble's side refunds the charge in full. Blueprint and Storyline edits
-are free. A new Account Holder is given 20, which never expire.
+are free. A new Account Holder is given 20, which never expire. Credits are
+bought as a pack (100 for $15, 300 for $39; they last twelve months) or a
+monthly plan ($15 for 150, $29 for 320; each month's carry over one month);
+a refunded purchase takes back what is left of it. An Account Holder who
+has bought Credits is paid: what they make from then on carries no
+watermark, and they get the larger retry budget.
 *Avoid*: token, coin, point, unlock
 
 **Seat**:

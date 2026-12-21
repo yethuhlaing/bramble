@@ -31,7 +31,16 @@ Order matters — later steps depend on earlier ones.
 2. [polar.sh](https://polar.sh) → org → create sandbox or live account
     - `POLAR_ACCESS_TOKEN` — org settings → access tokens
     - `POLAR_SUCCESS_URL` — e.g. `http://localhost:3000/success`
-3. Edit `packages/auth/src/index.ts` — replace placeholder `productId`/`slug` with your real Polar product
+    - `POLAR_WEBHOOK_SECRET` — Polar → Settings → Webhooks: add an endpoint at
+      `$BETTER_AUTH_URL/api/payments/webhook` for `order.paid` and
+      `order.refunded`, and copy its secret
+    - `POLAR_PRODUCT_PACK_100`, `POLAR_PRODUCT_PACK_300`,
+      `POLAR_PRODUCT_PLAN_150`, `POLAR_PRODUCT_PLAN_320` — the product ids of
+      the two Credit packs and two monthly plans (placeholders until launch)
+3. Create the four products in Polar (100 Credits $15, 300 Credits $39, and
+   monthly plans of $15 and $29) and put their ids in the four
+   `POLAR_PRODUCT_*` variables. The Credits each grants live in
+   `packages/api/src/credits/prices.ts`, not at Polar.
 
 ## 3. Cache — Upstash Redis
 

@@ -17,6 +17,7 @@ import { resolveStorySettings, type Format, type Mood } from "@bramble/story";
 import type { Storage, StorageKey } from "@bramble/storage";
 import { and, eq } from "drizzle-orm";
 
+import { refundAllOn } from "../credits";
 import { describeFailure, logFailure } from "../failure";
 import {
     recordGenerationEvent,
@@ -26,6 +27,7 @@ import {
     madeReadAlong,
     readAlongChannel,
     readAlongLocation,
+    readAlongSubject,
 } from "../read-along";
 import { nonRetryingStep, PROGRESS_TTL_SECONDS } from "./generateStory";
 import { renderRejected, stitchFromFrames, type ClipUnit } from "./stitch";
@@ -41,8 +43,8 @@ import { renderRejected, stitchFromFrames, type ClipUnit } from "./stitch";
  * request carries a Voice only.
  *
  * A made Read-Along is one `edition` row, written once and never updated.
- * A failed one leaves no row, says so on its progress channel, and can be
- * asked for again.
+ * A failed one leaves no row, gives its charge back in full (SM14), says so
+ * on its progress channel, and can be asked for again.
  */
 
 /** What a Guardian is told when the video could not be put together. */
@@ -335,6 +337,11 @@ export async function runReadAlong(
                 : described;
         logFailure("book/read-along", { requestId, bookId, voice }, failure);
         await step.run("mark-failed", async () => {
+            // Given back before the failure is said: a request that sees
+            // it failed must find its charge refunded, or it would ride on
+            // the failed attempt's. Keyed by the spend: a re-run gives
+            // nothing back twice.
+            await refundAllOn(db, readAlongSubject(bookId, voice), []);
             await audit("failed", {
                 code: failure.code,
                 detail: failure.detail,

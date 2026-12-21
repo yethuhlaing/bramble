@@ -1,4 +1,4 @@
-import type { Session } from "@bramble/auth";
+import type { Purchase, Session } from "@bramble/auth";
 import type { Database } from "@bramble/db";
 import { user } from "@bramble/db/schema/auth";
 
@@ -97,4 +97,23 @@ export async function createAuthedHarness(
         session: fixture.session,
     });
     return { ...harness, ...fixture };
+}
+
+/**
+ * The Account Holder buys something (SM11): a paid order delivered through
+ * the payment entry point, as the provider's webhook would deliver it. The
+ * one way a test makes a Guardian paid (SM12).
+ */
+export async function buy(
+    harness: AuthedHarness,
+    purchase: Purchase = "pack_100",
+    order: { paidAt?: Date; period?: { start: Date; end: Date } } = {},
+) {
+    const delivery = harness.payments.paidOrder({
+        accountHolderId: harness.userId,
+        purchase,
+        ...order,
+    });
+    await harness.deliverPayment(delivery);
+    return delivery;
 }

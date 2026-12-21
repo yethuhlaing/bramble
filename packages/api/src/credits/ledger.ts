@@ -17,6 +17,10 @@ import type { CreditDraw, CreditEntryKind } from "@bramble/db/schema/credit";
  * - A **refund** gives a spend back in full, to the lots it came from. A
  *   lot that has expired since cannot take Credits back, so those come back
  *   as a fresh lot that lasts thirty days.
+ * - An **expiry** row closes a lot early, taking what is left in it: a
+ *   purchase refunded at the provider (SM11). A closed lot never counts
+ *   again, and Credits a later refund would return to it stay with it, so
+ *   a refunded purchase leaves no free Credits behind.
  */
 
 /** How long refunded Credits last when the lot they came from has expired. */
@@ -43,10 +47,13 @@ export type Lot = {
     remaining: number;
     expiresAt: Date | null;
     sequence: number;
+    /** Closed early by an expiry row. */
+    closed: boolean;
 };
 
 /** Whether a lot's Credits still count at `now`. */
-function live(lot: { expiresAt: Date | null }, now: Date): boolean {
+function live(lot: Lot, now: Date): boolean {
+    if (lot.closed) return false;
     return lot.expiresAt === null || lot.expiresAt.getTime() > now.getTime();
 }
 
@@ -60,6 +67,7 @@ export function lotsOf(rows: readonly LedgerRow[]): Lot[] {
                 remaining: row.lotCredits,
                 expiresAt: row.expiresAt,
                 sequence: row.sequence,
+                closed: false,
             });
         }
     }
@@ -67,7 +75,9 @@ export function lotsOf(rows: readonly LedgerRow[]): Lot[] {
         const direction = row.kind === "refund" ? 1 : -1;
         for (const draw of row.draws) {
             const lot = lots.get(draw.lotId);
-            if (lot) lot.remaining += direction * draw.credits;
+            if (!lot) continue;
+            lot.remaining += direction * draw.credits;
+            if (row.kind === "expiry") lot.closed = true;
         }
     }
     return [...lots.values()];
@@ -94,6 +104,19 @@ export function soonestExpiry(
     now: Date,
 ): Date | null {
     return spendable(rows, now).find((lot) => lot.expiresAt)?.expiresAt ?? null;
+}
+
+/** How many Credits expire soonest, and when; null when none ever will. */
+export function soonestExpiring(
+    rows: readonly LedgerRow[],
+    now: Date,
+): { at: Date; credits: number } | null {
+    const at = soonestExpiry(rows, now);
+    if (!at) return null;
+    const credits = spendable(rows, now)
+        .filter((lot) => lot.expiresAt?.getTime() === at.getTime())
+        .reduce((sum, lot) => sum + lot.remaining, 0);
+    return { at, credits };
 }
 
 export type SpendPlan =
@@ -161,7 +184,9 @@ export function planRefund(
     let lotCredits = 0;
     for (const draw of spent.draws) {
         const lot = lots.get(draw.lotId);
-        if (lot && live(lot, now)) draws.push({ ...draw });
+        // A closed lot's Credits were refunded at the provider: they are
+        // returned to it, where they no longer count.
+        if (lot && (lot.closed || live(lot, now))) draws.push({ ...draw });
         else lotCredits += draw.credits;
     }
     return {
@@ -173,6 +198,22 @@ export function planRefund(
                 ? new Date(now.getTime() + REFUND_LOT_DAYS * DAY_MS)
                 : null,
     };
+}
+
+/**
+ * How a lot is closed early (a purchase refunded at the provider): what is
+ * left in it is taken, and it never counts again. Null when there is no
+ * such lot, or it is closed already. A lot already spent to nothing is
+ * still closed, taking nothing, so no later refund can refill it.
+ */
+export function planClose(
+    rows: readonly LedgerRow[],
+    lotId: string,
+): { credits: number; draws: CreditDraw[] } | null {
+    const lot = lotsOf(rows).find((candidate) => candidate.id === lotId);
+    if (!lot || lot.closed) return null;
+    const left = Math.max(0, lot.remaining);
+    return { credits: left, draws: [{ lotId, credits: left }] };
 }
 
 export type HistoryEntry = {
@@ -203,7 +244,9 @@ export function historyOf(
     rows: readonly LedgerRow[],
     now: Date,
 ): HistoryEntry[] {
-    const written = rows.map((row): HistoryEntry => ({
+    // A lot closed with nothing left in it moved no Credits.
+    const moved = rows.filter((row) => row.credits > 0);
+    const written = moved.map((row): HistoryEntry => ({
         id: row.id,
         kind: HISTORY_KIND[row.kind],
         credits: row.credits,
@@ -213,7 +256,7 @@ export function historyOf(
         expiresAt: row.lotCredits > 0 ? row.expiresAt : null,
     }));
     const lapsed = lotsOf(rows)
-        .filter((lot) => lot.remaining > 0 && !live(lot, now))
+        .filter((lot) => lot.remaining > 0 && !lot.closed && !live(lot, now))
         .map((lot): HistoryEntry => {
             const source = rows.find((row) => row.id === lot.id)!;
             return {

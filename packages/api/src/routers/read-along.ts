@@ -1,13 +1,22 @@
 import { NARRATION_VOICES, narrationVoice } from "@bramble/ai/voices";
+import type { Database } from "@bramble/db";
 import { book } from "@bramble/db/schema/book";
 import { edition, READ_ALONG } from "@bramble/db/schema/edition";
+import { story } from "@bramble/db/schema/story";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { attemptOn, quote, spend } from "../credits";
+import { priceOf, readAlongProduct } from "../credits/prices";
 import { router } from "../index";
 import { childProcedure } from "../procedures/child";
-import { readAlongChannel, readAlongsOf, readAlongState } from "../read-along";
+import {
+    readAlongChannel,
+    readAlongsOf,
+    readAlongState,
+    readAlongSubject,
+} from "../read-along";
 import { PROGRESS_TTL_SECONDS } from "../jobs/generateStory";
 import { resolveTier } from "../tier";
 import {
@@ -30,6 +39,19 @@ import {
  * Authority is the Guardianship lookup in `childProcedure` (ADR 0001).
  */
 
+/** The product a Book's Read-Along is charged as: by the Book's kind. */
+async function readAlongProductOf(
+    db: Database,
+    found: typeof book.$inferSelect,
+) {
+    const [row] = await db
+        .select({ blueprint: story.blueprint })
+        .from(story)
+        .where(eq(story.id, found.storyId))
+        .limit(1);
+    return readAlongProduct(row?.blueprint?.kind === "full" ? "full" : "short");
+}
+
 const voiceSchema = z
     .string()
     .min(1)
@@ -41,7 +63,8 @@ export const readAlongRouter = router({
     /**
      * Every stock Voice's Read-Along of this Book: made, being made, failed
      * or not asked for. What the Book's page draws, and the same answer
-     * after leaving and coming back.
+     * after leaving and coming back. With what one costs and what the
+     * Guardian has (SM14), shown before they confirm.
      */
     forBook: childProcedure
         .input(z.object({ bookId: z.string().min(1) }))
@@ -54,16 +77,29 @@ export const readAlongRouter = router({
             return {
                 voices: NARRATION_VOICES,
                 readAlongs: await readAlongsOf(ctx.db, ctx.cache, found.id),
+                cost: await quote(
+                    ctx.db,
+                    ctx.session.user.id,
+                    await readAlongProductOf(ctx.db, found),
+                ),
             };
         }),
 
     /**
      * Asks for a Read-Along in a Voice. A Voice that already has one, or
-     * one on the way, is answered with it and nothing new is made; a
-     * failed one is made again.
+     * one on the way, is answered with it and nothing new is made or
+     * charged; a failed one is made again, and charged again.
      *
-     * The watermark follows the Book's Editions: decided here, where there
-     * is a session, by the same rule (ADR 0004), and frozen onto the job.
+     * The charge (SM14): the Read-Along's price for the Book's kind, spent
+     * before any work, so a request without the Credits is refused with
+     * the price, the balance and the shortfall, and nothing is made. The
+     * spend is the request's acceptance. Keyed by the Book, the Voice and
+     * the attempt: a failed render refunds it (in the job), and the next
+     * request is the next attempt; a charge not given back is still the
+     * current attempt's, so asking again pays nothing twice.
+     *
+     * The watermark is the Guardian's tier now (SM12), frozen onto the
+     * job: a Read-Along made after buying Credits is clean.
      */
     request: childProcedure
         .input(z.object({ bookId: z.string().min(1), voice: voiceSchema }))
@@ -82,6 +118,17 @@ export const readAlongRouter = router({
             if (current.status === "ready" || current.status === "rendering") {
                 return current;
             }
+
+            const product = await readAlongProductOf(ctx.db, found);
+            const subjectId = readAlongSubject(found.id, input.voice);
+            const attempt = await attemptOn(ctx.db, subjectId);
+            await spend(ctx.db, {
+                holderId: ctx.session.user.id,
+                product,
+                credits: priceOf(product),
+                subjectId,
+                key: `read-along:${found.id}:${input.voice}:${attempt}`,
+            });
 
             // Said on the channel before the job is published, so a second
             // ask in the meantime finds it on its way.
@@ -106,11 +153,9 @@ export const readAlongRouter = router({
                 },
                 {
                     requestId: ctx.requestId,
-                    // One attempt per failure: a double-click inside one
+                    // One job per paid attempt: a double-click inside one
                     // attempt is suppressed, a retry after a failure is not.
-                    idempotencyKey: `read-along-${found.id}-${input.voice}-${
-                        current.status === "failed" ? current.failedAt : "first"
-                    }`,
+                    idempotencyKey: `read-along-${found.id}-${input.voice}-${attempt}`,
                 },
             );
             return readAlongState(ctx.db, ctx.cache, found.id, input.voice);

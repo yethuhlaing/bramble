@@ -9,3 +9,11 @@ import type { inferProcedureOutput } from "@trpc/server";
 export type ReadAlongView = inferProcedureOutput<
     AppRouter["readAlong"]["forBook"]
 >["readAlongs"][number];
+
+/**
+ * What a Read-Along of the Book costs and what the Guardian has (SM14),
+ * shown before they confirm.
+ */
+export type ReadAlongCost = inferProcedureOutput<
+    AppRouter["readAlong"]["forBook"]
+>["cost"];

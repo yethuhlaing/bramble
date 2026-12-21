@@ -1751,12 +1751,16 @@ export const storyRouter = router({
                 ).format,
             };
 
+            // Frozen with the Book (ADR 0002): a Book made before its
+            // Guardian paid keeps its mark after (SM12).
+            const watermark = (await resolveTier(ctx)) === "free";
             const [row] = await ctx.db
                 .insert(book)
                 .values({
                     childId: ctx.child.id,
                     storyId: existing.id,
                     content,
+                    watermark,
                 })
                 .returning();
             if (!row) {
@@ -1770,13 +1774,10 @@ export const storyRouter = router({
             /**
              * The Editions are rendered now, by job (ADR 0012): a Book is
              * readable and downloadable minutes after Finalise without
-             * anyone asking. The tier is resolved here, where there is a
-             * session to resolve it for, and carried on the event: a job
-             * has no Guardian to ask Polar about. A publish that fails is
-             * not a failed Finalise — the Book exists, and opening it
-             * renders the Edition on the spot.
+             * anyone asking, marked as the Book was frozen. A publish that
+             * fails is not a failed Finalise — the Book exists, and opening
+             * it renders the Edition on the spot.
              */
-            const watermark = (await resolveTier(ctx)) === "free";
             try {
                 await ctx.jobs.publish(
                     "book/render-editions",

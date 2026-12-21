@@ -5,10 +5,14 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { runGenerateStory } from "../jobs/generateStory";
-import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
+import { RETRY_BUDGETS } from "../tier";
+import {
+    buy,
+    createAuthedHarness,
+    type AuthedHarness,
+} from "../testing/fixtures";
 import {
     ALLOW,
-    fullPageTextOf,
     pageTextOf,
     promptFor,
     startComposedStory,
@@ -18,14 +22,14 @@ import {
 } from "../testing/story-fixture";
 
 /**
- * S12: free tier and one-off unlock (ADR 0004). One test per acceptance
- * criterion, at the one seam (the tRPC caller). Payment state lives in Polar
- * and is read through the `payments` interface on the context; the harness
- * fake stands in for Polar, so "paid" here is `setUnlocked` and "Polar down"
- * is `setUnreachable`.
+ * The free tier and paid (ADR 0004, SM12), at the one seam (the tRPC
+ * caller). "Paid" is read from the Credit ledger: a Guardian is paid once a
+ * purchase has been delivered through the payment entry point, which is
+ * what `buy` does. Sign-up and test Credits are not purchases, so every
+ * Guardian here starts free.
  */
 
-describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
+describe("Free tier and paid, read from the ledger (SM12, ADR 0004)", () => {
     let h: AuthedHarness;
 
     async function startedStory(kind: "short" | "full") {
@@ -69,7 +73,7 @@ describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
     });
 
     it("a free-tier Guardian gets a complete six-Page watermarked Book — not a truncated full Book, and no card required", async () => {
-        // No `setUnlocked` call anywhere: this Guardian has no payment state.
+        // Nothing bought: this Guardian is on the free tier.
         const { childId, storyId, book: frozen } = await finalisedBook("short");
 
         // A composed Story pins no Skeleton version (ADR 0009): the Arc the
@@ -108,10 +112,10 @@ describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
         expect(reader.pages).toHaveLength(6);
     });
 
-    it("a full Book is gated by its price, not the unlock: a free-tier Guardian with the Credits starts one (SM10)", async () => {
+    it("a full Book is gated by its price alone: a free-tier Guardian with the Credits starts one (SM10)", async () => {
         const { childId } = await startedStory("short");
 
-        // No `setUnlocked`: the one-off unlock no longer stands between a
+        // Nothing bought: being free no longer stands between a
         // Guardian and a full Book. What it costs is charged at generate.
         const started = await h.caller.story.start(
             startComposedStory(childId, "full"),
@@ -122,63 +126,144 @@ describe("Free tier and one-off unlock (S12, ADR 0004)", () => {
         );
     });
 
-    it("a paid Guardian's Book renders unwatermarked", async () => {
-        h.payments.setUnlocked(h.userId);
-        const { childId, book: frozen } = await finalisedBook("full");
+    describe("one Guardian at a time", () => {
+        /** A Guardian of their own, since paid, once bought, stays paid. */
+        async function newGuardian(credits?: number): Promise<AuthedHarness> {
+            const guardian: AuthedHarness = await createAuthedHarness({
+                credits,
+                jobHandlers: {
+                    "story/generate": (payload, step) =>
+                        runGenerateStory(
+                            {
+                                db: guardian.db,
+                                ai: guardian.context.ai,
+                                cache: guardian.context.cache,
+                                storage: guardian.context.storage,
+                            },
+                            payload,
+                            step,
+                            2,
+                        ),
+                },
+            });
+            return guardian;
+        }
 
-        await h.caller.edition.render({
-            childId,
-            bookId: frozen.id,
-            medium: "web",
-        });
-        const reader = await h.caller.edition.web({
-            childId,
-            bookId: frozen.id,
-        });
-        expect(reader.watermark).toBe(false);
-        expect(reader.pages).toHaveLength(STORY_FULL_ARC.beats.length);
-        expect(reader.pages[0]?.text).toContain(fullPageTextOf("opening"));
-    });
+        /** A Short Story generated and in review, not yet finalised. */
+        async function inReview(guardian: AuthedHarness) {
+            const child = await guardian.caller.child.create({
+                ...STORY_PROFILE,
+            });
+            await guardian.caller.characterSheet.generate({
+                childId: child.id,
+            });
+            const started = await guardian.caller.story.start(
+                startComposedStory(child.id, "short"),
+            );
+            stubSafeStory(guardian);
+            await guardian.caller.story.generate({
+                childId: child.id,
+                storyId: started.id,
+            });
+            return { childId: child.id, storyId: started.id };
+        }
 
-    it("the retry budget is the tier's, counted on the Story — and keeps enforcing when Polar is unreachable", async () => {
-        h.payments.setUnlocked(h.userId);
-        // A Story in review (generated, not finalised) can regenerate text.
-        const { childId, storyId } = await startedStory("short");
-        stubSafeStory(h);
-        await h.caller.story.generate({ childId, storyId });
+        async function bookRow(guardian: AuthedHarness, bookId: string) {
+            const [row] = await guardian.db
+                .select()
+                .from(book)
+                .where(eq(book.id, bookId));
+            return row!;
+        }
 
-        // Past the free budget of 3, counted on the Story row itself.
-        await h.db
-            .update(story)
-            .set({ textRetryCount: 3 })
-            .where(eq(story.id, storyId));
-
-        // A paid Guardian still has budget (25) where free would be refused.
-        const retried = "Ayla wakes again, and the room is still still.";
-        h.ai.stubText(promptFor("opening"), { narration: retried });
-        h.ai.stubText(retried, ALLOW);
-        const regenerated = await h.caller.story.regeneratePageText({
-            childId,
-            storyId,
-            pageNumber: 1,
-        });
-        expect(regenerated.text).toContain(retried);
-        const [afterPaid] = await h.db
-            .select()
-            .from(story)
-            .where(eq(story.id, storyId));
-        expect(afterPaid?.textRetryCount).toBe(4);
-
-        // Polar goes down. Budget enforcement still works: the counter is on
-        // the Story, and an unverifiable tier degrades to the free budget
-        // rather than crashing or granting more retries.
-        h.payments.setUnreachable(true);
-        await expect(
-            h.caller.story.regeneratePageText({
-                childId,
-                storyId,
+        /**
+         * Regenerates Page 1's text with the Story's counter already at
+         * the free budget: allowed only on the paid budget.
+         */
+        async function regeneratePastFreeBudget(
+            guardian: AuthedHarness,
+            draft: { childId: string; storyId: string },
+        ) {
+            await guardian.db
+                .update(story)
+                .set({ textRetryCount: RETRY_BUDGETS.free })
+                .where(eq(story.id, draft.storyId));
+            const retried = "Ayla wakes again, and the room is still still.";
+            guardian.ai.stubText(promptFor("opening"), { narration: retried });
+            guardian.ai.stubText(retried, ALLOW);
+            return guardian.caller.story.regeneratePageText({
+                ...draft,
                 pageNumber: 1,
-            }),
-        ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+            });
+        }
+
+        it("with only sign-up Credits, a Guardian's Book is watermarked and their retry budget is the free one", async () => {
+            const guardian = await newGuardian(0);
+            const draft = await inReview(guardian);
+            // The sign-up grant paid for the Short Book; nothing was bought.
+            expect(
+                (await guardian.caller.account.summary()).credits.balance,
+            ).toBe(0);
+
+            await expect(
+                regeneratePastFreeBudget(guardian, draft),
+            ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+
+            const frozen = await guardian.caller.story.finalise(draft);
+            expect((await bookRow(guardian, frozen.id)).watermark).toBe(true);
+            const reader = await guardian.caller.edition.web({
+                childId: draft.childId,
+                bookId: frozen.id,
+            });
+            expect(reader.watermark).toBe(true);
+        });
+
+        it("after a paid order, the next Book is clean and the retry budget is the paid one; a Book made before keeps its mark", async () => {
+            const guardian = await newGuardian();
+            const before = await inReview(guardian);
+            const madeBefore = await guardian.caller.story.finalise(before);
+
+            await buy(guardian);
+
+            const after = await inReview(guardian);
+            const regenerated = await regeneratePastFreeBudget(
+                guardian,
+                after,
+            );
+            expect(regenerated.text).toContain("Ayla wakes again");
+            const madeAfter = await guardian.caller.story.finalise(after);
+            expect((await bookRow(guardian, madeAfter.id)).watermark).toBe(
+                false,
+            );
+            const clean = await guardian.caller.edition.web({
+                childId: after.childId,
+                bookId: madeAfter.id,
+            });
+            expect(clean.watermark).toBe(false);
+
+            // Rendered again after the purchase, the earlier Book is
+            // still marked (ADR 0002: a Book is immutable).
+            await guardian.caller.edition.render({
+                childId: before.childId,
+                bookId: madeBefore.id,
+                medium: "web",
+            });
+            const marked = await guardian.caller.edition.web({
+                childId: before.childId,
+                bookId: madeBefore.id,
+            });
+            expect(marked.watermark).toBe(true);
+        });
+
+        it("tier is resolved with the payment provider unreachable", async () => {
+            const guardian = await newGuardian();
+            await buy(guardian);
+            guardian.payments.setUnreachable(true);
+
+            const draft = await inReview(guardian);
+            await regeneratePastFreeBudget(guardian, draft);
+            const frozen = await guardian.caller.story.finalise(draft);
+            expect((await bookRow(guardian, frozen.id)).watermark).toBe(false);
+        });
     });
 });

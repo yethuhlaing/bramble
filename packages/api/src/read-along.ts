@@ -32,6 +32,27 @@ export type ReadAlongView =
       }
     | { voice: string; status: "none"; jobId: string };
 
+/**
+ * What a Read-Along's charge is against in the Credit ledger (SM14): one
+ * Book in one Voice, so a failure in one Voice refunds only that Voice.
+ */
+const SUBJECT_PREFIX = "read-along:";
+
+export function readAlongSubject(bookId: string, voice: string): string {
+    return `${SUBJECT_PREFIX}${bookId}:${voice}`;
+}
+
+/** The Book and Voice a ledger subject names, or null for another subject. */
+export function readAlongOfSubject(
+    subjectId: string,
+): { bookId: string; voice: string } | null {
+    if (!subjectId.startsWith(SUBJECT_PREFIX)) return null;
+    const rest = subjectId.slice(SUBJECT_PREFIX.length);
+    const split = rest.lastIndexOf(":");
+    if (split <= 0) return null;
+    return { bookId: rest.slice(0, split), voice: rest.slice(split + 1) };
+}
+
 /** The progress channel one Book's Read-Along in one Voice reports on. */
 export function readAlongChannel(bookId: string, voice: string): string {
     return `read-along-${bookId}-${voice}`;
