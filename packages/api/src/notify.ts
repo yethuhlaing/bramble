@@ -17,7 +17,7 @@ import { eq } from "drizzle-orm";
  * made or failed (FM7).
  *
  * Generation takes minutes, which is long enough to close the laptop. The
- * Home's "On the desk" list is the way back for someone who is still here;
+ * Home's Conversations list is the way back for someone who is still here;
  * this is the way back for someone who is not.
  *
  * Three rules, all of them about not being a nuisance:

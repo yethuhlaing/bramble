@@ -20,11 +20,11 @@ import type { ThreadSummary } from "@/types/stories";
  * switching costs nothing, keeps the draft in the box and the scroll
  * position in the transcript, and is always available in both directions.
  *
- * The desk — every other telling — is a rail beside them while there is
- * room for it, and a drawer at the head of the screen when the plan has
- * taken the room. It is here rather than inside the Conversation so that
- * the way back to another telling does not disappear the moment a plan is
- * drawn.
+ * Conversations — every other telling — is a rail beside them while there
+ * is room for it, and a drawer at the head of the screen when the plan has
+ * taken the room. It is drawn only when `desk` is non-empty, and the caller
+ * empties it once a telling has been picked: the list is a way in, not a
+ * standing offer to leave the thing just opened.
  */
 
 export type WorkbenchView = "talk" | "plan";
@@ -57,7 +57,7 @@ export function Workbench({
                     className={`border-b border-hairline px-5 py-3 ${drawerUntil}`}
                 >
                     <summary className="type-small cursor-pointer font-medium text-ink-2">
-                        On the desk ({desk.length})
+                        Conversations ({desk.length})
                     </summary>
                     <div className="pt-3">
                         <ThreadList threads={desk} withChildName title="" />

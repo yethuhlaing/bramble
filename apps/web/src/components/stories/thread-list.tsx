@@ -8,7 +8,7 @@ import { conversationHref } from "@/components/chrome/nav";
 import type { ThreadSummary } from "@/types/stories";
 
 /**
- * The desk: where you left off.
+ * Conversations: where you left off.
  *
  * A Conversation is a row with its own address now, which only matters if
  * there is a way back to it. This is that way: the Guardian's own opening
@@ -23,7 +23,7 @@ import type { ThreadSummary } from "@/types/stories";
 export function ThreadList({
     threads,
     withChildName = false,
-    title = "On the desk",
+    title = "Conversations",
     limit = 6,
 }: {
     threads: ThreadSummary[];

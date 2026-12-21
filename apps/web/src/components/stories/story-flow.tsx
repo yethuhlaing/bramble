@@ -54,8 +54,8 @@ import { Workbench, type WorkbenchView } from "./workbench";
  *
  * Two doors open onto the Blueprint: the conversation, and a Template (a
  * filled-in starting point, not a different kind of story; ADR 0009). The
- * Child is named once, inside the Composer. The desk beside both views
- * lists every open telling, Book and Film together.
+ * Child is named once, inside the Composer, which is also the only screen
+ * that lists the other open tellings, Book and Film together.
  *
  * **The telling is kept.** The first thing said opens a thread, the URL
  * becomes that thread's address under the Home, and the server holds the
@@ -656,7 +656,20 @@ export default function StoryFlow({
         item.ageBands.includes(child.ageBand),
     );
     const quick = (suited.length > 0 ? suited : scenarios).slice(0, 3);
-    const desk = threads.filter((thread) => thread.id !== conversationId);
+    /**
+     * The other tellings, beside the Workbench — but only on the screen a
+     * Guardian arrives at, never on a telling they have picked.
+     *
+     * The list is a way *in*. Once one is chosen the screen belongs to that
+     * telling: a column of other tellings next to it is an invitation to
+     * leave the thing just opened, and on the plan it was competing with
+     * the Blueprint for the same column. The way back out is the nav, which
+     * is always there. So the list is drawn while `conversation` is null —
+     * the Composer, before anything has been picked — and nowhere else.
+     */
+    const desk = conversation
+        ? []
+        : threads.filter((thread) => thread.id !== conversationId);
 
     /**
      * Whether the Guardian may end the talking themselves. Not on an empty
