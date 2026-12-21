@@ -1699,11 +1699,15 @@ export default function DoodleCrewFooter({
 
 const CSS =
     ".dcf{position:relative;isolation:isolate;overflow:hidden;overflow:clip;width:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dcf-field);color:var(--dcf-ink);font-family:var(--dcf-sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;--dcf-soft:color-mix(in oklab,var(--dcf-ink) 62%,var(--dcf-bg));--dcf-line:color-mix(in oklab,var(--dcf-ink) 14%,var(--dcf-bg));--dcf-pad:clamp(16px,4vw,56px)}" +
+    // Resets live in Tailwind's base layer: unlayered, they would beat every
+    // utility and strip the brand Button of its fill, text colour and padding.
+    "@layer base{" +
     ":where(.dcf) *,:where(.dcf) *::before,:where(.dcf) *::after{box-sizing:border-box}" +
     ":where(.dcf) a{color:inherit;text-decoration:none}" +
     ":where(.dcf) button{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer}" +
     ":where(.dcf) h2,:where(.dcf) h3,:where(.dcf) p,:where(.dcf) ul{margin:0;padding:0}" +
     ":where(.dcf) ul{list-style:none}" +
+    "}" +
     ".dcf svg{max-width:none;overflow:visible}" +
     ".dcf :focus-visible{outline:2px dashed var(--dcf-ink);outline-offset:4px;border-radius:6px}" +
     ".dcf-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}" +
