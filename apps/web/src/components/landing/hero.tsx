@@ -20,8 +20,8 @@ export function Hero() {
                 </h1>
                 <p className="type-body-lg max-w-xl text-ink-2">
                     Tell Bramble what happened this week. It asks a question or
-                    two, then writes and illustrates a picture book with your
-                    child in it by name. You read every page first.
+                    two, then turns it into a picture book and a short film with
+                    your child in them by name. You read every page first.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                     <Button size="xl" render={<Link href="/home" />}>
@@ -46,7 +46,7 @@ export function Hero() {
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
                 <Tag>Ages 2–8</Tag>
-                <Tag>Read before it is shown</Tag>
+                <Tag>Book and film, same night</Tag>
                 <Tag>No photos of your child, ever</Tag>
             </div>
         </section>

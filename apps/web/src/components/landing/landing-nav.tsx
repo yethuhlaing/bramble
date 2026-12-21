@@ -15,6 +15,7 @@ import { useState } from "react";
  * not do.
  */
 const LINKS = [
+    { href: "#showcase", label: "What you get" },
     { href: "#how", label: "How it works" },
     { href: "#pricing", label: "Pricing" },
     { href: "#faq", label: "FAQ" },

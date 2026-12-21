@@ -22,8 +22,8 @@ const FAQS = [
         a: "Placeholder answer: no. Every book lands in your library first, and you read every page before it is ever shown or printed.",
     },
     {
-        q: "What exactly do I get — is it a real PDF?",
-        a: "Placeholder answer: yes. Every story is a print-ready PDF you can download, keep forever and print at home or at a shop.",
+        q: "What exactly do I get?",
+        a: "Placeholder answer: two things from one story. A print-ready PDF you can download, keep forever and print at home or at a shop, and a short narrated film of the same book. Both sit on your child's shelf in the library.",
     },
     {
         q: "What ages is Bramble for?",

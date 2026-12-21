@@ -1,16 +1,14 @@
 import { headers } from "next/headers";
 
 import { SiteFooter } from "@/components/chrome/site-footer";
-import { Bento } from "@/components/landing/bento";
-import { Comparison } from "@/components/landing/comparison";
 import { CtaBanner } from "@/components/landing/cta-banner";
 import { Faq } from "@/components/landing/faq";
+import { Features } from "@/components/landing/features";
 import { Hero } from "@/components/landing/hero";
-import { Included } from "@/components/landing/included";
+import { HowItWorks } from "@/components/landing/how-it-works";
 import { LandingNav } from "@/components/landing/landing-nav";
-import { Outcomes } from "@/components/landing/outcomes";
 import { Pricing } from "@/components/landing/pricing";
-import { Production } from "@/components/landing/production";
+import { Showcase } from "@/components/landing/showcase";
 import { SmoothScroll } from "@/components/landing/smooth-scroll";
 
 import { auth } from "../services";
@@ -19,10 +17,10 @@ import { auth } from "../services";
  * The landing page. The product is open, so the page's one job is walking
  * a Guardian to the Home.
  *
- * Top to bottom: the promise and the conversation (hero), without and
- * with (comparison), what the chat finds (bento), what it can become
- * (outcomes), how it is made (production), what you get (included), what
- * it costs (pricing), the careful parent's questions (faq), one last door.
+ * Top to bottom: the promise and the conversation (hero), the book and
+ * the film themselves (showcase), three beats (how it works), what is
+ * included (features), what it costs (pricing), the careful parent's
+ * questions (faq), one last door.
  *
  * The whole page scrolls under Lenis (<SmoothScroll/>), mounted here and
  * nowhere else — see that component for why.
@@ -40,11 +38,9 @@ export default async function LandingPage() {
 
             <main className="flex-1">
                 <Hero />
-                <Comparison />
-                <Bento />
-                <Outcomes />
-                <Production />
-                <Included />
+                <Showcase />
+                <HowItWorks />
+                <Features />
                 <Pricing />
                 <Faq />
                 <CtaBanner />
