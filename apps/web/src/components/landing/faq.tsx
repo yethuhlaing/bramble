@@ -1,10 +1,16 @@
-import { Minus, Plus } from "lucide-react";
+"use client";
 
-import { Section, SectionTitle } from "./section";
+import { cn } from "@bramble/ui/lib/utils";
+import { Plus } from "lucide-react";
+import Link from "next/link";
+import { useId, useState } from "react";
+
+import { Section } from "./section";
 
 /**
- * The questions a careful parent actually asks, answered with native
- * <details> — no client JS for an accordion. Answers are placeholders.
+ * The questions a careful parent actually asks: the title on the left, a
+ * plain hairline list on the right. Each row opens on its own; the answer
+ * slides down while the plus turns into a cross. Answers are placeholders.
  */
 const FAQS = [
     {
@@ -29,29 +35,88 @@ const FAQS = [
     },
 ] as const;
 
+const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
+
+function FaqRow({ q, a }: { q: string; a: string }) {
+    const [open, setOpen] = useState(false);
+    const id = useId();
+
+    return (
+        <div className="border-b border-hairline">
+            <h3>
+                <button
+                    id={`${id}-q`}
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`${id}-a`}
+                    onClick={() => setOpen((o) => !o)}
+                    className="flex w-full items-center justify-between gap-6 py-6 text-left text-[18px] leading-[1.45] text-ink outline-none focus-visible:text-sage-deep md:text-[19px]"
+                >
+                    {q}
+                    <Plus
+                        aria-hidden
+                        className={cn(
+                            "size-5 shrink-0 text-ink transition-transform duration-500",
+                            EASE,
+                            open && "rotate-45",
+                        )}
+                    />
+                </button>
+            </h3>
+
+            <div
+                id={`${id}-a`}
+                role="region"
+                aria-labelledby={`${id}-q`}
+                inert={!open}
+                className={cn(
+                    "grid transition-[grid-template-rows] duration-500 motion-reduce:transition-none",
+                    EASE,
+                    open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                )}
+            >
+                <div className="overflow-hidden">
+                    <p
+                        className={cn(
+                            "max-w-prose pr-11 pb-6 text-ink-2 transition-[opacity,translate] duration-500 motion-reduce:transition-none",
+                            EASE,
+                            open
+                                ? "translate-y-0 opacity-100 delay-100"
+                                : "-translate-y-2 opacity-0",
+                        )}
+                    >
+                        {a}
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export function Faq() {
     return (
         <Section id="faq">
-            <SectionTitle
-                label="Before you ask"
-                line1="Everything you might"
-                line2="want to know."
-            />
+            <div className="grid gap-10 md:grid-cols-[1fr_1.15fr] md:gap-16">
+                <h2 className="type-display">Common questions</h2>
 
-            <div className="mx-auto mt-14 max-w-3xl">
-                {FAQS.map((item) => (
-                    <details
-                        key={item.q}
-                        className="group border-b border-hairline py-5 open:-mx-5 open:rounded-2xl open:border-transparent open:bg-sage-soft open:px-5"
-                    >
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-medium text-ink [&::-webkit-details-marker]:hidden">
-                            {item.q}
-                            <Plus className="size-4 shrink-0 text-ink-3 group-open:hidden" />
-                            <Minus className="hidden size-4 shrink-0 text-sage-deep group-open:block" />
-                        </summary>
-                        <p className="mt-3 max-w-prose text-ink-2">{item.a}</p>
-                    </details>
-                ))}
+                <div>
+                    <div className="border-t border-hairline">
+                        {FAQS.map((item) => (
+                            <FaqRow key={item.q} q={item.q} a={item.a} />
+                        ))}
+                    </div>
+
+                    <p className="mt-10 max-w-prose text-ink-3">
+                        Still unsure? The first story is free, and you read
+                        every page before your child does.{" "}
+                        <Link
+                            href="/home"
+                            className="text-ink-2 underline underline-offset-4 transition-colors hover:text-sage-deep"
+                        >
+                            Start a story
+                        </Link>
+                    </p>
+                </div>
             </div>
         </Section>
     );

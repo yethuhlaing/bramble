@@ -4,7 +4,7 @@ import { BrambleLogo } from "@bramble/ui/components/brand/logo";
 import { Button } from "@bramble/ui/components/button";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 /**
  * The public site's top line: anchors left, lockup centre, door right.
@@ -21,33 +21,20 @@ const LINKS = [
 ] as const;
 
 export function LandingNav({ signedIn = false }: { signedIn?: boolean }) {
-    const [scrolled, setScrolled] = useState(false);
     const [open, setOpen] = useState(false);
 
-    useEffect(() => {
-        const onScroll = () => setScrolled(window.scrollY > 8);
-        onScroll();
-        window.addEventListener("scroll", onScroll, { passive: true });
-        return () => window.removeEventListener("scroll", onScroll);
-    }, []);
-
     return (
-        <header
-            className={`sticky top-0 z-40 border-b bg-canvas/80 backdrop-blur-md transition-colors ${
-                scrolled ? "border-hairline" : "border-transparent"
-            }`}
-        >
+        <header className="sticky top-0 z-40 bg-gradient-to-b from-canvas via-canvas/80 to-transparent">
             <div className="mx-auto grid h-16 w-full max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center px-5 md:px-8">
-                <nav className="hidden items-center gap-2 md:flex">
+                <nav className="hidden items-center gap-6 md:flex">
                     {LINKS.map((link) => (
-                        <Button
+                        <a
                             key={link.href}
-                            variant="outline"
-                            size="sm"
-                            render={<a href={link.href} />}
+                            href={link.href}
+                            className="rounded-sm text-[14px] font-medium text-ink-2 outline-hidden transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-sage"
                         >
                             {link.label}
-                        </Button>
+                        </a>
                     ))}
                 </nav>
                 <Button

@@ -38,8 +38,12 @@ export function SmoothScroll() {
 
         const lenis = new Lenis({
             autoRaf: true,
-            lerp: 0.11,
-            anchors: true,
+            // Low lerp + a damped wheel: the page trails the hand and
+            // settles slowly, a lazy, heavy glide rather than a snap.
+            lerp: 0.05,
+            wheelMultiplier: 0.8,
+            touchMultiplier: 1.2,
+            anchors: { duration: 1.8 },
             // A nested scroller (an overflowing panel, a long select)
             // keeps the browser's own scroll rather than fighting this one.
             allowNestedScroll: true,
