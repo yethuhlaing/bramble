@@ -176,8 +176,12 @@ export function BlueprintStep({
     const blueprint: BlueprintView | null = query.data?.blueprint ?? null;
     /** What the Book costs and what the Guardian has (SM10). */
     const cost = query.data?.cost ?? null;
-    /** A Book the balance does not cover is not offered a confirm that fails. */
-    const short = !film && cost !== null && cost.shortBy > 0;
+    /** What the Film costs, in its two parts (SM17). */
+    const filmCost = query.data?.filmCost ?? null;
+    /** What making it now charges: a Book's price, or a Film's Storyboard. */
+    const due = film ? (filmCost?.storyboard ?? null) : cost;
+    /** A balance that does not cover it is not offered a confirm that fails. */
+    const short = due !== null && due.shortBy > 0;
     const blueprintKey = trpc.story.blueprint.queryKey();
 
     /**
@@ -448,14 +452,14 @@ export function BlueprintStep({
 
                         {/* Why one of these columns is shorter than the
                             other. A Book has fewer choices here because it
-                            has more of them later; a Film has them all now
-                            because it has none later (ADR 0013). Said
-                            plainly, so the difference reads as the bargain
-                            it is rather than as a thinner product. */}
+                            has more of them later; a Film has its settings
+                            and Voice now because they are fixed once it is
+                            drawn, and its Storyboard is where the rest is
+                            put right (ADR 0014). */}
                         <Row term={film ? "After" : "And after"}>
                             <span className="block text-ink-2">
                                 {film
-                                    ? "Nothing. A film is made in one go, exactly from this plan and these choices, and cannot be changed once it is made."
+                                    ? `You'll see every shot of ${child.name}'s film on a Storyboard first, and can redraw a picture or change what moves before anything is animated.`
                                     : `You'll read ${child.name}'s book before anyone else does, and can change any page — or ask for something different — as many times as you like.`}
                             </span>
                         </Row>
@@ -467,11 +471,11 @@ export function BlueprintStep({
                 from anywhere on the plan. */}
             <div className="sticky bottom-4 z-10 mt-auto self-start">
                 <div className="glass flex flex-wrap items-center gap-x-5 gap-y-2 rounded-full p-2 pr-5">
-                    {short && cost ? (
+                    {short && due ? (
                         <span className="type-small max-w-prose px-3 py-2 text-ink-2">
-                            This book costs {cost.price} Credits and you have{" "}
-                            {cost.balance}. You need {cost.shortBy} more to make
-                            it.
+                            {film ? "The Storyboard" : "This book"} costs{" "}
+                            {due.price} Credits and you have {due.balance}. You
+                            need {due.shortBy} more to make it.
                         </span>
                     ) : (
                         <Button
@@ -483,18 +487,21 @@ export function BlueprintStep({
                         >
                             {film
                                 ? working
-                                    ? "Off to the film desk…"
-                                    : "Make the film"
+                                    ? "Off to the drawing desk…"
+                                    : "Draw the storyboard"
                                 : working
                                   ? "Off to the drawing desk…"
                                   : "Make the book"}
                         </Button>
                     )}
-                    {film ? (
+                    {film && filmCost ? (
                         <span className="type-small max-w-prose text-ink-2">
-                            Exactly as it stands. Nothing can be changed after.
+                            {filmCost.total} Credits in all:{" "}
+                            {filmCost.storyboard.price} now for the Storyboard,{" "}
+                            {filmCost.animate} when you animate it. You have{" "}
+                            {filmCost.storyboard.balance}.
                         </span>
-                    ) : !short && cost ? (
+                    ) : !film && !short && cost ? (
                         <span className="type-small max-w-prose text-ink-2">
                             {cost.price} Credits. You have {cost.balance}.
                         </span>
@@ -542,8 +549,8 @@ function FormChoice({
             value: "film",
             label: "A film",
             icon: Film,
-            note: "Read aloud over its pictures.",
-            after: "Made in one go; nothing changes after.",
+            note: "Its pictures move, its words read aloud.",
+            after: "You see a Storyboard before it is animated.",
         },
     ] as const;
 

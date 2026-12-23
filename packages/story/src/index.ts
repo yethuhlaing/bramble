@@ -16,3 +16,4 @@ export * from "./blueprint";
 export * from "./storyline";
 export * from "./settings";
 export * from "./edit";
+export * from "./shot";

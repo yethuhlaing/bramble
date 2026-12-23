@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "fd74e750-4e4d-4284-9b16-d265d1b78abb",
+  "prevIds": [
+    "14bf155a-150e-4ced-93bc-1ae3134fd1cc"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "page",
+        "motion_note"
+      ],
+      "writes": [
+        "s|col|public.page.motion_note",
+        "n|col|public.page.motion_note",
+        "e|col|public.page.motion_note"
+      ],
+      "reads": [
+        "n|tbl|public.page",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "page",
+        "name": "motion_note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -27,4 +27,9 @@ export type CreateAiOptions = {
     rates?: RateTable;
     /** Per-attempt timeout in milliseconds. */
     timeoutMs?: number;
+    /**
+     * Per-attempt timeout for a video clip, submit to stored, in
+     * milliseconds. Minutes, not seconds: a clip may queue before it runs.
+     */
+    videoTimeoutMs?: number;
 };

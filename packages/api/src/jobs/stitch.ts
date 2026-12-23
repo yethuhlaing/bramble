@@ -1,4 +1,9 @@
-import { filmSeconds, type CameraMove, type Stitcher } from "@bramble/film";
+import {
+    FRAME_SIZE,
+    filmSeconds,
+    type CameraMove,
+    type Stitcher,
+} from "@bramble/film";
 import { fanOut, type StepRunner } from "@bramble/jobs";
 import type { Format } from "@bramble/story";
 import type { Storage, StorageKey } from "@bramble/storage";
@@ -6,18 +11,20 @@ import type { Storage, StorageKey } from "@bramble/storage";
 import { GuardianFacingError } from "../failure";
 
 /**
- * Stitching a video from baked frames (FM6, lifted in SM7).
+ * Stitching a video (FM6, lifted in SM7, Shots in SM19).
  *
- * The one path that turns still frames and Narration into an mp4: one step
- * per clip (the frame moved by its Camera Move for its length, its
- * Narration under it), one `assemble`, and one `probe` that checks the mp4
- * is the length its clips add up to and has sound before anyone keeps it.
- * Each step is one bounded stitcher call, so it fits a serverless
- * function's limits and retries alone.
+ * The one path that turns frames, generated clips and Narration into an
+ * mp4: one step per clip — a still moved by its Camera Move, or a Shot's
+ * generated clip scaled to the frame — each with its Narration under it,
+ * one `assemble`, and one `probe` that checks the mp4 is the length its
+ * clips add up to and has sound before anyone keeps it. Each step is one
+ * bounded stitcher call, so it fits a serverless function's limits and
+ * retries alone.
  *
- * It knows nothing of where the frames came from: a Film Story's Pages
- * (`renderFilm`), a Book's frozen Pages (`readAlong`), and later a single
- * Shot that would not animate (SM21) all hand it the same units.
+ * It knows nothing of where the units came from: a Book's frozen Pages
+ * (`readAlong`), a Film's Cover and its animated Shots (`animateFilm`),
+ * and later a single Shot that would not animate (SM21) all hand it the
+ * same units.
  */
 
 /** What a Guardian is told when the video could not be put together. */
@@ -27,15 +34,19 @@ export const RENDER_FAILURE_REASON =
 /** How far the mp4 may stray from the length its clips add up to. */
 export const DURATION_TOLERANCE_SECONDS = 2;
 
-/** One clip to cut: the Cover or a Page, with everything it is cut from. */
+/**
+ * One clip to cut, with everything it is cut from: a still frame moved by
+ * a Camera Move (the Cover, a Read-Along's Page), or a Shot's generated
+ * clip (SM19).
+ */
 export type ClipUnit = {
     /** `cover`, or the Page number: names the step and the stored clip. */
     id: "cover" | number;
-    frameKey: string;
-    narrationKey: string | null;
     seconds: number;
-    move: CameraMove;
-};
+} & (
+    | { frameKey: string; narrationKey: string | null; move: CameraMove }
+    | { clipKey: string; narrationKey: string }
+);
 
 /** How far a stitch has got, for whoever reports progress on it. */
 export type StitchState = {
@@ -73,7 +84,7 @@ export type StitchInput = {
     onProgress: (message: string, state: StitchState) => Promise<unknown>;
 };
 
-export async function stitchFromFrames(
+export async function stitch(
     services: { storage: Storage; stitcher: Stitcher },
     step: StepRunner,
     input: StitchInput,
@@ -105,15 +116,23 @@ export async function stitchFromFrames(
         [...clips],
         { concurrency: input.concurrency, stepId: (unit) => `clip-${unit.id}` },
         async (unit) => {
-            const bytes = await stitcher.clip({
-                frame: await read(unit.frameKey),
-                narration: unit.narrationKey
-                    ? await read(unit.narrationKey)
-                    : null,
-                move: unit.move,
-                seconds: unit.seconds,
-                format,
-            });
+            const bytes =
+                "clipKey" in unit
+                    ? await stitcher.shot({
+                          clip: await read(unit.clipKey),
+                          scaleTo: FRAME_SIZE[format],
+                          narration: await read(unit.narrationKey),
+                          seconds: unit.seconds,
+                      })
+                    : await stitcher.clip({
+                          frame: await read(unit.frameKey),
+                          narration: unit.narrationKey
+                              ? await read(unit.narrationKey)
+                              : null,
+                          move: unit.move,
+                          seconds: unit.seconds,
+                          format,
+                      });
             const key = await input.keep(`clip-${unit.id}`, bytes);
             clipped.add(unit.id);
             await report(

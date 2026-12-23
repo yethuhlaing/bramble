@@ -1,4 +1,5 @@
 import type { ImageRate, SpeechRate } from "./cost";
+import type { VideoResolution } from "./roles";
 
 /**
  * The image models this product may draw with, in one place.
@@ -145,4 +146,88 @@ export const SPEECH_MODELS: readonly SpeechModelEntry[] = [
 /** The catalogue entry for a speech model id, or null for one not listed here. */
 export function speechModel(id: string): SpeechModelEntry | null {
     return SPEECH_MODELS.find((entry) => entry.id === id) ?? null;
+}
+
+/**
+ * The image-to-video models a Film's Shots may be moved by, in one place:
+ * the candidates of the bake-off (SM15). The id is what `DEFAULT_REGISTRY`
+ * binds `video.motion` to, together with one of the entry's resolutions.
+ *
+ * Every entry is a fal endpoint, called through fal's queue. Prices are per
+ * second of clip at a resolution, hand-copied from fal's listings: an
+ * observability signal, not billing truth. Read December 2026 and only
+ * partly verified (each note says which); the bake-off records the bound
+ * model's price on the day, and that record wins over this table.
+ *
+ * `lengths` are the clip lengths, in seconds, the endpoint accepts. A Shot's
+ * clip is rounded up to one of them, so a wrong list costs money or a 422:
+ * check it against the endpoint's schema before binding.
+ */
+export type VideoModelEntry = {
+    /** fal endpoint id, e.g. "minimax/h3-max-turbo/image-to-video". */
+    id: string;
+    label: string;
+    /** Clip lengths the endpoint accepts, in seconds, ascending. */
+    lengths: readonly number[];
+    resolutions: readonly VideoResolution[];
+    price: {
+        unit: "second";
+        usdByResolution: Partial<Record<VideoResolution, number>>;
+    };
+    /**
+     * Whether the endpoint makes its own soundtrack unless told not to. A
+     * Film's sound is the Narration only, so it is switched off where it
+     * can be (and discarded by the stitcher where it cannot).
+     */
+    takesAudioSwitch?: boolean;
+    /**
+     * How the endpoint spells a resolution. The MiniMax family takes
+     * "768P"; most others take "768p".
+     */
+    resolutionSpelling?: "lower" | "upper";
+    note: string;
+};
+
+export const VIDEO_MODELS: readonly VideoModelEntry[] = [
+    {
+        id: "minimax/h3-max-turbo/image-to-video",
+        label: "MiniMax H3 Max Turbo",
+        lengths: [6, 10],
+        resolutions: ["480p", "768p"],
+        price: {
+            unit: "second",
+            usdByResolution: { "480p": 0.025, "768p": 0.04 },
+        },
+        resolutionSpelling: "upper",
+        note: "Cheapest candidate and the provisional binding at 480p. Endpoint id verified on fal; prices are the post-launch list prices (launch promotion was 75% off), lengths and the resolution spelling follow the Hailuo family and are unverified. The endpoint has a prompt-expansion switch: check at bake-off that expansion does not add new things to the frame.",
+    },
+    {
+        id: "bytedance/seedance-2.6/flash/image-to-video",
+        label: "Seedance 2.6 Flash",
+        lengths: [4, 5, 6, 7, 8, 9, 10, 11, 12],
+        resolutions: ["480p", "720p"],
+        price: {
+            unit: "second",
+            usdByResolution: { "480p": 0.13, "720p": 0.3 },
+        },
+        takesAudioSwitch: true,
+        note: "Unverified, check at bake-off: fal lists Seedance 2.6 and 2.5 Flash, and this id follows 2.5 Flash's pattern. Prices copied from 2.5 Flash. Makes its own audio unless switched off.",
+    },
+    {
+        id: "fal-ai/kling-video/v4/standard/image-to-video",
+        label: "Kling 4",
+        lengths: [5, 10],
+        resolutions: ["720p", "1080p"],
+        price: {
+            unit: "second",
+            usdByResolution: { "720p": 0.07, "1080p": 0.14 },
+        },
+        takesAudioSwitch: true,
+        note: "Unverified, check at bake-off: id follows fal's Kling path pattern and prices are Kling 2.6 Pro's with audio off. Strong motion; dearest of the candidates at full resolution.",
+    },
+];
+
+/** The catalogue entry for a video model id, or null for one not listed here. */
+export function videoModel(id: string): VideoModelEntry | null {
+    return VIDEO_MODELS.find((entry) => entry.id === id) ?? null;
 }

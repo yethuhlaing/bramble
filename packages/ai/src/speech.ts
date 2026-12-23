@@ -101,6 +101,7 @@ export function createSpeechAi(deps: CreateSpeechAiDependencies): SpeechAi {
                     outputTokens: null,
                     imageCount: null,
                     characterCount: input.text.length,
+                    videoSeconds: null,
                     estimatedCostUsd: 0,
                     attempts,
                     ...partial,

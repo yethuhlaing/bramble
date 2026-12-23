@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 
 import { getFilm, signedFilmUrl } from "@/lib/film-api";
 import { createCaller, requireSession } from "@/server/session";
-import type { FilmStoryView, MadeFilm } from "@/types/films";
+import type { FilmStoryView, MadeFilm, StoryboardView } from "@/types/films";
 
 /**
  * Reading one Film for its own page (ADR 0013).
@@ -57,4 +57,14 @@ export async function conversationOfFilmStory(
     const caller = await createCaller(session);
     const threads = await caller.story.conversations({ childId, form: "film" });
     return threads.find((thread) => thread.storyId === storyId)?.id ?? null;
+}
+
+/** A Film's Storyboard, for its first paint (SM18). */
+export async function loadStoryboard(
+    childId: string,
+    storyId: string,
+): Promise<StoryboardView> {
+    const session = await requireSession();
+    const caller = await createCaller(session);
+    return caller.film.storyboard({ childId, storyId });
 }

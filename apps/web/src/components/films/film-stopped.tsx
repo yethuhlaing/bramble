@@ -12,10 +12,10 @@ import { retryFilm } from "@/lib/film-api";
 import { useTRPCClient } from "@/utils/trpc";
 
 /**
- * A Film that failed, failed whole (ADR 0013): nothing half-made is shown,
- * nothing was consumed, and "Try again" makes it again from the Blueprint
- * the Guardian confirmed, so the conversation is not repeated (`retryFilm`
- * in `@/lib/film-api`). A safety refusal is the one stop with no way on, as
+ * A Film whose Storyboard did not come out (SM17): nothing half-made is
+ * shown, its charge was given back, and "Try again" draws it again from
+ * the Blueprint the Guardian confirmed, so the conversation is not repeated
+ * (`retryFilm` in `@/lib/film-api`). A safety refusal is the one stop with no way on, as
  * for a Book.
  */
 export default function FilmStopped({

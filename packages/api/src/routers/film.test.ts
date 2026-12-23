@@ -4,11 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { forkedFilm, plannedThread } from "../testing/film-fixture";
-import {
-    buy,
-    createAuthedHarness,
-    type AuthedHarness,
-} from "../testing/fixtures";
+import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import {
     seedConversation,
     startComposedStory,
@@ -204,13 +200,9 @@ describe("film router (FM4)", () => {
             ).rejects.toMatchObject({ code: "NOT_FOUND" });
         });
 
-        it("the free tier forks a short Film; a full one needs Credits bought", async () => {
+        it("either kind is forked: a Film is gated by its price, not its tier", async () => {
             const childId = await createChild();
             const conversationId = await plannedThread(h, childId);
-            await expect(
-                h.caller.film.start({ childId, conversationId, kind: "full" }),
-            ).rejects.toMatchObject({ code: "FORBIDDEN" });
-            await buy(h);
             const forked = await h.caller.film.start({
                 childId,
                 conversationId,
@@ -233,7 +225,7 @@ describe("film router (FM4)", () => {
                 h.caller.film.generate({ childId, storyId }),
             ).rejects.toMatchObject({
                 code: "PRECONDITION_FAILED",
-                message: expect.stringContaining("confirm"),
+                message: expect.stringContaining("Confirm"),
             });
             expect(h.jobs.published).toHaveLength(0);
 
@@ -352,7 +344,9 @@ describe("film router (FM4)", () => {
 
         it("a Book's thread and a Book's Story are not the Film flow's", async () => {
             const childId = await createChild();
-            const book = await h.caller.story.start(startComposedStory(childId));
+            const book = await h.caller.story.start(
+                startComposedStory(childId),
+            );
             await expect(
                 h.caller.film.get({ childId, storyId: book.id }),
             ).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -363,7 +357,10 @@ describe("film router (FM4)", () => {
                 said: STORY_SITUATION,
             });
             await expect(
-                h.caller.film.blueprint({ childId, conversationId: bookThread }),
+                h.caller.film.blueprint({
+                    childId,
+                    conversationId: bookThread,
+                }),
             ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
             await expect(
                 h.caller.film.confirmSettings({

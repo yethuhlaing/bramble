@@ -110,8 +110,11 @@ function detailOf(error: unknown): string | undefined {
 const BILLING_PATTERN =
     /(prepayment credits|credits? (?:are|is|have been) depleted|billing (?:account|details|is)|insufficient (?:funds|credit|credits|balance)|exhausted balance|balance (?:is )?exhausted|top[- ]?up|payment required|quota.{0,20}exceeded.{0,40}billing)/i;
 
+// fal's video endpoints answer a moderated input with a 422 whose detail
+// says the content was "flagged" or is "NSFW"; the image endpoints say
+// "safety" or "content policy".
 const REFUSAL_PATTERN =
-    /(content[_ ]?(policy|filter|refus)|safety|blocked|prohibited|moderation)/i;
+    /(content[_ ]?(policy|filter|refus)|safety|blocked|prohibited|moderation|flagged|nsfw)/i;
 const TIMEOUT_PATTERN = /(timeout|timed out|etimedout|aborted)/i;
 
 /** Maps an unknown thrown value onto a failure kind. */
@@ -162,6 +165,15 @@ export function classify(error: unknown): AiError {
         return new AiError("timeout", message, { cause: error, status });
     }
     return new AiError("unknown", message, { cause: error, status });
+}
+
+/**
+ * Whether a thrown value is the provider's moderation saying no, as opposed
+ * to a failure. A refusal is never retried as it stands (it would buy the
+ * same no); a caller may instead ask again with a tamer input.
+ */
+export function isRefusal(error: unknown): boolean {
+    return classify(error).kind === "content_refusal";
 }
 
 export type RetryPolicy = {

@@ -403,17 +403,34 @@ export function sceneNoteGuidance(framing: Framing): string {
 }
 
 /**
- * The generic illustrator system prompt. Every page and the Cover start
- * from this; the Influences and the Scene Note are appended after it.
- * `well` is the band the words will be printed over, kept quiet.
+ * Where a picture keeps its Text Well: a band for a Book's words, or none
+ * for a Film still (SM17), which is drawn edge to edge.
  */
-export function illustratorSystem(well: TextPlacement = "bottom"): string {
+export type PictureWell = TextPlacement | "none";
+
+/**
+ * The illustrator's instruction for the Text Well band, kept quiet so the
+ * words can be printed over it. A Film still has none.
+ */
+export function textWellInstruction(well: TextPlacement): string {
     const band = `${well === "top" ? "TOP" : "bottom"} ${Math.round(TEXT_WELL_FRACTION * 100)}%`;
+    return `Leave the ${band} of the picture as a quiet, low-detail area — ground, floor, water, grass, sky or a plain wall — with no faces, no hands and no important objects in it. The words of the page will be printed over this area.`;
+}
+
+/**
+ * The generic illustrator system prompt. Every page, the Cover and every
+ * Film still start from this; the Influences and the Scene Note are
+ * appended after it. `well` is the band the words will be printed over,
+ * kept quiet, or none for a still that fills its frame.
+ */
+export function illustratorSystem(well: PictureWell = "bottom"): string {
     return [
         "You are illustrating one page of a children's picture book in a single consistent house style: ink line on paper, one stroke weight, flat marker colour, hard ink shadows rather than blurs, warm and hand-drawn.",
         "The hero must look exactly like the child in the reference image: same face, hair, skin, build and clothing proportions. Other people are drawn in the same style.",
         "Absolutely no text of any kind anywhere in the picture: no letters, no words, no numbers, no signs, no labels, no captions, no speech bubbles, no book pages with writing, no logos. If the scene would naturally contain writing, show a blank surface instead.",
-        `Leave the ${band} of the picture as a quiet, low-detail area — ground, floor, water, grass, sky or a plain wall — with no faces, no hands and no important objects in it. The words of the page will be printed over this area.`,
+        well === "none"
+            ? "Fill the whole frame edge to edge; no area is kept for words."
+            : textWellInstruction(well),
         "One clear moment, readable at a glance. Nothing frightening, nothing graphic, no weapons, no injuries, no blood.",
     ].join(" ");
 }

@@ -8,6 +8,7 @@ import {
     type Framing,
     type StorySettings,
 } from "./settings";
+import { shotGuidance, stillSceneNoteGuidance } from "./shot";
 import type { AgeBand, Beat, Skeleton, Variant } from "./skeleton";
 
 /**
@@ -300,7 +301,7 @@ function buildComposedPrompt(
     lexicon: readonly LexiconTerm[],
     context: StoryContext | undefined,
     settings: StorySettings | undefined,
-    framing: Framing,
+    pictureGuidance: string,
 ): string {
     const words = lexiconGuidance(lexicon);
     const about = variableLines(variables);
@@ -332,7 +333,7 @@ function buildComposedPrompt(
         ...(words ? [words, ""] : []),
         readingLevelGuidance(readingLevel),
         "",
-        sceneNoteGuidance(framing),
+        pictureGuidance,
     ].join("\n");
 }
 
@@ -344,7 +345,7 @@ function buildPrompt(
     lexicon: readonly LexiconTerm[],
     steer: string | undefined,
     settings: StorySettings | undefined,
-    framing: Framing,
+    pictureGuidance: string,
 ): string {
     const about = variableLines(variables);
     const slotLines = slots
@@ -372,7 +373,7 @@ function buildPrompt(
         ...(words ? [words, ""] : []),
         readingLevelGuidance(readingLevel),
         "",
-        sceneNoteGuidance(framing),
+        pictureGuidance,
     ].join("\n");
 }
 
@@ -409,6 +410,12 @@ export type PagePlanOptions = {
      * for a Hard feeling Story, whose last Page is planned as it always was.
      */
     takeaway?: string | null;
+    /**
+     * What the pages become (SM17). A Film's page is a Shot: its words are
+     * capped short, its Scene Note keeps no Text Well, and the writer also
+     * writes a Motion Note. A Book when omitted.
+     */
+    medium?: "book" | "film";
 };
 
 /**
@@ -446,6 +453,7 @@ export function buildPagePlan(
     const lexicon = profile.lexicon ?? [];
     const takeaway = options.takeaway?.trim() || undefined;
     const lastIndex = skeleton.beats.length - 1;
+    const film = options.medium === "film";
 
     const pages = skeleton.beats.map((beat, index): PlannedPage => {
         const variant = chooseVariant(beat, profile.ageBand, available);
@@ -486,6 +494,9 @@ export function buildPagePlan(
             isBareSlot(variant.guidance) && steer !== undefined;
         const framing = framingFor(index + 1);
         const pageTakeaway = index === lastIndex ? takeaway : undefined;
+        const pictureGuidance = film
+            ? `${stillSceneNoteGuidance(framing)}\n\n${shotGuidance(profile.name)}`
+            : sceneNoteGuidance(framing);
 
         const prompt = composedPage
             ? buildComposedPrompt(
@@ -500,7 +511,7 @@ export function buildPagePlan(
                   lexicon,
                   options.context,
                   options.settings,
-                  framing,
+                  pictureGuidance,
               )
             : buildPrompt(
                   template,
@@ -510,7 +521,7 @@ export function buildPagePlan(
                   lexicon,
                   steer,
                   options.settings,
-                  framing,
+                  pictureGuidance,
               );
 
         return {

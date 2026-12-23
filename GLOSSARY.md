@@ -365,29 +365,54 @@ What "Film" meant before Films moved (ADR 0014).
 *Avoid*: Film, video edition, audiobook, slideshow
 
 **Film**:
-A Story told as a short watched thing rather than a read one: every Page's
-art moved by a Camera Move, its words on screen, its Narration spoken over
-it and an Ambience under it. Made from the same Profile, Character Sheet,
-Brief and Arc as a Book, by the same writer and illustrator, so the Hero is
-the same Hero — but through a separate flow with no Preview and no editing:
-a Guardian talks, confirms the Blueprint, chooses every setting including
-the Voice, and receives a finished Film. Nothing in it is generated as
-motion; only the camera moves. The Parent Letter is not in it. Sits in the
-Library beside the Books. Short (at most six pages) or full (at most
-twelve), like a Book.
+A Story told as generated motion, one Shot per Beat: each Shot's still moved
+by a video model following its Motion Note, its Narration spoken over it,
+the Cover a still with the title and a Camera Move. Made from the same
+Profile, Character Sheet, Brief, Arc and Storyline as a Book, by the same
+writer and illustrator, so the Hero is the same Hero. A Guardian confirms
+the Blueprint and every setting including the Voice, sees the Storyboard,
+presses Animate, watches the Film and accepts it; only then is it in the
+Library beside the Books, and nothing changes it afterwards. The Parent
+Letter is not in it. Short (six Shots) or full (twelve), like a Book.
+A Film made before Films moved is its Pages' art moved by a Camera Move; it
+stays in the Library and plays as it did (ADR 0014).
 *Avoid*: video, animation, clip, AI video, video edition
 
+**Shot**:
+One Beat of a Film: a still, a Motion Note, a Narration and a clip. Its
+words are short — about twenty at most, at the Child's Reading Level — so
+the Narration runs about eight seconds. Its still is drawn by the same
+illustrator from the Scene Note and the Character Sheet, at the Format's
+aspect, edge to edge: a Shot has no Text Well.
+*Avoid*: scene, clip, frame, page
+
+**Motion Note**:
+What moves in a Shot's still, written by the writer beside the Scene Note
+and editable on the Storyboard: one small action, only people already in
+the still, the camera fixed, nothing new entering the frame. Checked against
+the Child's Sensitivities like any other line. The only thing the video
+model is told; it is never given the Shot's words.
+*Avoid*: animation prompt, motion prompt, direction
+
+**Storyboard**:
+A Film's stills, words and Motion Notes, shown to the Guardian in order
+before any animation is paid for. Where a wrong picture is redrawn (within
+the illustration retry budget) and a Motion Note rewritten, for free. The
+Film waits here until the Guardian presses Animate.
+*Avoid*: preview, draft, contact sheet
+
 **Camera Move**:
-How the still art of one Page is moved on screen in a Film: a slow push, a
-drift, a settle. Chosen by rule from the Page's position and the Mood, never
+How a still is moved on screen: a Read-Along's Pages, a Film's Cover, and
+every Page of a Film made before Films moved: a slow push, a drift, a
+settle. Chosen by rule from the Page's position and the Mood, never
 by the agent and never told to the illustrator. Applied to the picture,
 never to the people in it.
 *Avoid*: animation, effect, Ken Burns
 
 **Narration**:
-The spoken reading of one Page of a Film, in the Voice chosen for it,
-generated once and kept with the Page like its art. Sets each Page's length
-on screen. A Guardian's own voice is a later thing (E8.2).
+The spoken reading of one Shot of a Film, or one Page of a Read-Along, in
+the Voice chosen for it, generated once and kept with it like its art. Sets
+its length on screen; for a Shot, the length its clip is animated for. A Guardian's own voice is a later thing (E8.2).
 *Avoid*: TTS, audio, voiceover
 
 **Form**:

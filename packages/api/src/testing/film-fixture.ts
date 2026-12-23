@@ -2,23 +2,28 @@ import { NARRATION_VOICES } from "@bramble/ai/voices";
 import type { Stitcher } from "@bramble/film";
 import type { FakeJobsOptions } from "@bramble/jobs";
 
+import { runAnimateFilm } from "../jobs/animateFilm";
 import { runGenerateFilm } from "../jobs/generateFilm";
-import { runRenderFilm } from "../jobs/renderFilm";
 import type { AuthedHarness } from "./fixtures";
 import {
     ALLOW,
+    fullPageTextOf,
+    pageTextOf,
+    promptFor,
+    sceneNoteOf,
     stubSafeStory,
+    STORY_ARC,
     STORY_BRIEF,
+    STORY_FULL_ARC,
     STORY_PROFILE,
     STORY_SITUATION,
 } from "./story-fixture";
 
 /**
- * A Film, end to end, for caller tests (FM4/FM6/FM7): a Child with a
+ * A Film, end to end, for caller tests (SM17–SM19): a Child with a
  * Character Sheet, a Conversation forked into a Film and confirmed on its
- * Blueprint, and both Film jobs run
- * inline the way `story/generate` runs in the Finalise tests — the
- * generation publishes the render, and the render runs on the spot.
+ * Blueprint, and both Film jobs run inline the way `story/generate` runs in
+ * the Finalise tests — drawing the Storyboard, then animating it.
  */
 
 /** The Conversation turn's prompt marker, for stubbing the agent's reply. */
@@ -49,7 +54,7 @@ export type FilmSettings = {
 
 export type FilmJobOptions = {
     /**
-     * The stitcher the render is handed, read at each run so a test can
+     * The stitcher the animation is handed, read at each run so a test can
      * swap in one that breaks. The harness's fake when absent.
      */
     stitcher?: () => Stitcher | undefined;
@@ -72,17 +77,17 @@ export function filmJobHandlers(
                     ai: h().context.ai,
                     cache: h().context.cache,
                     storage: h().context.storage,
-                    jobs: h().context.jobs,
                     notify: notify(),
                 },
                 payload,
                 step,
                 2,
             ),
-        "film/render": (payload, step) =>
-            runRenderFilm(
+        "film/animate": (payload, step) =>
+            runAnimateFilm(
                 {
                     db: h().db,
+                    ai: h().context.ai,
                     storage: h().context.storage,
                     cache: h().context.cache,
                     stitcher: options.stitcher?.() ?? h().stitcher,
@@ -172,13 +177,64 @@ export async function confirmedFilm(
     return started;
 }
 
-/** Makes the Film — generation, then the render — and reads where it is. */
-export async function makeFilm(
+/** The Motion Note one Shot comes back with. */
+export function motionNoteOf(beatId: string): string {
+    return `Ayla breathes slowly in the ${beatId} moment; nothing else moves.`;
+}
+
+/**
+ * Every model answer one clean Film drawing needs: a Book's, with each
+ * Shot's writer also returning its Motion Note. The page stubs replace the
+ * Book's under the same keys, so their moderation stubs still answer.
+ */
+export function stubSafeFilm(h: Pick<AuthedHarness, "ai">): void {
+    stubSafeStory(h);
+    for (const beat of STORY_ARC.beats) {
+        h.ai.stubText(promptFor(beat.id), {
+            narration: pageTextOf(beat.id),
+            sceneNote: sceneNoteOf(beat.id),
+            motionNote: motionNoteOf(beat.id),
+        });
+    }
+    STORY_FULL_ARC.beats.forEach((beat, index) => {
+        h.ai.stubText(promptFor(beat.id, "full"), {
+            narration: fullPageTextOf(beat.id),
+            sceneNote: `Ayla, page ${index + 1}, a quiet moment in the day.`,
+            motionNote: motionNoteOf(beat.id),
+        });
+    });
+}
+
+/** Draws the Film's Storyboard and reads where it is. */
+export async function drawStoryboard(
     h: AuthedHarness,
     childId: string,
     storyId: string,
 ) {
-    stubSafeStory(h);
+    stubSafeFilm(h);
     await h.caller.film.generate({ childId, storyId });
     return h.caller.film.get({ childId, storyId });
+}
+
+/** A Film drawn to its Storyboard and animated: waiting at review. */
+export async function animatedFilm(
+    h: AuthedHarness,
+    childId: string,
+    choices: Parameters<typeof confirmedFilm>[2] = {},
+): Promise<{ storyId: string; conversationId: string }> {
+    const started = await confirmedFilm(h, childId, choices);
+    await drawStoryboard(h, childId, started.storyId);
+    await h.caller.film.animate({ childId, storyId: started.storyId });
+    return started;
+}
+
+/** A Film made the whole way: drawn, animated, watched and accepted. */
+export async function makeFilm(
+    h: AuthedHarness,
+    childId: string,
+    choices: Parameters<typeof confirmedFilm>[2] = {},
+): Promise<{ storyId: string; filmId: string }> {
+    const { storyId } = await animatedFilm(h, childId, choices);
+    const { filmId } = await h.caller.film.accept({ childId, storyId });
+    return { storyId, filmId };
 }

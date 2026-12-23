@@ -49,7 +49,11 @@ import {
     preGenerationGate,
     type PreGenerationResult,
 } from "../safety";
-import { generateCover, illustratePage } from "./illustrateStory";
+import {
+    ensureMotionNote,
+    generateCover,
+    illustratePage,
+} from "./illustrateStory";
 import { pipeline } from "./pipeline";
 import { GateRejectedError, writePageText } from "./writePage";
 
@@ -203,6 +207,12 @@ export type LoadedStory = {
     hasCover: boolean;
     /** The Story Settings frozen on the Blueprint (ADR 0012), resolved. */
     settings: StorySettings;
+    /**
+     * What the pages become: a Book's Pages, or a Film's Shots (SM17),
+     * whose words are short, whose stills keep no Text Well and which each
+     * carry a Motion Note. Read from the Story's Form.
+     */
+    medium: "book" | "film";
     /**
      * The frozen Storyline's Takeaway (SM4), for the last Page's writer
      * alone. Null on a Hard feeling Story and on one frozen before SM3.
@@ -426,6 +436,7 @@ export async function generateStoryContent(
             hasParentLetter: row.parentLetter !== null,
             hasCover: row.coverKey !== null,
             settings: storySettings,
+            medium: row.form,
             takeaway: takeawayOf(row.blueprint?.storyline),
         } satisfies LoadedStory;
     })) as LoadedStory;
@@ -468,6 +479,7 @@ export async function generateStoryContent(
             context: loaded.context,
             settings: loaded.settings,
             takeaway: loaded.takeaway,
+            medium: loaded.medium,
         },
     );
 
@@ -529,12 +541,13 @@ export async function generateStoryContent(
         if (donePages.has(planned.pageNumber)) {
             return planned.pageNumber;
         }
-        const { text, sceneNote } = await writePageText(
+        const { text, sceneNote, motionNote } = await writePageText(
             ai,
             {
                 planned,
                 readingLevel: loaded.profile.readingLevel,
                 sensitivities: loaded.sensitivities,
+                medium: loaded.medium,
             },
             { requestId },
         );
@@ -545,6 +558,7 @@ export async function generateStoryContent(
             variantId: planned.variantId,
             text,
             sceneNote,
+            motionNote,
         });
         donePages.add(planned.pageNumber);
         await working(
@@ -579,6 +593,21 @@ export async function generateStoryContent(
         donePages.add(n);
         await imageStep(`illustration-${n}`, () => drawPage(planned));
         illustratedPages.add(n);
+        // A Shot whose writer left out its Motion Note gets one now, from
+        // the Scene Note its still was drawn from (SM17).
+        if (loaded.medium === "film") {
+            await textStep(`motion-note-${n}`, () =>
+                ensureMotionNote(
+                    services,
+                    {
+                        storyId,
+                        pageNumber: n,
+                        sensitivities: loaded.sensitivities,
+                    },
+                    { requestId },
+                ),
+            );
+        }
     };
 
     // S6: title, dedication and the Parent Letter, generated without

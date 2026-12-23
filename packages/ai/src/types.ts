@@ -1,7 +1,14 @@
 import type { ObjectLocation, StorageKey } from "@bramble/storage";
 import type { z } from "zod";
 
-import type { ImageRole, ModelRole, SpeechRole, TextRole } from "./roles";
+import type {
+    ImageRole,
+    ModelRole,
+    SpeechRole,
+    TextRole,
+    VideoResolution,
+    VideoRole,
+} from "./roles";
 
 /**
  * One provider call, recorded against the request that caused it.
@@ -21,6 +28,8 @@ export type ModelCallRecord = {
     imageCount: number | null;
     /** Characters of text sent to a speech model; what it is billed on. */
     characterCount: number | null;
+    /** Seconds of clip asked of a video model; what it is billed on. */
+    videoSeconds: number | null;
     /** USD, from the package's hand-updated rate table. Not billing truth. */
     estimatedCostUsd: number;
     attempts: number;
@@ -122,6 +131,50 @@ export type SpeakResult = {
     record: ModelCallRecord;
 };
 
+export type GenerateVideoInput = {
+    role: VideoRole;
+    /**
+     * The still the clip starts from, as a public or signed URL the
+     * provider can fetch. The video model is never given the Shot's words:
+     * text it is shown tends to be painted, so it is shown a picture.
+     */
+    startImageUrl: string;
+    /** What moves in the still (the Motion Note): the clip's only prompt. */
+    motionNote: string;
+    /** One of the bound model's supported lengths; anything else is refused. */
+    seconds: number;
+    /** One of the bound model's resolutions; anything else is refused. */
+    resolution: VideoResolution;
+    /**
+     * Where the clip is stored, always in the PRIVATE bucket: a Shot is
+     * Child content. The key is content-addressed and built in
+     * `@bramble/storage`.
+     */
+    destination: ObjectLocation;
+};
+
+export type GenerateVideoResult = {
+    /** A storage key, never a provider URL: provider URLs expire. */
+    key: StorageKey;
+    bucket: "private";
+    contentType: string;
+    /** The length asked for and billed. Audio in the clip, if any, is not wanted. */
+    seconds: number;
+    record: ModelCallRecord;
+};
+
+/**
+ * What a caller needs to know about the model a video role is bound to
+ * before it asks for a clip: which lengths it may ask for (a Shot's clip is
+ * rounded up to one) and the resolution the bake-off chose.
+ */
+export type BoundVideoModel = {
+    model: string;
+    resolution: VideoResolution;
+    lengths: readonly number[];
+    resolutions: readonly VideoResolution[];
+};
+
 /** Text generation. Returns validated structured output or a typed error. */
 export interface TextAi {
     generate<Schema extends z.ZodType>(
@@ -157,7 +210,25 @@ export interface SpeechAi {
 }
 
 /**
- * The dependency contract. Text, image and speech are independent
+ * Image-to-video: one still moved by a Motion Note. Slow (a minute or more
+ * a clip), so the real client goes through the provider's queue. Writes to
+ * object storage before returning.
+ *
+ * A refusal by the provider's moderation is an `AiError` of kind
+ * `content_refusal` (`isRefusal`), told apart from a failure so a caller can
+ * try a tamer Motion Note rather than the same one again.
+ */
+export interface VideoAi {
+    generate(
+        input: GenerateVideoInput,
+        context: CallContext,
+    ): Promise<GenerateVideoResult>;
+    /** The model and resolution a role is bound to, and what it supports. */
+    bound(role: VideoRole): BoundVideoModel;
+}
+
+/**
+ * The dependency contract. Text, image, speech and video are independent
  * interfaces on one object: they share cost accounting, retry policy,
  * timeout handling and the role registry, so splitting them would
  * duplicate all four.
@@ -165,6 +236,7 @@ export interface SpeechAi {
 export interface Ai extends SpeechAi {
     text: TextAi;
     image: ImageAi;
+    video: VideoAi;
     /** The model a role currently resolves to, for the health endpoint and tests. */
     resolve(role: ModelRole): string;
 }

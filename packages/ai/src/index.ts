@@ -2,11 +2,14 @@ export type { AiConfig, CreateAiOptions } from "./config";
 export {
     IMAGE_MODELS,
     SPEECH_MODELS,
+    VIDEO_MODELS,
     imageModel,
     speechModel,
+    videoModel,
     type ImageModelEntry,
     type ImageSizing,
     type SpeechModelEntry,
+    type VideoModelEntry,
 } from "./catalog";
 export { createAi } from "./create";
 export {
@@ -22,19 +25,23 @@ export {
     type FakeImageCall,
     type FakeSpeechCall,
     type FakeTextCall,
+    type FakeVideoCall,
 } from "./fake";
 export {
     DEFAULT_RATES,
     estimateImageCost,
     estimateSpeechCost,
     estimateTextCost,
+    estimateVideoCost,
     imageRateFor,
     isTextRole,
     speechRateFor,
+    videoRateFor,
     type ImageRate,
     type RateTable,
     type SpeechRate,
     type TextRate,
+    type VideoRate,
 } from "./cost";
 export {
     AI_CONCURRENCY,
@@ -48,6 +55,7 @@ export {
     DEFAULT_RETRY_POLICY,
     backoffDelayMs,
     classify,
+    isRefusal,
     withRetry,
     type FailureKind,
     type RetryPolicy,
@@ -57,6 +65,7 @@ export {
     IMAGE_ROLES,
     SPEECH_ROLES,
     TEXT_ROLES,
+    VIDEO_ROLES,
     resolveRegistry,
     type ImageBinding,
     type ImageRole,
@@ -67,14 +76,20 @@ export {
     type SpeechRole,
     type TextBinding,
     type TextRole,
+    type VideoBinding,
+    type VideoResolution,
+    type VideoRole,
 } from "./roles";
 export type {
     Ai,
+    BoundVideoModel,
     CallContext,
     GenerateImageInput,
     GenerateImageResult,
     GenerateTextInput,
     GenerateTextResult,
+    GenerateVideoInput,
+    GenerateVideoResult,
     ImageAi,
     ImageSize,
     ModelCallRecord,
@@ -84,7 +99,9 @@ export type {
     SpeechAi,
     TextAi,
     TextStreamEvent,
+    VideoAi,
 } from "./types";
+export { falVideoInput } from "./video-input";
 export {
     NARRATION_VOICES,
     narrationVoice,

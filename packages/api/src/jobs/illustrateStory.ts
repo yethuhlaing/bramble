@@ -10,15 +10,21 @@ import {
     framingFor,
     illustrationPrompt,
     IMAGE_SIZE_BY_FORMAT,
+    motionNoteFromScenePrompt,
+    motionNoteSchema,
     resolveStorySettings,
     sceneNoteFromTextPrompt,
     sceneNoteSchema,
+    stillPrompt,
+    type Sensitivities,
     type StorySettings,
 } from "@bramble/story";
 import { and, count, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { recordGenerationEvent } from "../generation-events";
+import { postGenerationGate } from "../safety";
+import { GateRejectedError } from "./writePage";
 
 /**
  * Scene art per Page and the Cover (S8, revised by ADR 0012).
@@ -43,6 +49,10 @@ import { recordGenerationEvent } from "../generation-events";
  * Art is Child content, so it goes to the PRIVATE bucket and is read through
  * signed URLs. Storage is content-addressed (F2): regeneration yields a new
  * key and the row is repointed; no object is ever overwritten.
+ *
+ * A Film's page is a Shot (SM17): the same illustrator, the same Character
+ * Sheet and Scene Note, but its still is drawn edge to edge with no Text
+ * Well, because the words are never printed over it.
  */
 
 export type IllustrateServices = {
@@ -170,18 +180,29 @@ export async function illustratePage(
         await db.update(page).set({ sceneNote }).where(eq(page.id, pageRow.id));
     }
 
+    const prompt =
+        storyRow.form === "film"
+            ? stillPrompt({
+                  shotNumber: args.pageNumber,
+                  shotCount: context.pageCount,
+                  sceneNote,
+                  settings,
+                  framing,
+                  attempt: args.attempt,
+              })
+            : illustrationPrompt({
+                  pageNumber: args.pageNumber,
+                  pageCount: context.pageCount,
+                  sceneNote,
+                  settings,
+                  framing,
+                  attempt: args.attempt,
+                  textPlacement: pageRow.textPlacement,
+              });
     const generated = await ai.image.generate(
         {
             role: "image.bulk",
-            prompt: illustrationPrompt({
-                pageNumber: args.pageNumber,
-                pageCount: context.pageCount,
-                sceneNote,
-                settings,
-                framing,
-                attempt: args.attempt,
-                textPlacement: pageRow.textPlacement,
-            }),
+            prompt,
             destination: {
                 entityType: "story",
                 tenantId: storyRow.childId,
@@ -275,4 +296,68 @@ export async function generateCover(
     });
 
     return { coverKey: generated.key };
+}
+
+/**
+ * A Shot's Motion Note, for one whose writer left it out (SM17): written by
+ * the text model from the Scene Note its still was drawn from, never from
+ * its words, and gated as every generated line is. A Shot that has one
+ * already is left as it is, so a resumed run never overwrites a Guardian's
+ * edit.
+ */
+export async function ensureMotionNote(
+    services: Pick<IllustrateServices, "db" | "ai">,
+    args: { storyId: string; pageNumber: number; sensitivities: Sensitivities },
+    ctx: { requestId: string },
+): Promise<void> {
+    const { db, ai } = services;
+    const [row] = await db
+        .select({
+            id: page.id,
+            motionNote: page.motionNote,
+            sceneNote: page.sceneNote,
+            childName: profileVersion.name,
+        })
+        .from(page)
+        .innerJoin(story, eq(story.id, page.storyId))
+        .innerJoin(
+            profileVersion,
+            eq(profileVersion.id, story.profileVersionId),
+        )
+        .where(
+            and(
+                eq(page.storyId, args.storyId),
+                eq(page.pageNumber, args.pageNumber),
+            ),
+        )
+        .limit(1);
+    if (!row) {
+        throw new Error(`Story ${args.storyId} has no page ${args.pageNumber}`);
+    }
+    if (row.motionNote) return;
+
+    const { value } = await ai.text.generate(
+        {
+            role: "text.bulk",
+            schema: z.object({ motionNote: motionNoteSchema }),
+            prompt: motionNoteFromScenePrompt({
+                childName: row.childName,
+                sceneNote:
+                    row.sceneNote ?? "the child, in the moment of this page",
+            }),
+        },
+        ctx,
+    );
+    const verdict = await postGenerationGate(
+        ai,
+        { text: value.motionNote, sensitivities: args.sensitivities },
+        ctx,
+    );
+    if (!verdict.ok) {
+        throw new GateRejectedError(verdict.reason);
+    }
+    await db
+        .update(page)
+        .set({ motionNote: value.motionNote })
+        .where(eq(page.id, row.id));
 }

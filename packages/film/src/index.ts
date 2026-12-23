@@ -32,9 +32,19 @@ export {
 export {
     COVER_SECONDS,
     CROSSFADE_SECONDS,
+    MAX_CLIP_SECONDS,
     MIN_PAGE_SECONDS,
     NARRATION_TAIL_SECONDS,
+    SHOT_TAIL_SECONDS,
+    clipLength,
     filmSeconds,
     pageSeconds,
+    type ClipLength,
 } from "./length";
-export type { AssembleRequest, ClipRequest, Probe, Stitcher } from "./stitcher";
+export type {
+    AssembleRequest,
+    ClipRequest,
+    Probe,
+    ShotRequest,
+    Stitcher,
+} from "./stitcher";

@@ -59,30 +59,27 @@ export const EVENTS = {
         }),
     }),
     /**
-     * Make a Film from a Film Story's frozen Blueprint (ADR 0013): the same
-     * generation as a Book's, then a baked frame and a Narration per Page,
-     * then `film/render`. Published by `film.generate` (FM4); handled by the
-     * Film generation job (FM5). Progress is published under the Story id.
+     * Draw a Film Story's Storyboard from its frozen Blueprint (SM17, ADR
+     * 0014): the same writing and drawing as a Book's, one Shot per Beat —
+     * short words, a still with no Text Well, a Motion Note — then the
+     * Story waits at Storyboard for the Guardian. Published by
+     * `film.generate` once the Storyboard charge has landed. Progress is
+     * published under the Story id.
      */
     "film/generate": eventType("film/generate", {
         schema: z.object({
             requestId,
             storyId: z.string().min(1),
-            /**
-             * Resolved where there is a session, as a Book's render is: a
-             * free-tier Film's frames are stamped (ADR 0004). The job has
-             * no session to ask, so the answer rides on the event.
-             */
-            watermark: z.boolean(),
         }),
     }),
     /**
-     * Stitch a Film from its baked frames and Narration (ADR 0013), after
-     * `film/generate` has made every one of them. Published by the Film
-     * generation job (FM5); handled by the render job (FM6). Progress is
-     * published under the Story id, the same channel generation used.
+     * Animate a Film from its Storyboard (SM19): a Narration and a
+     * generated clip per Shot, assembled with the Cover, then the Story
+     * waits at review. Published by `film.animate` once the Animate charge
+     * has landed. Progress is published under the Story id, the channel the
+     * drawing used.
      */
-    "film/render": eventType("film/render", {
+    "film/animate": eventType("film/animate", {
         schema: z.object({
             requestId,
             storyId: z.string().min(1),
@@ -145,7 +142,7 @@ const assertEveryEventCarriesRequestId: {
     "story/generate": true,
     "story/edit": true,
     "film/generate": true,
-    "film/render": true,
+    "film/animate": true,
     "book/render-editions": true,
     "book/read-along": true,
 };

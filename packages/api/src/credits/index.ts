@@ -493,13 +493,19 @@ class NothingToRefund extends Error {}
  * on Bramble's side — in the same transaction as the caller's statements
  * that record the failure. With nothing owed, the statements are run on
  * their own. Keyed by the spend, so a re-run gives nothing back twice.
+ *
+ * `product` narrows it to one kind of charge: a Film's failed animation
+ * gives back the Animate charge and keeps the Storyboard's (SM19).
  */
 export async function refundAllOn(
     db: Database,
     subjectId: string,
     alongside: readonly Alongside[],
+    product?: Product,
 ): Promise<number> {
-    const owed = await unrefundedSpendsOn(db, subjectId);
+    const owed = (await unrefundedSpendsOn(db, subjectId)).filter(
+        (spent) => product === undefined || spent.reason === product,
+    );
     if (owed.length === 0) {
         if (alongside.length > 0) {
             await db.batch(alongside as [Alongside, ...Alongside[]]);

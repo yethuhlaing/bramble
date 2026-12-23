@@ -26,6 +26,11 @@ export type FilmChoices = {
     ambience: boolean;
 };
 
+/** A Film's Storyboard: its Shots, redraws left, and Animate's price (SM18). */
+export type StoryboardView = inferProcedureOutput<
+    AppRouter["film"]["storyboard"]
+>;
+
 /** A made Film as the player and the shelf see it (`film.getFilm`, FM7). */
 export type MadeFilm = inferProcedureOutput<AppRouter["film"]["getFilm"]>;
 

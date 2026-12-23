@@ -1,5 +1,11 @@
 import { filmSeconds } from "./length";
-import type { AssembleRequest, ClipRequest, Probe, Stitcher } from "./stitcher";
+import type {
+    AssembleRequest,
+    ClipRequest,
+    Probe,
+    ShotRequest,
+    Stitcher,
+} from "./stitcher";
 
 /**
  * In-memory `Stitcher` for tests. Implements the same interface as the
@@ -22,6 +28,7 @@ export type FakeStitcherOptions = {
 export type FakeStitcher = Stitcher & {
     readonly calls: {
         readonly clips: ReadonlyArray<ClipRequest>;
+        readonly shots: ReadonlyArray<ShotRequest>;
         readonly assembles: ReadonlyArray<AssembleRequest>;
         readonly probes: number;
     };
@@ -57,6 +64,7 @@ export function createFakeStitcher(
 ): FakeStitcher {
     const hasAudio = options.hasAudio ?? true;
     const clips: ClipRequest[] = [];
+    const shots: ShotRequest[] = [];
     const assembles: AssembleRequest[] = [];
     let probes = 0;
     let forced: Partial<Probe> | null = null;
@@ -65,6 +73,9 @@ export function createFakeStitcher(
         calls: {
             get clips() {
                 return clips;
+            },
+            get shots() {
+                return shots;
             },
             get assembles() {
                 return assembles;
@@ -80,6 +91,14 @@ export function createFakeStitcher(
                 move: request.move,
                 format: request.format,
                 narrated: Boolean(request.narration),
+            });
+        },
+        async shot(request) {
+            shots.push(request);
+            return encode("clip", {
+                seconds: request.seconds,
+                size: request.scaleTo,
+                narrated: true,
             });
         },
         async assemble(request) {
@@ -107,6 +126,7 @@ export function createFakeStitcher(
         },
         reset() {
             clips.length = 0;
+            shots.length = 0;
             assembles.length = 0;
             probes = 0;
             forced = null;

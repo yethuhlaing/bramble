@@ -8,11 +8,13 @@
 export const TEXT_ROLES = ["text.bulk", "text.quality", "text.guard"] as const;
 export const IMAGE_ROLES = ["image.reference", "image.bulk"] as const;
 export const SPEECH_ROLES = ["audio.narration"] as const;
+export const VIDEO_ROLES = ["video.motion"] as const;
 
 export type TextRole = (typeof TEXT_ROLES)[number];
 export type ImageRole = (typeof IMAGE_ROLES)[number];
 export type SpeechRole = (typeof SPEECH_ROLES)[number];
-export type ModelRole = TextRole | ImageRole | SpeechRole;
+export type VideoRole = (typeof VIDEO_ROLES)[number];
+export type ModelRole = TextRole | ImageRole | SpeechRole | VideoRole;
 
 export type TextBinding = {
     provider: "google";
@@ -32,10 +34,27 @@ export type SpeechBinding = {
     model: string;
 };
 
+/** The output resolutions the video candidates are offered at. */
+export type VideoResolution = "480p" | "720p" | "768p" | "1080p";
+
+/**
+ * A video model is chosen together with the resolution it is run at: the
+ * bake-off judges a model at a resolution, and the price follows both. So
+ * both live in the binding, and a swap is still one line.
+ */
+export type VideoBinding = {
+    provider: "fal";
+    /** fal endpoint identifier, e.g. "minimax/h3-max-turbo/image-to-video". */
+    model: string;
+    /** Generated low and scaled up by the stitcher (spec 66). */
+    resolution: VideoResolution;
+};
+
 export type Registry = {
     text: Record<TextRole, TextBinding>;
     image: Record<ImageRole, ImageBinding>;
     speech: Record<SpeechRole, SpeechBinding>;
+    video: Record<VideoRole, VideoBinding>;
 };
 
 /**
@@ -74,6 +93,17 @@ export const DEFAULT_REGISTRY: Registry = {
             model: "eleven_multilingual_v2",
         },
     },
+    video: {
+        // One clip per Shot of a Film. PROVISIONAL: the cheapest candidate
+        // in the video catalogue, bound before the bake-off has judged it.
+        // Rebind to the winner recorded under "Result" in
+        // .scratch/story-and-motion/SM15-bake-off.md (model and resolution).
+        "video.motion": {
+            provider: "fal",
+            model: "minimax/h3-max-turbo/image-to-video",
+            resolution: "480p",
+        },
+    },
 };
 
 /**
@@ -90,6 +120,7 @@ export function resolveRegistry(overrides: RegistryOverrides = {}): Registry {
         text: { ...DEFAULT_REGISTRY.text },
         image: { ...DEFAULT_REGISTRY.image },
         speech: { ...DEFAULT_REGISTRY.speech },
+        video: { ...DEFAULT_REGISTRY.video },
     };
 
     for (const role of TEXT_ROLES) {
@@ -109,6 +140,12 @@ export function resolveRegistry(overrides: RegistryOverrides = {}): Registry {
                 ...resolved.speech[role],
                 model: override,
             };
+    }
+
+    for (const role of VIDEO_ROLES) {
+        const override = overrides[role];
+        if (override)
+            resolved.video[role] = { ...resolved.video[role], model: override };
     }
 
     return resolved;

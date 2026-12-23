@@ -95,14 +95,21 @@ export const skeletonVersion = pgTable(
 
 /**
  * ADR 0002: draft → generating → ready_for_review → finalised, ↘ failed.
- * A Film (ADR 0013) has no Preview and no Finalise: draft → generating →
- * film_ready, ↘ failed. `film_ready` means its `film` row exists.
+ *
+ * A Film (ADR 0014) is drawn, then waits twice for the Guardian:
+ * draft → generating (drawing) → storyboard → animating → film_review →
+ * film_ready (finished), ↘ failed. `storyboard` and `film_review` wait for
+ * the Guardian; `film_ready` means its `film` row exists. A Camera-Move
+ * Film made before SM17 went straight from generating to film_ready.
  */
 export const STORY_STATUSES = [
     "draft",
     "generating",
     "ready_for_review",
     "finalised",
+    "storyboard",
+    "animating",
+    "film_review",
     "film_ready",
     "failed",
 ] as const;
@@ -250,37 +257,44 @@ export type StoryBlueprint = {
 };
 
 /**
- * What the Film generation job (FM5, ADR 0013) made of a Story beyond its
- * Pages: the Cover's baked frame, whether the frames carry the free-tier
- * watermark, and what a Book has that the Film leaves out. Null on a Book,
- * and on a Film Story until its frames are baked. The render job reads it
- * and freezes it into the `film` row (FM6).
+ * What animating a Film (SM19) made of its Story beyond its Shots: the
+ * Cover's baked frame, the Book's back matter the Film leaves out, and the
+ * assembled Film the Guardian reviews before accepting it. Null until the
+ * Film is cut; on accept it is frozen into the `film` row.
+ *
+ * Camera-Move Films made before SM17 wrote an older shape here; nothing
+ * reads it any more — their `film` rows carry everything they are.
  */
 export type StoryFilmContent = {
     /** Private-bucket key of the Cover's frame: title over the art. */
     coverFrameKey: string;
-    /** Whether every frame was stamped (ADR 0004); the render records it. */
-    watermark: boolean;
     /**
      * The Book's back matter the Film does not carry. The Parent Letter is
      * written and stored exactly as a Book's — a Guardian may still read
      * it — but it is for the Guardian, never on the Child's screen.
      */
     excluded: Array<"parent_letter">;
+    /** The assembled mp4 in the private bucket, and its measured length. */
+    cut: { storageKey: string; durationSeconds: number };
 };
 
 /**
- * A Page's Film assets (FM5): its baked frame and its spoken Narration,
- * both in the private bucket under the Child's prefix, and the Narration's
- * measured length, which sets how long the Page stays on screen. Null on a
- * Book's Page; filled step by step on a Film's, so a resumed run keeps what
- * an earlier one spoke.
+ * A Shot's motion assets (SM19), on its Page row: the spoken Narration and
+ * its measured length, and the clip the video model animated, all in the
+ * private bucket under the Child's prefix. Filled step by step, so a
+ * resumed run keeps what an earlier one made. Null until animated.
+ *
+ * `frameKey` is a Camera-Move Film's baked frame, from before SM17.
  */
 export type PageFilmContent = {
     frameKey?: string;
     narrationKey?: string;
     /** Measured from the audio, never estimated. */
     narrationSeconds?: number;
+    /** The generated clip, as the video model returned it. */
+    clipKey?: string;
+    /** The length the clip was animated for, from the clip-length rule. */
+    clipSeconds?: number;
 };
 
 /**
@@ -381,7 +395,7 @@ export const story = pgTable(
          * the reader and every Edition set it over the Cover's Text Well.
          */
         coverSceneNote: text("cover_scene_note"),
-        /** What the Film job made beyond the Pages (FM5). Null on a Book. */
+        /** What animating made beyond the Shots (SM19). Null on a Book. */
         filmContent: jsonb("film_content").$type<StoryFilmContent>(),
         /**
          * The failed Film Story this one tries again (FM6, ADR 0013):
@@ -456,7 +470,13 @@ export const page = pgTable(
             .$type<TextPlacement>()
             .notNull()
             .default("bottom"),
-        /** This Page's frame and Narration on a Film (FM5). Null on a Book. */
+        /**
+         * The Motion Note (SM17): what moves in this Shot's still, written
+         * by the writer beside the Scene Note and editable on the
+         * Storyboard. Null on a Book's Page.
+         */
+        motionNote: text("motion_note"),
+        /** This Shot's Narration and clip on a Film (SM19). Null on a Book. */
         filmContent: jsonb("film_content").$type<PageFilmContent>(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")

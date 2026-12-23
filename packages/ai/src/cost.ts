@@ -1,5 +1,12 @@
-import { imageModel, speechModel } from "./catalog";
-import type { ImageRole, ModelRole, SpeechRole, TextRole } from "./roles";
+import { imageModel, speechModel, videoModel } from "./catalog";
+import type {
+    ImageRole,
+    ModelRole,
+    SpeechRole,
+    TextRole,
+    VideoResolution,
+    VideoRole,
+} from "./roles";
 
 /**
  * Hand-updated rate table.
@@ -25,10 +32,14 @@ export type ImageRate =
 /** ElevenLabs bills per character of input text, whatever the audio length. */
 export type SpeechRate = { unit: "character"; usd: number };
 
+/** fal bills a clip per second of video, at a price set by its resolution. */
+export type VideoRate = { unit: "second"; usd: number };
+
 export type RateTable = {
     text: Record<TextRole, TextRate>;
     image: Record<ImageRole, ImageRate>;
     speech: Record<SpeechRole, SpeechRate>;
+    video: Record<VideoRole, VideoRate>;
 };
 
 export const DEFAULT_RATES: RateTable = {
@@ -52,6 +63,11 @@ export const DEFAULT_RATES: RateTable = {
         // Eleven Multilingual v2: one credit per character, at the Creator
         // plan's $22 per 100k credits. See `catalog.ts`; December 2026.
         "audio.narration": { unit: "character", usd: 0.00022 },
+    },
+    video: {
+        // MiniMax H3 Max Turbo at 480p. Only used for a bound model or a
+        // resolution missing from the catalogue (`videoRateFor`).
+        "video.motion": { unit: "second", usd: 0.025 },
     },
 };
 
@@ -110,6 +126,37 @@ export function estimateSpeechCost(
     rates: RateTable = DEFAULT_RATES,
 ): number {
     return usage.characters * speechRateFor(role, usage.model, rates).usd;
+}
+
+/**
+ * The rate for a video call: the catalogue's price for the bound model at
+ * the resolution asked for, with the same catalogue-first rule as images;
+ * the role's rate otherwise.
+ */
+export function videoRateFor(
+    role: VideoRole,
+    model: string | undefined,
+    resolution: VideoResolution,
+    rates: RateTable = DEFAULT_RATES,
+): VideoRate {
+    const listed = model
+        ? videoModel(model)?.price.usdByResolution[resolution]
+        : undefined;
+    return listed !== undefined
+        ? { unit: "second", usd: listed }
+        : rates.video[role];
+}
+
+/** A clip costs its length times the bound model's price per second. */
+export function estimateVideoCost(
+    role: VideoRole,
+    usage: { seconds: number; model?: string; resolution: VideoResolution },
+    rates: RateTable = DEFAULT_RATES,
+): number {
+    return (
+        usage.seconds *
+        videoRateFor(role, usage.model, usage.resolution, rates).usd
+    );
 }
 
 export function isTextRole(role: ModelRole): role is TextRole {

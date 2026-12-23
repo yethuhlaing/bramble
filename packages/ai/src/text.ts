@@ -73,6 +73,7 @@ export function createTextAi(deps: CreateTextAiDependencies): TextAi {
                     outputTokens: null,
                     imageCount: null,
                     characterCount: null,
+                    videoSeconds: null,
                     estimatedCostUsd: 0,
                     attempts,
                     ...partial,
@@ -157,6 +158,7 @@ export function createTextAi(deps: CreateTextAiDependencies): TextAi {
                     outputTokens: null,
                     imageCount: null,
                     characterCount: null,
+                    videoSeconds: null,
                     estimatedCostUsd: 0,
                     // One attempt, always: see the interface note on retry.
                     attempts: 1,

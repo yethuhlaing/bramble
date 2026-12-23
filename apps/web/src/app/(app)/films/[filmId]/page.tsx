@@ -5,17 +5,23 @@ import { notFound, redirect } from "next/navigation";
 import DownloadFilmButton from "@/components/films/download-film-button";
 import { FilmPlayer } from "@/components/films/film-player";
 import FilmStopped from "@/components/films/film-stopped";
+import Storyboard from "@/components/films/storyboard";
 import GeneratingScene from "@/components/stories/generating-scene";
 import { conversationHref } from "@/components/chrome/nav";
 import { PageHeading, PageShell } from "@/components/chrome/page";
-import { conversationOfFilmStory, loadFilmPage } from "@/server/film";
+import {
+    conversationOfFilmStory,
+    loadFilmPage,
+    loadStoryboard,
+} from "@/server/film";
 
 export const metadata = {
     title: "Your film",
 };
 
 /**
- * One Film's own screen (ADR 0013): the wait, the failure, or the player.
+ * One Film's own screen (ADR 0014): the wait while its Storyboard is drawn,
+ * the Storyboard, the failure, or the player.
  *
  * A route rather than a step in the Home's flow because making a Film outlives
  * the tab that started it. The id is the Story's while it is being made and
@@ -99,6 +105,16 @@ export default async function FilmPage({
                 childId={childId}
                 title={story.title}
                 initial={{ written: [], illustrated: [], cover: false }}
+            />
+        );
+    }
+
+    if (story.status === "storyboard") {
+        return (
+            <Storyboard
+                childId={childId}
+                storyId={story.id}
+                initial={await loadStoryboard(childId, story.id)}
             />
         );
     }

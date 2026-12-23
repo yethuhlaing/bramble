@@ -5,12 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { balance, spend } from "../credits";
 import { runGenerateStory } from "../jobs/generateStory";
-import {
-    confirmedFilm,
-    createFilmChild,
-    filmJobHandlers,
-    makeFilm,
-} from "../testing/film-fixture";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import {
     ALLOW,
@@ -249,20 +243,5 @@ describe("A Book costs Credits (SM10)", () => {
             balance: 20,
             shortBy: 20,
         });
-    });
-
-    it("starts and renders a Film as before, with no ledger rows", async () => {
-        h = await createAuthedHarness({
-            credits: 0,
-            jobHandlers: filmJobHandlers(() => h),
-        });
-        const childId = await createFilmChild(h);
-        const { storyId } = await confirmedFilm(h, childId);
-
-        const made = await makeFilm(h, childId, storyId);
-
-        expect(made.status).toBe("film_ready");
-        expect(await ledgerOn(storyId)).toHaveLength(0);
-        expect(await balance(h.db, h.userId)).toBe(20);
     });
 });

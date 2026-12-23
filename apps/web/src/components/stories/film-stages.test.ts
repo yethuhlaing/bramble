@@ -3,11 +3,10 @@ import { describe, expect, it } from "vitest";
 import { filmMoment, filmStages } from "./film-stages";
 
 /**
- * The generating scene's one piece of logic for a Film: which of the four
- * stages — writing, drawing, narrating, filming — the job is in, read from
- * the progress event. The job's own account is the truth; this only
- * positions it. The expected values are the spec's (FM5/FM6: stages
- * `writing`, `drawing`, `narrating`, `filming`, under the Story id).
+ * The generating scene's one piece of logic for a Film: which of the two
+ * stages a Storyboard is drawn in — writing, then drawing (SM17) — read
+ * from the progress event. The job's own account is the truth; this only
+ * positions it.
  */
 
 const lit = (stages: ReturnType<typeof filmStages>) =>
@@ -16,16 +15,11 @@ const lit = (stages: ReturnType<typeof filmStages>) =>
     );
 
 describe("filmStages", () => {
-    it("lights Writing before the plan has a page count", () => {
-        expect(lit(filmStages(undefined))).toEqual([
-            "Writing*",
-            "Drawing",
-            "Narrating",
-            "Filming",
-        ]);
+    it("lights Writing before the plan has a shot count", () => {
+        expect(lit(filmStages(undefined))).toEqual(["Writing*", "Drawing"]);
     });
 
-    it("moves to Drawing once every page is written", () => {
+    it("moves to Drawing once every shot is written", () => {
         expect(
             lit(
                 filmStages({
@@ -35,34 +29,7 @@ describe("filmStages", () => {
                     cover: false,
                 }),
             ),
-        ).toEqual(["Writing✓", "Drawing*", "Narrating", "Filming"]);
-    });
-
-    it("moves to Narrating once the pages and the cover are drawn", () => {
-        expect(
-            lit(
-                filmStages({
-                    pageCount: 2,
-                    written: [1, 2],
-                    illustrated: [1, 2],
-                    cover: true,
-                }),
-            ),
-        ).toEqual(["Writing✓", "Drawing✓", "Narrating*", "Filming"]);
-    });
-
-    it("moves to Filming once every page is narrated", () => {
-        expect(
-            lit(
-                filmStages({
-                    pageCount: 2,
-                    written: [1, 2],
-                    illustrated: [1, 2],
-                    cover: true,
-                    narrated: [1, 2],
-                }),
-            ),
-        ).toEqual(["Writing✓", "Drawing✓", "Narrating✓", "Filming*"]);
+        ).toEqual(["Writing✓", "Drawing*"]);
     });
 
     it("trusts the job's own stage over the counts", () => {
@@ -70,16 +37,16 @@ describe("filmStages", () => {
             lit(
                 filmStages({
                     pageCount: 2,
-                    written: [1, 2],
+                    written: [1],
                     illustrated: [],
                     cover: false,
-                    stage: "filming",
+                    stage: "drawing",
                 }),
             ),
-        ).toEqual(["Writing✓", "Drawing✓", "Narrating✓", "Filming*"]);
+        ).toEqual(["Writing✓", "Drawing*"]);
     });
 
-    it("marks every stage done when the film is made", () => {
+    it("marks both stages done once every still and the cover are drawn", () => {
         expect(
             lit(
                 filmStages({
@@ -87,11 +54,9 @@ describe("filmStages", () => {
                     written: [1, 2],
                     illustrated: [1, 2],
                     cover: true,
-                    narrated: [1, 2],
-                    filmed: true,
                 }),
             ),
-        ).toEqual(["Writing✓", "Drawing✓", "Narrating✓", "Filming✓"]);
+        ).toEqual(["Writing✓", "Drawing✓"]);
     });
 });
 
@@ -101,19 +66,11 @@ describe("filmMoment", () => {
             "Sharpening the pencils.",
         );
         expect(filmMoment("running", "page 2 of 6")).toBe(
-            "Writing page 2 of 6.",
+            "Writing shot 2 of 6.",
         );
         expect(filmMoment("running", "illustration 3 of 6")).toBe(
-            "Drawing picture 3 of 6.",
+            "Drawing still 3 of 6.",
         );
-        expect(filmMoment("running", "narration 4 of 6")).toBe(
-            "Reading page 4 of 6 aloud.",
-        );
-        expect(filmMoment("running", "clip 1 of 6")).toBe(
-            "Filming page 1 of 6.",
-        );
-        expect(filmMoment("running", "assemble")).toBe(
-            "Putting the pages together.",
-        );
+        expect(filmMoment("running", "cover")).toBe("Drawing the cover.");
     });
 });

@@ -2,8 +2,10 @@ import type { Ai } from "@bramble/ai";
 import {
     authoredText,
     checkReadingLevel,
+    motionNoteSchema,
     renderPageText,
     sceneNoteSchema,
+    shotLengthViolation,
     WRITER_SYSTEM,
     type PlannedPage,
     type ReadingLevel,
@@ -26,6 +28,10 @@ import { postGenerationGate } from "../safety";
  * for again with the rules it broke quoted back; the result goes through
  * the post-generation gate before it is handed back. Nothing here touches
  * the database: the caller decides where the words go.
+ *
+ * A Film's page is a Shot (SM17): its words are held to the Shot's word
+ * cap the same way, as one more rule a draft can break, and the writer
+ * also returns a Motion Note, gated with the rest.
  */
 
 /**
@@ -35,7 +41,12 @@ import { postGenerationGate } from "../safety";
  */
 export const READING_LEVEL_ATTEMPTS = 3;
 
-export type WrittenPage = { text: string; sceneNote: string | null };
+export type WrittenPage = {
+    text: string;
+    sceneNote: string | null;
+    /** A Film Shot's Motion Note; null on a Book, or when the writer left it out. */
+    motionNote: string | null;
+};
 
 export async function writePageText(
     ai: Ai,
@@ -49,10 +60,13 @@ export async function writePageText(
          * plan's page, written with the correction applied.
          */
         instruction?: string;
+        /** A Film's page is a Shot: short words and a Motion Note. */
+        medium?: "book" | "film";
     },
     ctx: { requestId: string },
 ): Promise<WrittenPage> {
     const { planned, readingLevel, sensitivities } = input;
+    const film = input.medium === "film";
     const schema = z.object({
         ...Object.fromEntries(
             planned.slots.map((slot) => [slot.name, z.string().min(1)]),
@@ -60,8 +74,9 @@ export async function writePageText(
         // The Scene Note (ADR 0012): what the illustrator is told. Written
         // here, alongside the words, so no second call. Optional only so a
         // model that drops it costs one small call at illustration time
-        // rather than the page.
+        // rather than the page. A Shot's Motion Note likewise.
         sceneNote: sceneNoteSchema.optional(),
+        ...(film ? { motionNote: motionNoteSchema.optional() } : {}),
     });
     // The Child's topics to avoid, told up front so the page is written
     // around them rather than written and then refused by the gate. Topics
@@ -85,6 +100,7 @@ export async function writePageText(
     // exhausted budget fails, with the concrete rule.
     let text = "";
     let sceneNote: string | null = null;
+    let motionNote: string | null = null;
     let violations: string[] = [];
     for (let attempt = 1; attempt <= READING_LEVEL_ATTEMPTS; attempt += 1) {
         const { value } = await ai.text.generate(
@@ -100,37 +116,48 @@ export async function writePageText(
             },
             ctx,
         );
-        const { sceneNote: note, ...fills } = value;
+        const {
+            sceneNote: note,
+            motionNote: motion,
+            ...fills
+        } = value as Record<string, string | undefined>;
         sceneNote = note ?? null;
-        text = renderPageText(planned, fills);
+        motionNote = motion ?? null;
+        const filled = fills as Record<string, string>;
+        text = renderPageText(planned, filled);
         // Measured on what the model wrote, not on the rendered Page: the
         // template around the slots is fixed and chosen by Age Band, so a
         // cap it breaks repeats identically on every attempt (ADR 0003).
         const report = checkReadingLevel(
-            authoredText(planned, fills),
+            authoredText(planned, filled),
             readingLevel,
         );
-        if (report.ok) {
-            violations = [];
-            break;
-        }
-        violations = report.violations;
+        const tooLong = film ? shotLengthViolation(text) : null;
+        violations = [
+            ...(report.ok ? [] : report.violations),
+            ...(tooLong ? [tooLong] : []),
+        ];
+        if (violations.length === 0) break;
     }
     if (violations.length > 0) {
         throw new ReadingLevelViolationError(readingLevel, violations);
     }
 
     // S14 gate 2: a not-ok output is discarded, never persisted. The Scene
-    // Note goes through the same gate: it steers a picture a Child will see.
+    // Note and the Motion Note go through the same gate: they steer a
+    // picture a Child will see, and how it moves.
     const verdict = await postGenerationGate(
         ai,
-        { text: sceneNote ? `${text}\n${sceneNote}` : text, sensitivities },
+        {
+            text: [text, sceneNote, motionNote].filter(Boolean).join("\n"),
+            sensitivities,
+        },
         ctx,
     );
     if (!verdict.ok) {
         throw new GateRejectedError(verdict.reason);
     }
-    return { text, sceneNote };
+    return { text, sceneNote, motionNote };
 }
 
 /** A safety gate said no: the outcome is "refused", not an error. */

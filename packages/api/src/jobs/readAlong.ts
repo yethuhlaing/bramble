@@ -30,7 +30,7 @@ import {
     readAlongSubject,
 } from "../read-along";
 import { nonRetryingStep, PROGRESS_TTL_SECONDS } from "./generateStory";
-import { renderRejected, stitchFromFrames, type ClipUnit } from "./stitch";
+import { renderRejected, stitch, type ClipUnit } from "./stitch";
 
 /**
  * The Read-Along job (SM7, ADR 0014): a finalised Book read aloud as a
@@ -39,7 +39,7 @@ import { renderRejected, stitchFromFrames, type ClipUnit } from "./stitch";
  * Made only from the Book's frozen content — no new art and no new text:
  * one baked frame per Page with its words in the Text Well, one Narration
  * per Page in the Voice, the Cover as a Film opens on it, then the same
- * stitch a Film's Pages go through (`stitchFromFrames`). No Ambience: the
+ * stitch a Film goes through (`stitch`). No Ambience: the
  * request carries a Voice only.
  *
  * A made Read-Along is one `edition` row, written once and never updated.
@@ -286,7 +286,7 @@ export async function runReadAlong(
             })),
         ];
 
-        const { storageKey, durationSeconds } = await stitchFromFrames(
+        const { storageKey, durationSeconds } = await stitch(
             { storage, stitcher },
             step,
             {

@@ -77,7 +77,7 @@ import {
 } from "../storyline";
 import { auditBlueprint, composePlan, engineProfileFrom } from "../composer";
 import { quote, spend, spendCountOn } from "../credits";
-import { bookProduct, priceOf } from "../credits/prices";
+import { bookProduct, filmPrice, priceOf } from "../credits/prices";
 import { childProcedure } from "../procedures/child";
 import { RETRY_BUDGETS, resolveTier } from "../tier";
 import { router } from "../index";
@@ -703,14 +703,27 @@ export const storyRouter = router({
                 }),
                 /**
                  * What making it as a Book costs and what the Guardian has
-                 * (SM10), shown before they confirm. A Film is not charged
-                 * by this door yet.
+                 * (SM10), shown before they confirm.
                  */
                 cost: await quote(
                     ctx.db,
                     ctx.session.user.id,
                     bookProduct(input.kind),
                 ),
+                /**
+                 * What making it as a Film costs (SM17): the Storyboard
+                 * part against the balance, the Animate part, and the two
+                 * together, so the split is read before the choice.
+                 */
+                filmCost: {
+                    storyboard: await quote(
+                        ctx.db,
+                        ctx.session.user.id,
+                        filmPrice(input.kind).storyboard,
+                    ),
+                    animate: priceOf(filmPrice(input.kind).animate),
+                    total: filmPrice(input.kind).total,
+                },
             };
         }),
 

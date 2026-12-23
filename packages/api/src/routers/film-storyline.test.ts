@@ -6,7 +6,7 @@ import {
     confirmedFilm,
     createFilmChild,
     filmJobHandlers,
-    makeFilm,
+    drawStoryboard,
 } from "../testing/film-fixture";
 import { createAuthedHarness, type AuthedHarness } from "../testing/fixtures";
 import { promptFor, STORY_ARC } from "../testing/story-fixture";
@@ -71,7 +71,7 @@ describe("film router — the Storyline (SM3, SM4)", () => {
             locked: false,
         });
 
-        await makeFilm(h, childId, storyId);
+        await drawStoryboard(h, childId, storyId);
         expect((await frozen(storyId))?.storyline).toEqual(
             shown.blueprint.storyline,
         );
@@ -92,7 +92,7 @@ describe("film router — the Storyline (SM3, SM4)", () => {
         const childId = await createFilmChild(h);
         const { storyId } = await plannedFilm(childId, "separation");
 
-        await makeFilm(h, childId, storyId);
+        await drawStoryboard(h, childId, storyId);
         expect((await frozen(storyId))?.storyline).toMatchObject({
             shape: "hard_feeling",
             takeaway: null,

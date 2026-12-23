@@ -5,6 +5,7 @@ import {
     estimateImageCost,
     estimateSpeechCost,
     estimateTextCost,
+    estimateVideoCost,
     DEFAULT_RATES,
 } from "./cost";
 import { AiError, AiParseError, type FailureKind } from "./retry";
@@ -12,6 +13,7 @@ import {
     resolveRegistry,
     type ModelRole,
     type RegistryOverrides,
+    type VideoResolution,
 } from "./roles";
 import { seedOf, synthesise } from "./synthesise";
 import type {
@@ -21,6 +23,8 @@ import type {
     GenerateImageResult,
     GenerateTextInput,
     GenerateTextResult,
+    GenerateVideoInput,
+    GenerateVideoResult,
     ImageSize,
     ModelCallRecord,
     ModelCallSink,
@@ -28,6 +32,7 @@ import type {
     SpeakResult,
     TextStreamEvent,
 } from "./types";
+import { assertSupportedClip, boundVideoModel } from "./video-input";
 
 export type FakeTextCall = {
     role: string;
@@ -53,6 +58,19 @@ export type FakeSpeechCall = {
     requestId: string;
 };
 
+export type FakeVideoCall = {
+    role: string;
+    /** The model the role resolved to: what the real client would call. */
+    model: string;
+    startImageUrl: string;
+    motionNote: string;
+    seconds: number;
+    resolution: VideoResolution;
+    /** The destination's purpose: how a test names one Shot's clip. */
+    purpose: string;
+    requestId: string;
+};
+
 export type FakeAiOptions = {
     modelOverrides?: RegistryOverrides;
     onCall?: ModelCallSink;
@@ -63,6 +81,8 @@ export type FakeAi = Ai & {
     readonly textCalls: readonly FakeTextCall[];
     readonly imageCalls: readonly FakeImageCall[];
     readonly speechCalls: readonly FakeSpeechCall[];
+    /** Every clip asked for that passed validation, refused and failed ones included. */
+    readonly videoCalls: readonly FakeVideoCall[];
     /** Every record the fake emitted, mirroring the real cost accounting. */
     readonly records: readonly ModelCallRecord[];
     /**
@@ -95,6 +115,23 @@ export type FakeAi = Ai & {
      * reaches the reader alone.
      */
     failNextSpeech(match: string, kind: FailureKind, message?: string): void;
+    /**
+     * Makes clips matching `match` be refused by moderation
+     * (`content_refusal`). The match is against the destination's purpose,
+     * the Motion Note and the start image URL, so a test can name a Shot by
+     * its clip's purpose. `times` defaults to once; pass
+     * `Number.POSITIVE_INFINITY` for always.
+     */
+    refuseVideo(match: string, options?: { times?: number }): void;
+    /**
+     * Makes clips matching `match` fail, after the role's own retries, with
+     * `kind` (a server error unless told otherwise). Matched as
+     * `refuseVideo` is.
+     */
+    failVideo(
+        match: string,
+        options?: { times?: number; kind?: FailureKind },
+    ): void;
     reset(): void;
 };
 
@@ -108,6 +145,11 @@ export type FakeAi = Ai & {
  * a real storage key, and the "never return a provider URL" rule is exercised
  * rather than assumed.
  *
+ * Video output is deterministic bytes keyed by the still, the Motion Note
+ * and the length, written to the private bucket as the real client does.
+ * A clip can be refused or failed by name, once or always, so a Shot that
+ * will not animate is a one-line setup.
+ *
  * Speech output is deterministic bytes keyed by the text, returned to the
  * caller as the real implementation does, with a duration that is a stable
  * function of the text's length — so a Film's timing is reproducible without
@@ -120,6 +162,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
     const textCalls: FakeTextCall[] = [];
     const imageCalls: FakeImageCall[] = [];
     const speechCalls: FakeSpeechCall[] = [];
+    const videoCalls: FakeVideoCall[] = [];
     const records: ModelCallRecord[] = [];
     const stubs = new Map<string, { value: unknown; remaining: number }>();
     // Kept apart from text stubs so a match key never serves both.
@@ -132,6 +175,21 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
         string,
         { kind: FailureKind; message?: string }
     >();
+
+    /** Refusals and failures for clips, each with its remaining count. */
+    const videoOutcomes = new Map<
+        string,
+        { kind: FailureKind; message: string; remaining: number }
+    >();
+
+    function takeVideoOutcome(subject: string): void {
+        for (const [match, outcome] of videoOutcomes) {
+            if (!subject.includes(match)) continue;
+            outcome.remaining -= 1;
+            if (outcome.remaining <= 0) videoOutcomes.delete(match);
+            throw new AiError(outcome.kind, outcome.message);
+        }
+    }
 
     function takeFailure(
         prompt: string,
@@ -205,6 +263,31 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
         return new Uint8Array([0xff, 0xfb, 0x90, 0x00, ...body]);
     }
 
+    /**
+     * Deterministic MP4-ish bytes: an `ftyp` box header, then seeded noise.
+     * Not playable; a test asserts on identity, not on picture.
+     */
+    function videoBytes(input: GenerateVideoInput): Uint8Array {
+        const seed = seedOf(
+            `${input.startImageUrl}\n${input.motionNote}\n${input.seconds}`,
+        );
+        const body = Array.from(
+            { length: 48 },
+            (_, index) => Math.imul(seed + index, 0x01000193) & 0xff,
+        );
+        return new Uint8Array([
+            0x00,
+            0x00,
+            0x00,
+            0x18,
+            0x66,
+            0x74,
+            0x79,
+            0x70,
+            ...body,
+        ]);
+    }
+
     /** About fifteen characters a second: an unhurried read-aloud pace. */
     function speechDuration(text: string): number {
         return Math.max(0.5, text.length / 15);
@@ -219,6 +302,9 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
         },
         get speechCalls() {
             return speechCalls;
+        },
+        get videoCalls() {
+            return videoCalls;
         },
         get records() {
             return records;
@@ -247,8 +333,30 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
             speechFailures.set(match, { kind, message });
         },
 
+        refuseVideo(match: string, options?: { times?: number }) {
+            videoOutcomes.set(match, {
+                kind: "content_refusal",
+                message: "fake ai: the clip was flagged by moderation",
+                remaining: options?.times ?? 1,
+            });
+        },
+
+        failVideo(
+            match: string,
+            options?: { times?: number; kind?: FailureKind },
+        ) {
+            const kind = options?.kind ?? "server_error";
+            videoOutcomes.set(match, {
+                kind,
+                message: `fake ai: ${kind}`,
+                remaining: options?.times ?? 1,
+            });
+        },
+
         reset() {
             textCalls.length = 0;
+            videoCalls.length = 0;
+            videoOutcomes.clear();
             imageCalls.length = 0;
             speechCalls.length = 0;
             records.length = 0;
@@ -263,6 +371,9 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                 return registry.text[role as keyof typeof registry.text].model;
             if (role.startsWith("image."))
                 return registry.image[role as keyof typeof registry.image]
+                    .model;
+            if (role.startsWith("video."))
+                return registry.video[role as keyof typeof registry.video]
                     .model;
             return registry.speech[role as keyof typeof registry.speech].model;
         },
@@ -293,6 +404,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                     outputTokens: null,
                     imageCount: null,
                     characterCount: input.text.length,
+                    videoSeconds: null,
                     estimatedCostUsd: 0,
                     attempts: 1,
                     outcome: "error",
@@ -319,6 +431,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                     outputTokens: null,
                     imageCount: null,
                     characterCount: input.text.length,
+                    videoSeconds: null,
                     estimatedCostUsd: estimateSpeechCost(
                         input.role,
                         { characters: input.text.length },
@@ -328,6 +441,84 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                     outcome: "ok",
                 }),
             };
+        },
+
+        video: {
+            bound: (role) => boundVideoModel(registry, role),
+
+            async generate(
+                input: GenerateVideoInput,
+                context: CallContext,
+            ): Promise<GenerateVideoResult> {
+                // Validated as the real client validates: a clip it would
+                // refuse before any request is never recorded as a call.
+                const bound = boundVideoModel(registry, input.role);
+                assertSupportedClip(bound, input);
+                videoCalls.push({
+                    role: input.role,
+                    model: bound.model,
+                    startImageUrl: input.startImageUrl,
+                    motionNote: input.motionNote,
+                    seconds: input.seconds,
+                    resolution: input.resolution,
+                    purpose: input.destination.purpose,
+                    requestId: context.requestId,
+                });
+                const base = {
+                    requestId: context.requestId,
+                    role: input.role,
+                    resolvedModel: bound.model,
+                    inputTokens: null,
+                    outputTokens: null,
+                    imageCount: null,
+                    characterCount: null,
+                    videoSeconds: input.seconds,
+                    attempts: 1,
+                };
+
+                try {
+                    takeVideoOutcome(
+                        `${input.destination.purpose}\n${input.motionNote}\n${input.startImageUrl}`,
+                    );
+                } catch (error) {
+                    record({
+                        ...base,
+                        latencyMs: 0,
+                        estimatedCostUsd: 0,
+                        outcome: "error",
+                        failureKind: (error as AiError).kind,
+                    });
+                    throw error;
+                }
+
+                const put = await options.storage.put(
+                    "private",
+                    input.destination,
+                    "mp4",
+                    videoBytes(input),
+                    { contentType: "video/mp4" },
+                );
+                return {
+                    key: put.key,
+                    bucket: "private",
+                    contentType: "video/mp4",
+                    seconds: input.seconds,
+                    record: record({
+                        ...base,
+                        latencyMs: 1,
+                        estimatedCostUsd: estimateVideoCost(
+                            input.role,
+                            {
+                                seconds: input.seconds,
+                                model: bound.model,
+                                resolution: input.resolution,
+                            },
+                            DEFAULT_RATES,
+                        ),
+                        outcome: "ok",
+                    }),
+                };
+            },
         },
 
         text: {
@@ -356,6 +547,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                         outputTokens: null,
                         imageCount: null,
                         characterCount: null,
+                        videoSeconds: null,
                         estimatedCostUsd: 0,
                         attempts: 1,
                         outcome: "error",
@@ -401,6 +593,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                         outputTokens,
                         imageCount: null,
                         characterCount: null,
+                        videoSeconds: null,
                         estimatedCostUsd: estimateTextCost(
                             input.role,
                             { inputTokens, outputTokens },
@@ -463,6 +656,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                         outputTokens: null,
                         imageCount: null,
                         characterCount: null,
+                        videoSeconds: null,
                         estimatedCostUsd: 0,
                         attempts: 1,
                         outcome: "error",
@@ -496,6 +690,7 @@ export function createFakeAi(options: FakeAiOptions): FakeAi {
                         outputTokens: null,
                         imageCount: 1,
                         characterCount: null,
+                        videoSeconds: null,
                         estimatedCostUsd: estimateImageCost(
                             input.role,
                             {

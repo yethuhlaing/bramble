@@ -12,20 +12,25 @@ import { child, profileVersion } from "./child";
 import { story, type StorySettingsRecord } from "./story";
 
 /**
- * A Film is a made, immutable thing (ADR 0013, ADR 0002 applied to Films):
- * the render job's `store` step copies everything the Film was made from
- * into `content` in one write, and nothing afterwards — a Profile edit, a
- * Page regenerated on some other Story, a new Voice list — can reach it,
- * because nothing ever updates a `film` row. A retry makes a new Story and
- * so a new row; the failed one never had a row to begin with.
+ * A Film is a made, immutable thing (ADR 0014, ADR 0002 applied to Films):
+ * everything it was made from is copied into `content` in one write, and
+ * nothing afterwards — a Profile edit, a Page regenerated on some other
+ * Story, a new Voice list — can reach it, because nothing ever updates a
+ * `film` row.
+ *
+ * Two shapes, by how the Film moves: a Camera-Move Film (before SM17) is
+ * its Pages' baked frames; a generated-motion Film is its Shots, each a
+ * still animated by the video model. Both open on the Cover.
  */
-export type FilmContent = {
+type FilmCover = {
+    /** Its baked frame (title over the art), and how long it is on screen. */
+    frameKey: string;
+    seconds: number;
+};
+
+export type CameraMoveFilmContent = {
     title: string | null;
-    /**
-     * The Cover, as the Film opens on it: its baked frame (title over the
-     * art) and how long it is on screen. Never narrated.
-     */
-    cover: { frameKey: string; seconds: number };
+    cover: FilmCover;
     /**
      * Pages in the order they play, each with the words on its frame, the
      * frame and Narration it was cut from (private bucket) and how long it
@@ -39,6 +44,27 @@ export type FilmContent = {
         seconds: number;
     }>;
 };
+
+export type GeneratedFilmContent = {
+    title: string | null;
+    cover: FilmCover;
+    /**
+     * Shots in the order they play (SM19): the words spoken, the still and
+     * Motion Note it was animated from, the clip and Narration it was cut
+     * from (private bucket) and how long it runs.
+     */
+    shots: Array<{
+        shotNumber: number;
+        text: string;
+        stillKey: string;
+        motionNote: string;
+        clipKey: string;
+        narrationKey: string;
+        seconds: number;
+    }>;
+};
+
+export type FilmContent = CameraMoveFilmContent | GeneratedFilmContent;
 
 /**
  * How a Film moves (SM7): its Pages' still frames panned by a Camera Move,
@@ -81,7 +107,10 @@ export const film = pgTable(
         durationSeconds: real("duration_seconds").notNull(),
         /** Key of the mp4 in the PRIVATE bucket, served by signed URL. */
         storageKey: text("storage_key").notNull(),
-        /** Whether its frames carry the free-tier stamp (ADR 0004). */
+        /**
+         * Whether its frames carry the free-tier stamp (ADR 0004). Never on
+         * a generated-motion Film, which sign-up Credits cannot reach.
+         */
         watermark: boolean("watermark").notNull(),
         /** How it moves. Every Film made before SM17 is a Camera Move. */
         motion: text("motion")

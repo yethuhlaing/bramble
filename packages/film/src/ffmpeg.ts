@@ -9,7 +9,13 @@ import ffmpegStatic from "ffmpeg-static";
 import type { CameraMove } from "./camera";
 import { FRAME_SIZE } from "./frame";
 import { CROSSFADE_SECONDS } from "./length";
-import type { AssembleRequest, ClipRequest, Probe, Stitcher } from "./stitcher";
+import type {
+    AssembleRequest,
+    ClipRequest,
+    Probe,
+    ShotRequest,
+    Stitcher,
+} from "./stitcher";
 
 /**
  * The ffmpeg stitcher (FM2, ADR 0013): the one static binary that turns a
@@ -20,6 +26,9 @@ import type { AssembleRequest, ClipRequest, Probe, Stitcher } from "./stitcher";
  * - `clip`: `zoompan` moves the still by the Camera Move over the Page's
  *   seconds; the Narration (or silence) is padded to the same length so
  *   every clip carries an audio stream and the assemble is uniform.
+ * - `shot`: a generated clip scaled up to the frame (cropped to fill, its
+ *   last frame held if it runs short), its own audio dropped and the
+ *   Narration padded under it, so a Shot joins exactly as a Page does.
  * - `assemble`: `xfade`/`acrossfade` between clips, Ambience looped under
  *   at −14 dB, a 2 s fade at the end, `loudnorm` so every Film plays at
  *   the same level.
@@ -37,13 +46,15 @@ export type StitcherConfig = {
 };
 
 const run = promisify(execFile);
+
+type Stage = "clip" | "shot" | "assemble" | "probe";
 const SAMPLE_RATE = 48000;
 const END_FADE_SECONDS = 2;
 const AMBIENCE_DB = -14;
 
 export class FfmpegError extends Error {
     constructor(
-        public readonly stage: "clip" | "assemble" | "probe",
+        public readonly stage: Stage,
         public readonly stderr: string,
         cause: unknown,
     ) {
@@ -120,7 +131,7 @@ export function createStitcher(config: StitcherConfig = {}): Stitcher {
     const binary: string = ffmpeg;
     const fps = config.fps ?? 25;
 
-    async function exec(stage: "clip" | "assemble" | "probe", args: string[]) {
+    async function exec(stage: Stage, args: string[]) {
         try {
             return await run(
                 binary,
@@ -194,6 +205,61 @@ export function createStitcher(config: StitcherConfig = {}): Stitcher {
                     "[a]",
                     "-t",
                     String(request.seconds),
+                    "-r",
+                    String(fps),
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "20",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "128k",
+                    "-movflags",
+                    "+faststart",
+                    outPath,
+                ]);
+                return new Uint8Array(await readFile(outPath));
+            });
+        },
+
+        shot(request: ShotRequest) {
+            return withWorkdir(async (dir) => {
+                const { width, height } = request.scaleTo;
+                const seconds = request.seconds;
+                const clipPath = join(dir, "generated.mp4");
+                const narrationPath = join(dir, "narration");
+                const outPath = join(dir, "shot.mp4");
+                await writeFile(clipPath, request.clip);
+                await writeFile(narrationPath, request.narration);
+
+                // Scaled to cover the frame and cropped to it, so a model
+                // that returns a near-miss aspect never letterboxes; the
+                // last frame is held if the clip runs short of its length.
+                const video =
+                    `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,` +
+                    `crop=${width}:${height},fps=${fps},` +
+                    `tpad=stop_mode=clone:stop_duration=${seconds},` +
+                    `trim=0:${seconds},setpts=PTS-STARTPTS,format=yuv420p[v]`;
+                // Only the Narration is heard: the clip's own audio, if the
+                // model returned any, is never mapped.
+                const audio = `[1:a]aformat=sample_rates=${SAMPLE_RATE}:channel_layouts=stereo,apad,atrim=0:${seconds},asetpts=PTS-STARTPTS[a]`;
+
+                await exec("shot", [
+                    "-i",
+                    clipPath,
+                    "-i",
+                    narrationPath,
+                    "-filter_complex",
+                    `${video};${audio}`,
+                    "-map",
+                    "[v]",
+                    "-map",
+                    "[a]",
+                    "-t",
+                    String(seconds),
                     "-r",
                     String(fps),
                     "-c:v",

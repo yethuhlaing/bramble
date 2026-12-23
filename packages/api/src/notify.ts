@@ -165,19 +165,20 @@ export async function notifyStoryReady(
 }
 
 /**
- * How a Film ended: made, with the `film` row to link to, or failed. One
- * email per ending, sent from its own step after the ending is recorded.
+ * Where a Film got to: ready for the Guardian to watch at review (SM19), or
+ * failed. One email per ending, sent from its own step after it is recorded.
  */
-export type FilmOutcome = { made: true; filmId: string } | { made: false };
+export type FilmOutcome = { ready: boolean };
 
 /**
- * Telling a Guardian their Film is ready, or that it did not come out
- * (FM7). The same rules as `notifyStoryReady` — never throws, asks first,
- * carries the way out — and the same preference: a Guardian who turned off
- * "tell me when it is ready" has turned it off for Films too.
+ * Telling a Guardian their Film is ready to watch, or that it did not come
+ * out (FM7). The same rules as `notifyStoryReady` — never throws, asks
+ * first, carries the way out — and the same preference: a Guardian who
+ * turned off "tell me when it is ready" has turned it off for Films too.
  *
- * A made Film links to `/films/<filmId>`, where the player is. A failed one
- * links to `/films/<storyId>`, where its reason and "Try again" are.
+ * Both link to `/films/<storyId>`: a ready Film is reviewed and accepted
+ * there before it reaches the Library, and a failed one shows its reason
+ * and "Try again".
  */
 export async function notifyFilm(
     services: NotifyServices,
@@ -208,8 +209,8 @@ export async function notifyFilm(
         const link = (id: string) =>
             new URL(`/films/${id}?child=${row.childId}`, baseUrl).toString();
 
-        if (outcome.made) {
-            const filmUrl = link(outcome.filmId);
+        if (outcome.ready) {
+            const filmUrl = link(storyId);
             await sendToAudience(services, recipients, "film-ready", (to) =>
                 filmReadyEmail({
                     to: to.to,

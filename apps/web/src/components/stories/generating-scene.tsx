@@ -26,10 +26,10 @@ import { useStoryProgress } from "./use-story-progress";
  * When the stream turns terminal the page refreshes: the server component
  * re-reads `story.get` and hands over to the Preview or to the failure.
  *
- * A Film (`form="film"`, ADR 0013) is the same wait with one more stage
- * after the drawing — the Pages are read aloud and then filmed — so the
- * stages are four and the terminal refresh lands on the Film's own page,
- * where the player or the failure with its reason and "Try again" is.
+ * A Film (`form="film"`, ADR 0014) is the same wait while its Storyboard
+ * is drawn — its Shots written, then drawn — and the terminal refresh
+ * lands on the Film's own page, where the Storyboard or the failure with
+ * its reason and "Try again" is.
  */
 
 /** What the server already knows, so the pages are right on first paint. */

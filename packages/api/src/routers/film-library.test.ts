@@ -5,8 +5,10 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import {
+    animatedFilm,
     confirmedFilm,
     createFilmChild,
+    drawStoryboard,
     FILM_BASE_URL,
     filmJobHandlers,
     makeFilm,
@@ -16,9 +18,10 @@ import { STORY_PROFILE } from "../testing/story-fixture";
 import { EDITION_URL_TTL_SECONDS } from "./edition";
 
 /**
- * FM7 (ADR 0013): a made Film sits in the Library beside the Books, is
- * watched and downloaded through a short-lived signed URL like an Edition,
- * goes with the per-Child purge, and announces itself — made or failed —
+ * FM7, as amended by SM19: an accepted Film sits in the Library beside the
+ * Books, marked as generated motion and never watermarked, is watched and
+ * downloaded through a short-lived signed URL like an Edition, goes with
+ * the per-Child purge, and announces itself — ready to watch, or failed —
  * by email. Asserted through the caller, the database, what reached
  * storage and what was sent.
  */
@@ -63,17 +66,11 @@ describe("Films in the Library, by signed URL, purged and emailed (FM7)", () => 
         return row!;
     }
 
-    /** A made Film under this Child; its `film` row. */
+    /** A Film made and accepted under this Child; its `film` row. */
     async function madeFilm(childId: string) {
-        const { storyId } = await confirmedFilm(h, childId);
-        const made = await makeFilm(h, childId, storyId);
-        expect(made.status).toBe("film_ready");
-        const [row] = await h.db
-            .select()
-            .from(film)
-            .where(eq(film.storyId, storyId));
-        // Every Film made so far moves by Camera Move (SM7).
-        expect(row?.motion).toBe("camera_move");
+        const { filmId } = await makeFilm(h, childId);
+        const [row] = await h.db.select().from(film).where(eq(film.id, filmId));
+        expect(row?.motion).toBe("generated");
         return row!;
     }
 
@@ -104,7 +101,8 @@ describe("Films in the Library, by signed URL, purged and emailed (FM7)", () => 
             title: made.content.title,
             format: made.format,
             durationSeconds: made.durationSeconds,
-            watermark: true,
+            watermark: false,
+            motion: "generated",
         });
         expect(entry.url).toContain(made.storageKey);
         const signed = h.storage.signed.filter(
@@ -191,15 +189,22 @@ describe("Films in the Library, by signed URL, purged and emailed (FM7)", () => 
         ).toHaveLength(0);
     });
 
-    it("keeps a Film that failed off the shelf", async () => {
+    it("keeps a Film off the shelf until it is accepted, and a failed one off it for good", async () => {
         const childId = await createFilmChild(h);
-        const { storyId } = await confirmedFilm(h, childId);
-        h.stitcher.forceProbe({ hasAudio: false });
-        const failed = await makeFilm(h, childId, storyId);
-        expect(failed.status).toBe("failed");
+        const { storyId } = await animatedFilm(h, childId);
+        const films = async () =>
+            (await h.caller.library.list({ childId })).filter(
+                (item) => item.kind === "film",
+            );
+        expect(await films()).toHaveLength(0);
 
-        const shelf = await h.caller.library.list({ childId });
-        expect(shelf.filter((item) => item.kind === "film")).toHaveLength(0);
+        await h.caller.film.accept({ childId, storyId });
+        expect(await films()).toHaveLength(1);
+
+        const failed = await confirmedFilm(h, childId);
+        h.ai.failNext("This is shot 3 of 6", "server_error");
+        await drawStoryboard(h, childId, failed.storyId);
+        expect(await films()).toHaveLength(1);
     });
 
     it("purges the Child's Films: no film row and no key under the Child's Film prefix remain", async () => {
@@ -209,9 +214,14 @@ describe("Films in the Library, by signed URL, purged and emailed (FM7)", () => 
         const before = h.storage
             .keys("private")
             .filter((key) => key.startsWith(prefix));
-        // Frames, Narration, clips and the mp4 all live under it.
+        // Narration, generated clips, cut clips and the mp4 all live under it.
         expect(before).toContain(made.storageKey);
-        for (const purpose of ["/frame-1/", "/narration-1/", "/clip-1/"]) {
+        for (const purpose of [
+            "/narration-1/",
+            "/animation-1/",
+            "/clip-1/",
+            "/cover-frame/",
+        ]) {
             expect(before.some((key) => key.includes(purpose))).toBe(true);
         }
 
@@ -231,24 +241,33 @@ describe("Films in the Library, by signed URL, purged and emailed (FM7)", () => 
         const sentTo = () =>
             h.email.sent.filter((m) => m.to === h.session.user.email);
 
-        it("a made Film sends exactly one email, linking to the Film", async () => {
+        it("a Film ready to watch sends exactly one email, linking to its page", async () => {
             const childId = await createFilmChild(h);
-            const made = await madeFilm(childId);
+            const { storyId } = await animatedFilm(h, childId);
 
             const mail = sentTo();
             expect(mail).toHaveLength(1);
             expect(mail[0]!.subject).toMatch(/ready to watch/);
             expect(mail[0]!.text).toContain(
-                `${FILM_BASE_URL}/films/${made.id}?child=${childId}`,
+                `${FILM_BASE_URL}/films/${storyId}?child=${childId}`,
             );
             expect(mail[0]!.unsubscribeUrl).toBeTruthy();
+
+            // Accepting it sends nothing more.
+            await h.caller.film.accept({ childId, storyId });
+            expect(sentTo()).toHaveLength(1);
         });
 
-        it("a Film that fails in the render sends exactly one email, linking to where it can be tried again", async () => {
+        it("a Film that fails while drawing sends exactly one email, linking to where it can be tried again", async () => {
             const childId = await createFilmChild(h);
             const { storyId } = await confirmedFilm(h, childId);
-            h.stitcher.forceProbe({ hasAudio: false });
-            await makeFilm(h, childId, storyId);
+            h.ai.failNext(
+                "This is shot 3 of 6",
+                "server_error",
+                "provider unavailable",
+            );
+            const failed = await drawStoryboard(h, childId, storyId);
+            expect(failed.status).toBe("failed");
 
             const mail = sentTo();
             expect(mail).toHaveLength(1);
@@ -256,23 +275,6 @@ describe("Films in the Library, by signed URL, purged and emailed (FM7)", () => 
             expect(mail[0]!.text).toContain(
                 `${FILM_BASE_URL}/films/${storyId}?child=${childId}`,
             );
-            expect(mail[0]!.text).toContain("Trying again");
-        });
-
-        it("a Film that fails before the render sends exactly one email too", async () => {
-            const childId = await createFilmChild(h);
-            const { storyId } = await confirmedFilm(h, childId);
-            h.ai.failNext(
-                "This is page 3 of 6, framed as",
-                "server_error",
-                "provider unavailable",
-            );
-            const failed = await makeFilm(h, childId, storyId);
-            expect(failed.status).toBe("failed");
-
-            const mail = sentTo();
-            expect(mail).toHaveLength(1);
-            expect(mail[0]!.subject).toMatch(/did not come out/);
             expect(mail[0]!.text).not.toContain("provider unavailable");
         });
     });

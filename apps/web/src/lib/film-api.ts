@@ -50,9 +50,10 @@ export async function listShelf(
 }
 
 /**
- * Try again after a failed Film: a new Film Story from the frozen
- * Blueprint, under its own progress channel, nothing consumed (ADR 0013).
- * Asking twice lands on the same new Story.
+ * Try again after a failed Film: a new Film Story drawn from the frozen
+ * Blueprint, under its own progress channel, charged the Storyboard part
+ * as any Film is (the failed one's charge was given back). Asking twice
+ * lands on the same new Story.
  */
 export async function retryFilm(
     client: TRPCClient<AppRouter>,
